@@ -1,0 +1,132 @@
+/**
+ * Pruebas de la lógica compartida: precios en lote, ventas, migraciones,
+ * lista de consulta y catálogo.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { MIGRACIONES, migracionesPendientes } from '../src/admin/servicios/migraciones.js';
+import { calcularPrecio, productosDeCategoria } from '../src/admin/utilidades/precios.js';
+import { rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
+import { categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
+import {
+  agregarAConsulta,
+  cantidadEnConsulta,
+  mensajeDeConsulta,
+  piezasDeConsulta,
+  quitarDeConsulta,
+  vaciarConsulta,
+} from '../src/js/servicios/consulta.js';
+
+describe('precios en lote', () => {
+  it('aumenta y baja por porcentaje, sin errores de coma flotante', () => {
+    expect(calcularPrecio(10000, { tipo: 'porcentaje', valor: 10, redondeo: 1 })).toBe(11000);
+    expect(calcularPrecio(10000, { tipo: 'porcentaje', valor: -15, redondeo: 1 })).toBe(8500);
+    expect(calcularPrecio(19.99, { tipo: 'porcentaje', valor: 10, redondeo: 1 })).toBe(22);
+  });
+
+  it('suma montos fijos y nunca deja precios negativos', () => {
+    expect(calcularPrecio(5000, { tipo: 'monto', valor: 750, redondeo: 1 })).toBe(5750);
+    expect(calcularPrecio(500, { tipo: 'monto', valor: -800, redondeo: 1 })).toBe(0);
+  });
+
+  it('redondea al múltiplo elegido', () => {
+    expect(calcularPrecio(18000, { tipo: 'porcentaje', valor: 7, redondeo: 100 })).toBe(19300); // 19260
+    expect(calcularPrecio(18000, { tipo: 'porcentaje', valor: 7, redondeo: 500 })).toBe(19500);
+  });
+
+  it('elige productos por categoría, incluyendo sus subcategorías', () => {
+    const categorias = [{ id: 'collares', padreId: null }, { id: 'collares-donas', padreId: 'collares' }, { id: 'dijes', padreId: null }];
+    const productos = [
+      { id: 'a', fotos: [{ categorias: ['collares-donas'] }] },
+      { id: 'b', fotos: [{ categorias: ['dijes'] }] },
+      { id: 'c', fotos: [] },
+    ];
+    expect(productosDeCategoria(productos, categorias, 'collares').map((p) => p.id)).toEqual(['a']);
+    expect(productosDeCategoria(productos, categorias, 'collares-donas').map((p) => p.id)).toEqual(['a']);
+    expect(productosDeCategoria(productos, categorias, null)).toHaveLength(3);
+  });
+});
+
+describe('ventas', () => {
+  const hoy = new Date(2026, 10, 27, 15, 30); // viernes 27/11/2026
+
+  it('calcula los períodos', () => {
+    expect(rangoDePeriodo('hoy', {}, hoy)).toEqual({ desde: new Date(2026, 10, 27), hasta: new Date(2026, 10, 28) });
+    expect(rangoDePeriodo('semana', {}, hoy).desde).toEqual(new Date(2026, 10, 23)); // lunes
+    expect(rangoDePeriodo('mes-pasado', {}, hoy)).toEqual({ desde: new Date(2026, 9, 1), hasta: new Date(2026, 10, 1) });
+    expect(rangoDePeriodo('fechas', { desde: '2026-01-05', hasta: '2026-01-10' }, hoy)).toEqual({
+      desde: new Date(2026, 0, 5),
+      hasta: new Date(2026, 0, 11),
+    });
+  });
+
+  const ventas = [
+    { productoNombre: 'Collar', varianteNombre: 'Solo', cantidad: 2, precioUnitario: 1000, medioPago: 'Efectivo', anulada: false, fecha: hoy.toISOString(), cliente: 'Ana; "Anita"', nota: '' },
+    { productoNombre: 'Dije', varianteNombre: '', cantidad: 1, precioUnitario: 500.5, medioPago: '', anulada: false, fecha: hoy.toISOString(), cliente: '', nota: '' },
+    { productoNombre: 'Dije', varianteNombre: '', cantidad: 5, precioUnitario: 500, medioPago: 'Efectivo', anulada: true, fecha: hoy.toISOString(), cliente: '', nota: '' },
+  ];
+
+  it('resume sin contar las anuladas', () => {
+    const resumen = resumirVentas(ventas);
+    expect(resumen).toMatchObject({ total: 2500.5, ventas: 2, piezas: 3 });
+    expect(resumen.porMedio.map((m) => m.nombre)).toEqual(['Efectivo', 'Sin especificar']);
+    expect(resumen.masVendidos[0]).toMatchObject({ nombre: 'Collar (Solo)', piezas: 2 });
+  });
+
+  it('exporta a CSV para Excel', () => {
+    const [encabezado, primera, segunda] = ventasACsv(ventas).split('\r\n');
+    expect(encabezado.split(';')).toContain('Medio de pago');
+    expect(primera).toContain('"Ana; ""Anita"""'); // celdas con ; o comillas, entre comillas
+    expect(segunda).toContain(';500,5;'); // coma decimal
+  });
+});
+
+describe('migraciones', () => {
+  it('la lista del panel coincide con los archivos de supabase/migraciones', () => {
+    const archivos = fs.readdirSync(path.resolve('supabase/migraciones')).filter((a) => a.endsWith('.sql')).sort();
+    expect(MIGRACIONES.map((m) => m.archivo)).toEqual(archivos);
+  });
+
+  it('detecta las pendientes', () => {
+    expect(migracionesPendientes([1, 2, 3, 4, 5]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
+  });
+});
+
+describe('lista de consulta y catálogo', () => {
+  let catalogo;
+  beforeEach(async () => {
+    localStorage.clear();
+    vaciarConsulta();
+    catalogo ??= await obtenerCatalogo();
+  });
+
+  it('agrega sin repetir, quita y arma un mensaje con todas las piezas', () => {
+    const [a, b] = catalogo.productos;
+    agregarAConsulta(a, a.variantes[0]);
+    agregarAConsulta(a, a.variantes[0]);
+    agregarAConsulta(b, b.variantes[0]);
+    expect(cantidadEnConsulta()).toBe(2);
+
+    const mensaje = mensajeDeConsulta(piezasDeConsulta(catalogo), 'https://munay.test/');
+    expect(mensaje).toContain(a.nombre);
+    expect(mensaje).toContain(`https://munay.test/#/producto/${b.slug}`);
+
+    quitarDeConsulta(a.slug, a.variantes[0].id);
+    expect(piezasDeConsulta(catalogo).map((p) => p.producto.slug)).toEqual([b.slug]);
+  });
+
+  it('las migas usan la categoría desde la que se llegó', () => {
+    const producto = catalogo.productos.find((p) => p.fotos.some((f) => f.categorias.length));
+    const propia = categoriaDeProducto(catalogo, producto);
+    expect(propia).not.toBeNull();
+
+    const padre = propia.padreId ? catalogo.categoriasPorId.get(propia.padreId) : propia;
+    expect(categoriaDeProducto(catalogo, producto, `#/productos/${padre.rutaSlug}`).id).toBe(padre.id);
+    // Desde una categoría donde el producto no está, usa la suya.
+    expect(categoriaDeProducto(catalogo, producto, '#/productos/no-existe').id).toBe(propia.id);
+  });
+});

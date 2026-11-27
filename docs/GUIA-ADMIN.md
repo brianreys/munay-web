@@ -10,6 +10,10 @@ Guía de uso para las administradoras. No hace falta saber programar.
 
 Usá el email y la contraseña que se crearon en Supabase (ver [SUPABASE.md](SUPABASE.md)). La sesión queda abierta en ese dispositivo hasta tocar **Salir**.
 
+**¿Olvidaste tu contraseña?** Tocá el enlace debajo de **Ingresar**, escribí tu email y abrí el link que te llega (revisá Spam). Te lleva al panel para elegir una contraseña nueva. El link sirve una sola vez y vence en una hora.
+
+> Si arriba del panel aparece **"Falta actualizar la base de datos"**, hay que ejecutar en Supabase los archivos que nombra el aviso (ver [SUPABASE.md](SUPABASE.md), punto 6).
+
 > En **modo demo** (sin Supabase configurado) no se pide login y los cambios se guardan solo en ese navegador. Sirve para practicar.
 
 ## Lista de productos
@@ -26,6 +30,19 @@ Es la pantalla principal. Desde acá, sin entrar a editar, podés:
 | Ver solo nombres y unidades | Vista **Lista** (a la derecha). **Tarjetas** vuelve a la vista con interruptores. |
 
 Tocá el nombre o la foto de un producto para editarlo.
+
+**Miniaturas:** al subir una foto, el panel guarda también una versión chica para las tarjetas del catálogo, que así cargan mucho más rápido en el celular. Si aparece el aviso *"N fotos no tienen miniatura"* (fotos subidas antes de este cambio), tocá **Generar miniaturas** una vez.
+
+## Precios en lote
+
+**Productos → Precios en lote.** Sirve para actualizar precios de muchos productos juntos.
+
+1. **¿A qué productos?:** todos, una categoría (incluye sus subcategorías) o una subcategoría.
+2. **Cambio:** **Aumentar** o **Bajar**, cuánto, y si es en **%** o en **$**.
+3. **Redondear:** el precio nuevo se redondea al múltiplo elegido (por ejemplo, a $100: $19.260 → $19.300).
+4. Revisá la **vista previa** (precio actual y nuevo de cada uno) y tocá **Aplicar cambio**.
+
+Cambia todas las variantes de esos productos, también las de productos ocultos. Queda anotado en el **Historial**.
 
 ## Cargar un producto nuevo
 
@@ -118,14 +135,31 @@ Pestaña **Colores**. Cambia el **fondo de la página**, el **encabezado** (la b
 
 Pestaña **Ventas**. Al registrar una venta se descuenta el stock.
 
+**Registrar venta**
+
 1. Elegí el **producto**: la lista muestra cuántas unidades quedan, y los agotados no se pueden elegir.
 2. Poné la **cantidad** y revisá el **precio por unidad**, que viene del producto y se puede cambiar (por ejemplo, con descuento).
-3. **Nota** opcional: cliente, medio de pago, envío.
+3. **Medio de pago** (efectivo, transferencia, Mercado Pago, tarjeta…), **cliente** y **nota**: opcionales.
 4. **Registrar venta**.
 
-Abajo están las últimas ventas y el total del mes. **Anular** sirve si una venta se cargó mal: queda tachada y las unidades vuelven al stock.
+**Resumen**
+
+- Elegí el período: **Hoy**, **Esta semana**, **Este mes**, **Mes pasado**, **Este año** o **Elegir fechas**.
+- Muestra el **total vendido**, la cantidad de **ventas** y **piezas**, el **ticket promedio**, cuánto entró **por cada medio de pago** y los **5 más vendidos**.
+- **Descargar Excel (CSV)** baja las ventas del período (con los filtros aplicados) para abrirlas en Excel o Google Sheets.
+
+**Ventas del período**
+
+- Buscá por producto, cliente o nota, filtrá por medio de pago y activá **Mostrar anuladas** si querés verlas. El resumen de arriba respeta estos filtros.
+- **Anular** sirve si una venta se cargó mal: queda tachada y las unidades vuelven al stock.
 
 > Si dos personas venden la última unidad al mismo tiempo, la base acepta solo una venta y a la otra le avisa que no alcanza el stock.
+
+## Historial
+
+Pestaña **Historial**. Muestra **quién cambió qué y cuándo**, agrupado por día: productos nuevos o eliminados, cambios de precio y de stock, fotos, categorías, portada, colores y ventas. En cada cambio se ve el valor anterior y el nuevo (por ejemplo *Precio: $18.000 → $19.800*).
+
+Se anota solo, también lo que se hace desde otro dispositivo. Se puede buscar y filtrar por tipo de cambio y por persona. **Ver cambios anteriores** carga los más viejos.
 
 ## Dar de baja
 
@@ -141,7 +175,7 @@ Abajo están las últimas ventas y el total del mes. **Anular** sirve si una ven
 
 **¿Las fotos tienen que ser livianas?** No. El panel las achica solo antes de subirlas.
 
-**¿Pueden editar las dos a la vez?** Sí, pero no el *mismo* producto al mismo tiempo: queda guardado lo de la última que toque "Guardar".
+**¿Pueden editar las dos a la vez?** Sí. Si las dos abren el *mismo* producto, o se registra una venta de ese producto mientras está abierto, la que guarda segunda recibe un aviso y **no se pisa nada**: hay que recargar la página y volver a hacer el cambio.
 
 **Cambié el nombre y el link sigue igual.** Es a propósito: así no se rompen los links que ya compartiste por Instagram o WhatsApp.
 

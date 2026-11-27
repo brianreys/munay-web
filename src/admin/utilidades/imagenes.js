@@ -10,14 +10,18 @@
 const LADO_MAXIMO = 1400; // px del lado más largo
 const CALIDAD = 0.82;
 
+/** Lado más largo de las miniaturas que usan las tarjetas del catálogo (px). */
+export const LADO_MINIATURA = 500;
+
 /**
- * @param {File} archivo  Imagen elegida por el usuario.
+ * @param {Blob} archivo  Imagen elegida por el usuario.
+ * @param {number} [ladoMaximo]  px del lado más largo (LADO_MINIATURA para la miniatura)
  * @returns {Promise<Blob>} Imagen optimizada (image/webp o image/jpeg).
  */
-export async function optimizarImagen(archivo) {
+export async function optimizarImagen(archivo, ladoMaximo = LADO_MAXIMO) {
   // createImageBitmap respeta la orientación de la foto (EXIF) del celular.
   const imagen = await createImageBitmap(archivo);
-  const escala = Math.min(1, LADO_MAXIMO / Math.max(imagen.width, imagen.height));
+  const escala = Math.min(1, ladoMaximo / Math.max(imagen.width, imagen.height));
   const ancho = Math.round(imagen.width * escala);
   const alto = Math.round(imagen.height * escala);
 

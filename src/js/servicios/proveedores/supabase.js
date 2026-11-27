@@ -13,7 +13,7 @@ import { supabase, BUCKETS, urlPublica } from '../supabase-cliente.js';
 const CONSULTA_PRODUCTOS = `
   id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden, creado_en,
   variantes ( id, nombre, precio, en_stock, visible, orden ),
-  fotos ( id, ruta, alt, orden, variante_id, foto_categorias ( categoria_id ) )
+  fotos ( *, foto_categorias ( categoria_id ) )
 `;
 
 /** @returns {Promise<import('../catalogo.js').CatalogoCrudo>} */
@@ -84,6 +84,7 @@ function mapearProducto(fila) {
     fotos: fila.fotos.map((foto) => ({
       id: foto.id,
       url: urlPublica(BUCKETS.productos, foto.ruta),
+      urlMini: foto.ruta_mini ? urlPublica(BUCKETS.productos, foto.ruta_mini) : null, // miniatura para las tarjetas
       alt: foto.alt,
       orden: foto.orden,
       varianteId: foto.variante_id,

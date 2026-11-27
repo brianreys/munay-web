@@ -110,18 +110,87 @@
   display: inline-block;
 }
 
-/* ----- Filtros ----- */
+/* ----- Filtros: categorías (pestañas subrayadas) y subcategorías (chips chicos) ----- */
 .filtros {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 40px;
 }
 
-.filtros__fila {
+.filtros__pestanas,
+.filtros__subcategorias {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+}
+
+.filtros__pestanas {
+  gap: 4px 28px;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+}
+
+.filtros__pestana {
+  display: inline-block;
+  padding: 10px 2px 9px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px; /* el subrayado tapa la línea de abajo */
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color var(--transicion), border-color var(--transicion);
+}
+
+.filtros__pestana:hover {
+  color: var(--color-texto);
+}
+
+.filtros__pestana[aria-current='page'] {
+  border-bottom-color: var(--color-texto);
+  color: var(--color-texto);
+  font-weight: 500;
+}
+
+.filtros__subcategorias {
   gap: 8px;
+}
+
+.filtros__subcategorias .chip {
+  white-space: nowrap;
+}
+
+/* Celular: cada nivel en una sola línea que se desliza con el dedo. */
+@media (max-width: 680px) {
+  .filtros {
+    margin-inline: calc(var(--margen-lateral) * -1); /* la línea llega al borde de la pantalla */
+    margin-bottom: 28px;
+  }
+
+  .filtros__pestanas,
+  .filtros__subcategorias {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-inline: var(--margen-lateral);
+    scroll-padding-inline: var(--margen-lateral);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .filtros__pestanas::-webkit-scrollbar,
+  .filtros__subcategorias::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filtros__pestanas {
+    gap: 22px;
+  }
+
+  .filtros__subcategorias > li:last-child,
+  .filtros__pestanas > li:last-child {
+    padding-right: var(--margen-lateral); /* margen al final de la línea */
+  }
 }
 
 /* ----- Barra de ordenar y filtrar (listado de productos) ----- */
@@ -619,4 +688,218 @@ a.seccion-tile:hover .seccion-tile__imagen {
   .detalle__info {
     position: static;
   }
+}
+
+/* ----- Galería del producto: flechas y posición sobre la foto ----- */
+.galeria__principal {
+  position: relative;
+  touch-action: pan-y; /* el gesto horizontal cambia de foto; el vertical baja la página */
+}
+
+.galeria__flecha {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(228 204 191 / 0.6);
+  border-radius: 50%;
+  background: rgb(99 56 44 / 0.35);
+  color: var(--color-beige);
+  transform: translateY(-50%);
+  transition: background var(--transicion);
+}
+
+.galeria__flecha:hover {
+  background: rgb(99 56 44 / 0.65);
+}
+
+.galeria__flecha--anterior {
+  left: 12px;
+}
+
+.galeria__flecha--siguiente {
+  right: 12px;
+}
+
+.galeria__posicion {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(99 56 44 / 0.55);
+  color: var(--color-beige);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+
+/* ----- Botón con aspecto de enlace ----- */
+.boton-enlace {
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.boton-enlace:hover {
+  color: var(--color-terracota);
+}
+
+/* ----- Diálogo "¿Cómo querés consultar?" ----- */
+.dialogo-consulta {
+  width: min(420px, calc(100% - 32px));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-texto);
+}
+
+.dialogo-consulta::backdrop {
+  background: rgb(40 20 14 / 0.55);
+}
+
+.dialogo-consulta__tarjeta {
+  position: relative;
+  padding: 32px 24px 24px;
+  background: var(--color-fondo);
+  text-align: center;
+}
+
+.dialogo-consulta__cerrar {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.dialogo-consulta__titulo {
+  font-size: 1.6rem;
+}
+
+.dialogo-consulta__ayuda {
+  margin: 6px 0 20px;
+  color: var(--color-texto-suave);
+  font-size: 0.9rem;
+}
+
+.dialogo-consulta__opciones {
+  display: grid;
+  gap: 10px;
+}
+
+.dialogo-consulta__opciones[hidden] {
+  display: none;
+}
+
+/* ----- Barra fija "Tu consulta · N piezas" ----- */
+.barra-consulta {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--color-chocolate);
+  color: var(--color-beige);
+  font-size: 0.85rem;
+  box-shadow: 0 6px 20px rgb(40 20 14 / 0.25);
+}
+
+.barra-consulta[hidden] {
+  display: none;
+}
+
+.barra-consulta__accion {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 680px) {
+  .barra-consulta {
+    right: 12px;
+    left: 12px;
+    bottom: 12px;
+    justify-content: space-between;
+  }
+
+  /* Lugar para la barra al final de la página (no tapa el pie). */
+  .con-barra-consulta {
+    padding-bottom: 72px;
+  }
+}
+
+/* ----- Página "Mi consulta" ----- */
+.consulta {
+  max-width: 760px;
+}
+
+.consulta__lista {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--color-beige-oscuro);
+}
+
+.consulta__pieza {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+}
+
+.consulta__foto {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--color-beige-claro);
+}
+
+.consulta__foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.consulta__texto {
+  display: grid;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.consulta__agotado {
+  color: var(--color-terracota);
+}
+
+.consulta__envio {
+  display: grid;
+  gap: 10px;
+  max-width: 420px;
+  margin: 28px auto 0;
+  text-align: center;
+}
+
+.consulta__total {
+  margin-bottom: 6px;
+}
+
+.consulta__acciones {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
 }

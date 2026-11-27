@@ -141,7 +141,9 @@ export function coloresDesdeFilas(filas = []) {
 export function paletaDesdeFilas(filas = []) {
   const fila = filas.find((f) => f.clave === CLAVE_PALETA);
   try {
-    const lista = JSON.parse(fila?.valor ?? '[]');
+    // Desde la migración 05 la columna es JSON (llega como lista); antes, texto.
+    const valor = fila?.valor ?? [];
+    const lista = typeof valor === 'string' ? JSON.parse(valor) : valor;
     return Array.isArray(lista) ? lista.filter(esColorValido) : [];
   } catch {
     return [];

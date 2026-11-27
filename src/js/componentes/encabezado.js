@@ -43,8 +43,13 @@ export function renderEncabezado(elemento, catalogo) {
         <button class="buscador__boton" type="submit" aria-label="Buscar">${ICONOS.lupa}</button>
       </form>
 
-      <a href="${SITIO.instagram.url}" class="encabezado__social" target="_blank" rel="noopener"
-         aria-label="Instagram de Munay (se abre en otra pestaña)">${ICONOS.instagram}</a>
+      <div class="encabezado__iconos">
+        <a href="#/consulta" class="encabezado__social encabezado__consulta" data-enlace-consulta hidden>
+          ${ICONOS.bolsa}<span class="encabezado__contador" data-contador-consulta>0</span>
+        </a>
+        <a href="${SITIO.instagram.url}" class="encabezado__social" target="_blank" rel="noopener"
+           aria-label="Instagram de Munay (se abre en otra pestaña)">${ICONOS.instagram}</a>
+      </div>
     </div>
 
     <nav id="navegacion" class="navegacion" aria-label="Principal">

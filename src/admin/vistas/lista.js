@@ -11,6 +11,7 @@
  */
 
 import { mostrarAviso } from '../componentes/avisos.js';
+import { LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
 import { esc } from '../../js/utilidades/html.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 
@@ -53,8 +54,12 @@ export async function vistaLista({ contenedor, repositorio }) {
   contenedor.innerHTML = `
     <div class="admin-titulo">
       <h1>Productos</h1>
-      <a class="boton" href="#/nuevo">+ Nuevo producto</a>
+      <div class="admin-titulo__acciones">
+        <a class="boton boton--contorno" href="#/precios">Precios en lote</a>
+        <a class="boton" href="#/nuevo">+ Nuevo producto</a>
+      </div>
     </div>
+    <div data-miniaturas></div>
 
     <label class="campo">
       <span class="visualmente-oculto">Buscar</span>
@@ -114,6 +119,7 @@ export async function vistaLista({ contenedor, repositorio }) {
     }
   }
   pintar();
+  ofrecerMiniaturas(contenedor.querySelector('[data-miniaturas]'), productos, repositorio);
 
   // ----- Eventos -----
   const control = new AbortController();
@@ -186,6 +192,50 @@ export async function vistaLista({ contenedor, repositorio }) {
 }
 
 /* -------------------------------------------------------------------------- */
+
+/**
+ * Las fotos subidas antes de que existieran las miniaturas no tienen versión
+ * chica: las tarjetas de la web cargan la foto grande. Este aviso las genera
+ * (descarga cada foto, la achica y sube la miniatura).
+ */
+function ofrecerMiniaturas(caja, productos, repositorio) {
+  const pendientes = productos.flatMap((p) => p.fotos.filter((f) => !f.urlMini && f.url).map((f) => ({ producto: p, foto: f })));
+  if (!pendientes.length) return;
+
+  caja.innerHTML = `
+    <div class="panel panel--aviso">
+      <p><strong>${pendientes.length} ${pendientes.length === 1 ? 'foto no tiene' : 'fotos no tienen'} miniatura.</strong>
+        Con miniatura, el catálogo carga mucho más rápido en el celular. Se hace una sola vez.</p>
+      <button type="button" class="boton boton--chico" data-generar>Generar miniaturas</button>
+      <p class="panel__ayuda" data-progreso role="status"></p>
+    </div>`;
+
+  caja.querySelector('[data-generar]').addEventListener('click', async (evento) => {
+    const boton = evento.currentTarget;
+    const progreso = caja.querySelector('[data-progreso]');
+    boton.disabled = true;
+    let hechas = 0;
+    let fallidas = 0;
+    for (const { producto, foto } of pendientes) {
+      progreso.textContent = `Generando ${hechas + fallidas + 1} de ${pendientes.length}…`;
+      try {
+        const original = await (await fetch(foto.url)).blob();
+        const miniatura = await optimizarImagen(original, LADO_MINIATURA);
+        await repositorio.guardarMiniatura(producto.id, foto.id, miniatura);
+        hechas += 1;
+      } catch {
+        fallidas += 1;
+      }
+    }
+    if (!fallidas) {
+      caja.innerHTML = '';
+      mostrarAviso(`Listo: ${hechas} miniaturas generadas.`);
+    } else {
+      progreso.textContent = `Se generaron ${hechas}. ${fallidas} no se pudieron: probá de nuevo más tarde.`;
+      boton.disabled = false;
+    }
+  });
+}
 
 function filaHtml(producto) {
   const foto = producto.fotos[0];

@@ -61,10 +61,52 @@ Cuando la web suma funciones que necesitan cambios en la base, el cambio se agre
 | `02-stock-y-ventas.sql` | Cantidad de unidades por variante, tabla `ventas` y las funciones que registran y anulan ventas |
 | `03-color-letra-portada.sql` | Color de letra de cada diapositiva de la portada |
 | `04-estilo-portada.sql` | Fondo del botón y sombra o borde de la letra en cada diapositiva |
+| `05-historial-precios-y-guardado-seguro.sql` | Guardado de productos "todo o nada" con aviso si otra persona lo cambió, historial de cambios, precios en lote, medio de pago y cliente en ventas, miniaturas de fotos, ajustes en formato JSON, reglas de acceso más rápidas y el registro de migraciones |
 
-Si falta una migración, el panel muestra un aviso pidiendo ejecutarla (con la 02 pendiente, la lista de productos no carga). La web pública sigue funcionando igual.
+Desde la 05, cada migración queda anotada en la tabla `migraciones`. El panel la compara con la lista de archivos que necesita y, si falta alguna, muestra arriba un aviso con los nombres de los archivos a ejecutar.
+
+> **Ejecutá cada migración nueva antes de hacer `git push`** de la versión que la usa. Con la 05: si la web nueva se publica antes, el panel muestra el aviso y guardar productos falla hasta ejecutarla (la web pública sigue funcionando).
+
+## 7. Recuperar la contraseña
+
+En el login del panel está **¿Olvidaste tu contraseña?**: Supabase manda un email con un link que vuelve al panel para elegir una nueva. Configuración (una sola vez):
+
+1. **Authentication → URL Configuration → Redirect URLs → Add URL**, una por cada dirección del panel:
+   - `https://brianreys.github.io/munay-web/admin.html` (y la del dominio propio cuando lo tengas)
+   - `http://localhost:5173/admin.html` (para probar en la computadora)
+2. **Site URL**: la dirección de la web (ej: `https://brianreys.github.io/munay-web/`).
+
+> El servidor de emails incluido en Supabase es de prueba: manda pocos emails por hora y puede mandarlos solo a las direcciones del equipo del proyecto. Si a una administradora no le llega, agregá un proveedor propio en **Authentication → Emails → SMTP Settings** (por ejemplo Resend o Brevo, ambos con plan gratuito).
+
+## 8. Mantener el proyecto activo
+
+Los proyectos gratuitos se pausan tras 7 días sin consultas. La tarea [`mantener-activo.yml`](../.github/workflows/mantener-activo.yml) de GitHub hace una consulta mínima cada 3 días, así no pasa aunque nadie visite la web. No necesita configuración.
+
+> GitHub desactiva las tareas programadas de un repositorio que pasa **60 días sin cambios** (avisa por email antes). Si pasa, se reactiva en **Actions → Mantener activo Supabase → Enable workflow**.
+
+## 9. Copias de seguridad
+
+El plan gratuito no guarda copias que se puedan descargar. La tarea [`copia-de-seguridad.yml`](../.github/workflows/copia-de-seguridad.yml) hace una copia **cifrada** de la base todos los lunes y la guarda 90 días en GitHub (**Actions → Copia de seguridad → la ejecución → Artifacts**). Las fotos no entran: siguen en Storage.
+
+Para activarla, en GitHub → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Nombre | Valor |
+| --- | --- |
+| `SUPABASE_DB_URL` | Supabase → **Connect** → **Session pooler** → copiá la cadena `postgresql://…` y reemplazá `[YOUR-PASSWORD]` por la contraseña de la base (si no la recordás: **Database → Settings → Reset database password**). |
+| `BACKUP_CLAVE` | Una contraseña larga inventada. **Guardala**: sin ella la copia no se puede abrir. |
+
+Para probarla sin esperar al lunes: **Actions → Copia de seguridad → Run workflow**.
+
+**Restaurar** (en una computadora con PostgreSQL instalado):
+
+```powershell
+gpg --output munay.dump --decrypt munay-2026-11-30.dump.gpg
+pg_restore --clean --if-exists --no-owner -d "postgresql://…" munay.dump
+```
+
+Conviene restaurar primero en un proyecto de Supabase nuevo, para revisar antes de pisar el real.
 
 ## Límites del plan gratuito (para tener en cuenta)
 
 - 500 MB de base de datos y 1 GB de archivos: alcanza para miles de fotos optimizadas.
-- Los proyectos gratuitos **se pausan tras 7 días sin actividad**. Con visitas a la web no pasa; si se pausa, se reactiva desde el dashboard.
+- Los proyectos gratuitos **se pausan tras 7 días sin actividad**. La tarea de GitHub del punto 8 lo evita; si igual se pausa, se reactiva desde el dashboard.

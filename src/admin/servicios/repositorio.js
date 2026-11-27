@@ -11,9 +11,16 @@
  *   obtenerUsuario()                      → { email, nombre } | null
  *   iniciarSesion(email, clave)           → { email, nombre }
  *   cerrarSesion()
+ *   pedirRecuperacion(email)              → manda el email para elegir otra contraseña
+ *   cambiarClave(clave)                   → contraseña nueva (después del link del email)
  *   listarCategorias()                    → Categoria[]
- *   listarProductos()                     → Producto[] (incluye ocultos)
- *   guardarProducto(producto)             → crea o actualiza todo el producto
+ *   listarProductos()                     → Producto[] (incluye ocultos; con `actualizadoEn`)
+ *   guardarProducto(producto)             → crea o actualiza todo el producto "todo o nada"
+ *                                           → { actualizadoEn }. Si `producto.actualizadoEn`
+ *                                           ya no coincide (otro lo cambió), falla sin pisar.
+ *   guardarMiniatura(productoId, fotoId, blob) → miniatura de una foto ya guardada
+ *   ajustarPrecios({ categoriaId, tipo, valor, redondeo }) → precios en lote; devuelve
+ *                                           cuántas variantes cambiaron
  *   actualizarProducto(id, { estado })    → cambio rápido desde la lista
  *   actualizarVariante(id, { enStock })   → cambio rápido desde la lista
  *   eliminarProducto(producto)
@@ -27,10 +34,12 @@
  *   obtenerPaleta() / guardarPaleta(lista) → colores propios (#rrggbb) de la paleta
  *   listarSecciones()                     → secciones inferiores { id, url, titulo, enlace, activa }
  *   guardarSecciones(lista)               → reemplaza todas (sube fotos nuevas: `archivo`)
- *   listarVentas()                        → Venta[] (las más nuevas primero)
- *   registrarVenta({ varianteId, cantidad, precioUnitario, nota })
+ *   listarVentas({ desde, hasta })        → Venta[] del período (las más nuevas primero)
+ *   registrarVenta({ varianteId, cantidad, precioUnitario, nota, medioPago, cliente })
  *                                         → descuenta el stock (si la variante lo cuenta)
  *   anularVenta(id)                       → devuelve las unidades al stock
+ *   listarHistorial({ antesDe, limite })  → cambios, los más nuevos primero
+ *   migracionesAplicadas()                → números de migración ejecutados (null = sin registro)
  *
  * Variantes: `cantidad` es un número de unidades, o null = "sin contar"
  * (funciona solo con En stock / Sin stock). Con número, "en stock" = cantidad > 0.

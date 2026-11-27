@@ -1438,3 +1438,265 @@ details[open] > .categoria-admin__resumen::after {
     grid-template-columns: 1fr;
   }
 }
+
+/* ----- Aviso de migraciones pendientes ----- */
+.aviso-migraciones {
+  padding: 10px var(--margen-lateral);
+  background: var(--color-chocolate);
+  color: var(--color-beige);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.aviso-migraciones code {
+  padding: 1px 6px;
+  background: rgb(228 204 191 / 0.15);
+  font-size: 0.8rem;
+}
+
+/* ----- Botones del título (Productos) ----- */
+.admin-titulo__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Aviso amable dentro de una sección (ej: fotos sin miniatura) */
+.panel--aviso {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  border: 1px solid var(--color-beige-oscuro);
+}
+
+/* ----- Login: recuperar contraseña ----- */
+.login__olvido {
+  margin-top: 14px;
+}
+
+.login__texto {
+  margin: -12px 0 20px;
+  font-size: 0.9rem;
+  color: var(--color-texto-suave);
+}
+
+.login__ok {
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+}
+
+/* ----- Precios en lote ----- */
+.precios__cambio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.precios__valor {
+  width: 110px;
+}
+
+.precios__resumen {
+  margin: 4px 0 12px;
+  font-size: 0.9rem;
+  color: var(--color-texto-suave);
+}
+
+.precios__vista-previa {
+  max-height: 420px;
+  margin-bottom: 16px;
+  overflow-y: auto;
+}
+
+.tabla-precios {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tabla-precios th,
+.tabla-precios td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabla-precios th[scope='row'],
+.tabla-precios thead th:first-child {
+  width: 100%;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+
+.tabla-precios thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-beige-claro);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tabla-precios small {
+  color: var(--color-texto-suave);
+}
+
+/* ----- Ventas (registrar, resumen, listado) ----- */
+.venta-nueva__fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0 12px;
+}
+
+.venta-nueva__pie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.venta-nueva__pie .venta-nueva__aviso {
+  margin-bottom: 0;
+}
+
+.ventas-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ventas-fechas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 12px;
+}
+
+.ventas-fechas[hidden] {
+  display: none;
+}
+
+.ventas-metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.metrica {
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  background: var(--color-fondo);
+}
+
+.metrica span {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.metrica strong {
+  font-size: 1.4rem;
+  font-weight: 500;
+}
+
+.ventas-detalle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 28px;
+}
+
+.ventas-detalle__titulo {
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ventas-detalle__lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  font-size: 0.9rem;
+}
+
+.ventas-detalle__lista small {
+  color: var(--color-texto-suave);
+}
+
+.ventas-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+}
+
+@media (max-width: 600px) {
+  .ventas-filtros {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ----- Historial ----- */
+.historial-filtros {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.historial-dia {
+  margin-bottom: 24px;
+}
+
+.historial-dia__titulo {
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.historial__entrada {
+  padding: 10px 0 10px 14px;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  border-left: 3px solid var(--color-beige-oscuro);
+}
+
+.historial__entrada--alta {
+  border-left-color: #6b8f5e;
+}
+
+.historial__entrada--baja {
+  border-left-color: var(--color-terracota);
+}
+
+.historial__cabecera {
+  display: grid;
+  gap: 2px;
+}
+
+.historial__quien {
+  font-size: 0.75rem;
+  color: var(--color-texto-suave);
+}
+
+.historial__que {
+  font-weight: 500;
+}
+
+.historial__campos {
+  margin-top: 4px;
+  font-size: 0.85rem;
+}

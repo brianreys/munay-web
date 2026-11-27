@@ -1,0 +1,27 @@
+/**
+ * Archivos de `supabase/migraciones/` que el código de esta versión necesita.
+ * Al agregar una migración nueva: sumarla acá y terminar el archivo SQL con
+ *   insert into public.migraciones (numero, archivo) values (N, '…') on conflict (numero) do nothing;
+ * Así el panel avisa si falta ejecutarla en Supabase.
+ */
+export const MIGRACIONES = [
+  { numero: 1, archivo: '01-portada-movil-y-colores.sql' },
+  { numero: 2, archivo: '02-stock-y-ventas.sql' },
+  { numero: 3, archivo: '03-color-letra-portada.sql' },
+  { numero: 4, archivo: '04-estilo-portada.sql' },
+  { numero: 5, archivo: '05-historial-precios-y-guardado-seguro.sql' },
+];
+
+/**
+ * Migraciones que faltan ejecutar.
+ * @param {number[]|null} aplicadas  null = la base no tiene el registro (antes de la 05)
+ * @returns {{ archivos: string[], sinRegistro: boolean }}
+ */
+export function migracionesPendientes(aplicadas) {
+  if (aplicadas === null) {
+    // Sin registro solo se sabe que falta la 05 (que lo crea) y quizás alguna anterior.
+    return { archivos: MIGRACIONES.filter((m) => m.numero >= 5).map((m) => m.archivo), sinRegistro: true };
+  }
+  const hechas = new Set(aplicadas);
+  return { archivos: MIGRACIONES.filter((m) => !hechas.has(m.numero)).map((m) => m.archivo), sinRegistro: false };
+}

@@ -24,11 +24,13 @@ import { extensionDe } from '../utilidades/imagenes.js';
 
 export const modo = 'supabase';
 
+// `fotos (*)`: todas las columnas, así no falla si falta correr una migración.
 const CONSULTA_PRODUCTOS = `
-  id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden,
+  id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden, actualizado_en,
   variantes ( id, nombre, precio, en_stock, cantidad, visible, orden ),
-  fotos ( id, ruta, alt, orden, variante_id, foto_categorias ( categoria_id ) )
+  fotos ( *, foto_categorias ( categoria_id ) )
 `;
+
 
 /* -------------------------------------------------------------------------- */
 /* Sesión                                                                     */
@@ -100,6 +102,7 @@ function mapearProducto(fila) {
     estado: fila.estado,
     destacado: fila.destacado,
     orden: fila.orden,
+    actualizadoEn: fila.actualizado_en, // versión: para detectar cambios hechos desde otro lado
     variantes: fila.variantes
       .map((v) => ({
         id: v.id,
@@ -116,6 +119,8 @@ function mapearProducto(fila) {
         id: f.id,
         ruta: f.ruta,
         url: urlPublica(BUCKETS.productos, f.ruta),
+        rutaMini: f.ruta_mini ?? null,
+        urlMini: f.ruta_mini ? urlPublica(BUCKETS.productos, f.ruta_mini) : null,
         alt: f.alt,
         orden: f.orden,
         varianteId: f.variante_id,
@@ -129,90 +134,105 @@ function mapearProducto(fila) {
 /* Escritura                                                                  */
 /* -------------------------------------------------------------------------- */
 
-export async function guardarProducto(producto) {
-  // 1. Producto
-  await ejecutar(
-    supabase.from('productos').upsert({
-      id: producto.id,
-      slug: producto.slug,
-      nombre: producto.nombre,
-      descripcion: producto.descripcion,
-      etiqueta_variante: producto.etiquetaVariante,
-      estado: producto.estado,
-      destacado: producto.destacado,
-      orden: producto.orden,
-    }),
-  );
 
-  // 2. Variantes: se borran las quitadas y se guardan las actuales.
-  await borrarQuitadas('variantes', producto.id, producto.variantes.map((v) => v.id));
-  if (producto.variantes.length) {
-    await ejecutar(
-      supabase.from('variantes').upsert(
-        producto.variantes.map((v, indice) => ({
+/**
+ * Guarda el producto completo "todo o nada" (función `guardar_producto` de la
+ * migración 05):
+ *  1. Sube a Storage las fotos nuevas (y sus miniaturas).
+ *  2. Guarda producto, variantes, fotos y categorías en un solo paso. Si el
+ *     producto cambió desde que se abrió el editor (`actualizadoEn`), la base
+ *     avisa y no pisa nada.
+ *  3. Recién entonces borra los archivos que quedaron sin uso.
+ * Si algo falla en el paso 2, se borran las fotos que se acababan de subir.
+ * @returns {Promise<{ actualizadoEn: string }>}
+ */
+export async function guardarProducto(producto) {
+  const subidas = [];
+  const subir = async (ruta, archivo) => {
+    const { error } = await supabase.storage.from(BUCKETS.productos).upload(ruta, archivo, {
+      contentType: archivo.type,
+      cacheControl: '31536000', // nombre nuevo en cada foto: se puede cachear un año
+      upsert: true,
+    });
+    if (error) throw new Error(`No se pudo subir una foto: ${error.message}`);
+    subidas.push(ruta);
+    return ruta;
+  };
+
+  try {
+    const fotos = [];
+    for (const foto of producto.fotos) {
+      const ruta = foto.archivo ? await subir(`${producto.id}/${foto.id}.${extensionDe(foto.archivo)}`, foto.archivo) : foto.ruta;
+      const rutaMini = foto.archivoMini
+        ? await subir(`${producto.id}/${foto.id}-mini.${extensionDe(foto.archivoMini)}`, foto.archivoMini)
+        : (foto.rutaMini ?? null);
+      fotos.push({
+        id: foto.id,
+        variante_id: foto.varianteId,
+        ruta,
+        ruta_mini: rutaMini,
+        alt: foto.alt,
+        categorias: foto.categorias,
+      });
+    }
+
+    const { data, error } = await supabase.rpc('guardar_producto', {
+      p_producto: {
+        id: producto.id,
+        slug: producto.slug,
+        nombre: producto.nombre,
+        descripcion: producto.descripcion,
+        etiqueta_variante: producto.etiquetaVariante,
+        estado: producto.estado,
+        destacado: producto.destacado,
+        orden: producto.orden,
+        variantes: producto.variantes.map((v) => ({
           id: v.id,
-          producto_id: producto.id,
           nombre: v.nombre,
           precio: v.precio,
           en_stock: v.enStock,
           cantidad: v.cantidad ?? null,
           visible: v.visible,
-          orden: indice,
         })),
-      ),
-    );
-  }
-
-  // 3. Fotos quitadas: se borran la fila y el archivo.
-  const { data: fotosPrevias, error } = await supabase
-    .from('fotos')
-    .select('id, ruta')
-    .eq('producto_id', producto.id);
-  if (error) throw traducirError(error);
-
-  const idsActuales = new Set(producto.fotos.map((f) => f.id));
-  const quitadas = fotosPrevias.filter((f) => !idsActuales.has(f.id));
-  if (quitadas.length) {
-    await ejecutar(supabase.from('fotos').delete().in('id', quitadas.map((f) => f.id)));
-    await supabase.storage.from(BUCKETS.productos).remove(quitadas.map((f) => f.ruta));
-  }
-
-  // 4. Fotos nuevas: se suben a Storage en la carpeta del producto.
-  const filasFotos = [];
-  for (const [indice, foto] of producto.fotos.entries()) {
-    let ruta = foto.ruta;
-    if (foto.archivo) {
-      ruta = `${producto.id}/${foto.id}.${extensionDe(foto.archivo)}`;
-      const { error: errorSubida } = await supabase.storage
-        .from(BUCKETS.productos)
-        .upload(ruta, foto.archivo, {
-          contentType: foto.archivo.type,
-          cacheControl: '31536000', // el archivo nunca cambia: se puede cachear un año
-          upsert: true,
-        });
-      if (errorSubida) throw new Error(`No se pudo subir una foto: ${errorSubida.message}`);
-    }
-    filasFotos.push({
-      id: foto.id,
-      producto_id: producto.id,
-      variante_id: foto.varianteId,
-      ruta,
-      alt: foto.alt,
-      orden: indice,
+        fotos,
+      },
+      p_version: producto.actualizadoEn ?? null,
     });
-  }
+    if (error) throw traducirError(error);
 
-  if (filasFotos.length) {
-    await ejecutar(supabase.from('fotos').upsert(filasFotos));
-
-    // 5. Categorías de cada foto: se reemplazan por las actuales.
-    const idsFotos = filasFotos.map((f) => f.id);
-    await ejecutar(supabase.from('foto_categorias').delete().in('foto_id', idsFotos));
-    const relaciones = producto.fotos.flatMap((foto) =>
-      foto.categorias.map((categoriaId) => ({ foto_id: foto.id, categoria_id: categoriaId })),
-    );
-    if (relaciones.length) await ejecutar(supabase.from('foto_categorias').insert(relaciones));
+    const sinUso = data.rutas_sin_uso ?? [];
+    if (sinUso.length) await supabase.storage.from(BUCKETS.productos).remove(sinUso);
+    return { actualizadoEn: data.actualizado_en };
+  } catch (error) {
+    if (subidas.length) await supabase.storage.from(BUCKETS.productos).remove(subidas);
+    throw error;
   }
+}
+
+/** Agrega la miniatura a una foto ya guardada (fotos subidas antes de las miniaturas). */
+export async function guardarMiniatura(productoId, fotoId, archivo) {
+  const ruta = `${productoId}/${fotoId}-mini.${extensionDe(archivo)}`;
+  const { error } = await supabase.storage
+    .from(BUCKETS.productos)
+    .upload(ruta, archivo, { contentType: archivo.type, cacheControl: '31536000', upsert: true });
+  if (error) throw new Error(`No se pudo subir una miniatura: ${error.message}`);
+  await ejecutar(supabase.from('fotos').update({ ruta_mini: ruta }).eq('id', fotoId));
+}
+
+/**
+ * Cambia precios en lote (función `ajustar_precios` de la migración 05).
+ * @param {{ categoriaId: string|null, tipo: 'porcentaje'|'monto', valor: number, redondeo: number }} ajuste
+ * @returns {Promise<number>} cantidad de variantes que cambiaron
+ */
+export async function ajustarPrecios({ categoriaId, tipo, valor, redondeo }) {
+  const { data, error } = await supabase.rpc('ajustar_precios', {
+    p_categoria: categoriaId,
+    p_tipo: tipo,
+    p_valor: valor,
+    p_redondeo: redondeo,
+  });
+  if (error) throw traducirError(error);
+  return data;
 }
 
 export async function actualizarProducto(id, { estado }) {
@@ -344,7 +364,7 @@ export async function guardarColores(colores) {
     supabase.from('ajustes').upsert(
       Object.entries(CLAVES_AJUSTES).map(([campo, clave]) => ({
         clave,
-        valor: typeof normalizados[campo] === 'object' ? JSON.stringify(normalizados[campo]) : normalizados[campo],
+        valor: normalizados[campo], // columna JSON (migración 05); null = automático
         actualizado_en: new Date().toISOString(),
       })),
     ),
@@ -362,7 +382,7 @@ export async function guardarPaleta(colores) {
   await ejecutar(
     supabase.from('ajustes').upsert({
       clave: CLAVE_PALETA,
-      valor: JSON.stringify(colores),
+      valor: colores,
       actualizado_en: new Date().toISOString(),
     }),
   );
@@ -408,7 +428,7 @@ export async function guardarSecciones(secciones) {
   await ejecutar(
     supabase.from('ajustes').upsert({
       clave: CLAVE_SECCIONES,
-      valor: JSON.stringify(lista),
+      valor: lista,
       actualizado_en: new Date().toISOString(),
     }),
   );
@@ -422,27 +442,31 @@ export async function guardarSecciones(secciones) {
 /* Ventas                                                                     */
 /* -------------------------------------------------------------------------- */
 
-/** Últimas ventas, de la más nueva a la más vieja. */
-export async function listarVentas() {
-  const { data, error } = await supabase
-    .from('ventas')
-    .select('id, variante_id, producto_nombre, variante_nombre, cantidad, precio_unitario, nota, anulada, creado_en')
-    .order('creado_en', { ascending: false })
-    .limit(200);
+/**
+ * Ventas de un período, de la más nueva a la más vieja.
+ * @param {{ desde?: Date|null, hasta?: Date|null }} [periodo]  `hasta` no incluido
+ */
+export async function listarVentas({ desde = null, hasta = null } = {}) {
+  let consulta = supabase.from('ventas').select('*').order('creado_en', { ascending: false }).limit(5000);
+  if (desde) consulta = consulta.gte('creado_en', desde.toISOString());
+  if (hasta) consulta = consulta.lt('creado_en', hasta.toISOString());
+  const { data, error } = await consulta;
   if (error) throw traducirError(error);
   return data.map(mapearVenta);
 }
 
 /**
  * Registra una venta y descuenta el stock en la base, en un solo paso
- * (función `registrar_venta` de supabase/migraciones/02-stock-y-ventas.sql).
+ * (función `registrar_venta` de la migración 05).
  */
-export async function registrarVenta({ varianteId, cantidad, precioUnitario, nota }) {
+export async function registrarVenta({ varianteId, cantidad, precioUnitario, nota, medioPago, cliente }) {
   const { data, error } = await supabase.rpc('registrar_venta', {
     p_variante: varianteId,
     p_cantidad: cantidad,
     p_precio: precioUnitario,
-    p_nota: nota,
+    p_nota: nota ?? '',
+    p_medio_pago: medioPago ?? '',
+    p_cliente: cliente ?? '',
   });
   if (error) throw traducirError(error);
   return mapearVenta(data);
@@ -463,9 +487,79 @@ function mapearVenta(fila) {
     cantidad: fila.cantidad,
     precioUnitario: Number(fila.precio_unitario),
     nota: fila.nota,
+    medioPago: fila.medio_pago ?? '',
+    cliente: fila.cliente ?? '',
     anulada: fila.anulada,
     fecha: fila.creado_en,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Historial de cambios y migraciones                                         */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Cambios más recientes primero (tabla `registro_cambios`, migración 05).
+ * @param {{ antesDe?: number|null, limite?: number }} [opciones]  `antesDe`: id para "Ver más"
+ */
+export async function listarHistorial({ antesDe = null, limite = 100 } = {}) {
+  let consulta = supabase.from('registro_cambios').select('*').order('id', { ascending: false }).limit(limite);
+  if (antesDe) consulta = consulta.lt('id', antesDe);
+  const { data, error } = await consulta;
+  if (error) throw traducirError(error);
+  return data.map((fila) => ({
+    id: fila.id,
+    fecha: fila.creado_en,
+    usuario: fila.usuario_nombre,
+    tabla: fila.tabla,
+    registroId: fila.registro_id,
+    accion: fila.accion,
+    contexto: fila.contexto,
+    antes: fila.antes,
+    despues: fila.despues,
+  }));
+}
+
+/**
+ * Números de las migraciones ya ejecutadas en la base, o null si la tabla
+ * `migraciones` no existe (falta la 05 y no se sabe cuáles más).
+ */
+export async function migracionesAplicadas() {
+  const { data, error } = await supabase.from('migraciones').select('numero');
+  if (error) {
+    if (['42P01', 'PGRST205'].includes(error.code)) return null;
+    throw traducirError(error);
+  }
+  return data.map((f) => f.numero);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Contraseña                                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Manda el email para elegir una contraseña nueva. El link vuelve al panel con
+ * `?recuperar=1`, así el panel sabe que tiene que pedir la clave nueva.
+ */
+export async function pedirRecuperacion(email) {
+  const destino = new URL(window.location.href);
+  destino.hash = '';
+  destino.search = '?recuperar=1';
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: destino.toString() });
+  if (error) {
+    if (error.status === 429) throw new Error('Se pidieron demasiados emails seguidos. Esperá un rato y volvé a intentar.');
+    throw new Error('No se pudo mandar el email. Revisá la dirección e intentá de nuevo.');
+  }
+}
+
+/** Cambia la contraseña de la cuenta con sesión iniciada (después del link del email). */
+export async function cambiarClave(clave) {
+  const { error } = await supabase.auth.updateUser({ password: clave });
+  if (error) {
+    if (error.code === 'same_password') throw new Error('Elegí una contraseña distinta de la anterior.');
+    if (error.code === 'weak_password') throw new Error('La contraseña es muy débil: usá al menos 8 caracteres.');
+    throw new Error(error.message || 'No se pudo cambiar la contraseña.');
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -478,19 +572,18 @@ async function ejecutar(consulta) {
   if (error) throw traducirError(error);
 }
 
-/** Borra las filas del producto cuyo id ya no está en la lista. */
-async function borrarQuitadas(tabla, productoId, idsVigentes) {
-  let consulta = supabase.from(tabla).delete().eq('producto_id', productoId);
-  if (idsVigentes.length) consulta = consulta.not('id', 'in', `(${idsVigentes.join(',')})`);
-  await ejecutar(consulta);
-}
-
 /** Convierte errores técnicos de la base en mensajes entendibles. */
 function traducirError(error) {
   // Columna, tabla o función inexistente: la base no tiene la última migración.
   if (['42703', '42P01', '42883', 'PGRST202', 'PGRST204', 'PGRST205'].includes(error.code)) {
     return new Error(
       'Falta actualizar la base de datos: ejecutá en Supabase los archivos pendientes de supabase/migraciones/ (ver docs/SUPABASE.md).',
+    );
+  }
+  // El producto cambió desde que se abrió el editor (función guardar_producto).
+  if (error.code === 'MUN01') {
+    return new Error(
+      `${error.message} Para no pisar esos cambios no se guardó nada: anotá lo que cambiaste, recargá la página y volvé a hacerlo.`,
     );
   }
   if (error.code === '23505' && error.message.includes('categorias')) {

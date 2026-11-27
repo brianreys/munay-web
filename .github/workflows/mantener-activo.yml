@@ -1,0 +1,34 @@
+# Mantiene activo el proyecto gratuito de Supabase.
+# Supabase pausa los proyectos gratuitos que pasan una semana sin consultas, y
+# con el proyecto pausado la web no carga. Esta tarea hace una consulta mínima
+# (lee una categoría, como haría cualquier visitante) cada 3 días.
+# No necesita configuración: usa la URL y la clave pública de `.env.production`.
+# También se puede lanzar a mano: pestaña Actions → "Mantener activo Supabase" → Run workflow.
+
+name: Mantener activo Supabase
+
+on:
+  schedule:
+    - cron: '17 12 */3 * *' # cada 3 días, 9:17 de Argentina
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consultar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Consultar la base
+        run: |
+          set -a; . ./.env.production; set +a
+          estado=$(curl -s -o respuesta.json -w '%{http_code}' \
+            "$VITE_SUPABASE_URL/rest/v1/categorias?select=id&limit=1" \
+            -H "apikey: $VITE_SUPABASE_ANON_KEY")
+          echo "Respuesta de Supabase: $estado"
+          if [ "$estado" != "200" ]; then
+            echo "::error::Supabase respondió $estado. Si el proyecto está pausado, reactivalo desde supabase.com (Restore project)."
+            exit 1
+          fi

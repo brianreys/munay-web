@@ -4,9 +4,11 @@
  *
  * Arriba de la grilla hay una barra para ordenar (relevancia, precio, nombre,
  * más nuevos / más viejos) y filtrar (solo con stock, rango de precio).
+ * Al volver atrás desde un producto, el orden y los filtros quedan como
+ * estaban (el router guarda el estado y la posición de cada página).
  */
 
-import { filtrosHtml } from '../componentes/filtros.js';
+import { centrarFiltroActivo, filtrosHtml } from '../componentes/filtros.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
 import {
@@ -39,7 +41,7 @@ const ORDENES = [
 
 /** @type {import('../router.js').Vista} */
 export function vistaCatalogo(contexto) {
-  const { contenedor, catalogo, parametros } = contexto;
+  const { contenedor, catalogo, parametros, estado, guardarEstado } = contexto;
   const [slugPadre, slugHijo] = parametros;
 
   const categoria = slugPadre ? buscarCategoria(catalogo, slugPadre, slugHijo) : null;
@@ -70,6 +72,16 @@ export function vistaCatalogo(contexto) {
   const herramientas = contenedor.querySelector('[data-herramientas]');
   let detenerRotacion = () => {};
 
+  // Filtros y orden de la última vez que se vio esta página (al volver atrás).
+  if (herramientas && estado) {
+    const controles = herramientas.elements;
+    controles.orden.value = estado.orden ?? ORDENES[0].id;
+    controles.disponibles.checked = Boolean(estado.disponibles);
+    controles.minimo.value = estado.minimo ?? '';
+    controles.maximo.value = estado.maximo ?? '';
+  }
+  centrarFiltroActivo(contenedor);
+
   /** Aplica filtros y orden, y redibuja la grilla. */
   function pintar() {
     const controles = herramientas?.elements;
@@ -81,6 +93,13 @@ export function vistaCatalogo(contexto) {
     const visibles = tarjetas.filter((t) =>
       (!soloDisponibles || disponible(t)) && precioDe(t) >= minimo && precioDe(t) <= maximo);
     if (orden.comparar) visibles.sort(orden.comparar);
+
+    guardarEstado?.({
+      orden: orden.id,
+      disponibles: soloDisponibles,
+      minimo: controles?.minimo.value ?? '',
+      maximo: controles?.maximo.value ?? '',
+    });
 
     conteo.textContent = `${visibles.length} ${visibles.length === 1 ? 'pieza' : 'piezas'}`;
     detenerRotacion();

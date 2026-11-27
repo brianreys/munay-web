@@ -52,8 +52,11 @@ export function grillaHtml(tarjetas) {
   return `<div class="grilla">${tarjetas.map(tarjetaHtml).join('')}</div>`;
 }
 
+/** Las tarjetas usan la miniatura (~500 px) si la foto la tiene: carga mucho más rápido. */
+const urlTarjeta = (foto) => foto.urlMini ?? foto.url;
+
 function imagen(foto) {
-  return `<img class="tarjeta__foto" src="${esc(foto.url)}" alt="${esc(foto.alt)}"
+  return `<img class="tarjeta__foto" src="${esc(urlTarjeta(foto))}" alt="${esc(foto.alt)}"
                loading="lazy" decoding="async" width="720" height="900" />`;
 }
 
@@ -63,6 +66,6 @@ function imagen(foto) {
  * mostrarse (`data-src`), para no cargar fotos que quizás nadie ve.
  */
 function imagenExtra(foto) {
-  return `<img class="tarjeta__foto tarjeta__foto--extra" data-src="${esc(foto.url)}" alt=""
+  return `<img class="tarjeta__foto tarjeta__foto--extra" data-src="${esc(urlTarjeta(foto))}" alt=""
                decoding="async" width="720" height="900" />`;
 }

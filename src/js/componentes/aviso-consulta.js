@@ -1,0 +1,41 @@
+/**
+ * Recordatorio de la lista de consulta, para que la persona sepa desde dónde
+ * retomar y mandar su mensaje:
+ *  - Ícono con la cantidad en el encabezado (solo si hay piezas).
+ *  - Barra fija abajo "Tu consulta · N piezas · Ver y enviar" en todas las
+ *    páginas menos la de la consulta misma.
+ */
+
+import { cantidadEnConsulta, EVENTO_CONSULTA } from '../servicios/consulta.js';
+
+export function iniciarAvisoConsulta() {
+  const barra = document.createElement('a');
+  barra.className = 'barra-consulta';
+  barra.href = '#/consulta';
+  barra.hidden = true;
+  document.body.append(barra);
+
+  function actualizar() {
+    const cantidad = cantidadEnConsulta();
+    const enLaConsulta = window.location.hash.startsWith('#/consulta');
+    const piezas = `${cantidad} ${cantidad === 1 ? 'pieza' : 'piezas'}`;
+
+    barra.hidden = !cantidad || enLaConsulta;
+    barra.innerHTML = `<span>Tu consulta · <strong>${piezas}</strong></span><span class="barra-consulta__accion">Ver y enviar →</span>`;
+    document.body.classList.toggle('con-barra-consulta', !barra.hidden);
+
+    for (const enlace of document.querySelectorAll('[data-enlace-consulta]')) {
+      enlace.hidden = !cantidad;
+      enlace.setAttribute('aria-label', `Mi consulta: ${piezas}`);
+      enlace.querySelector('[data-contador-consulta]').textContent = cantidad;
+    }
+  }
+
+  window.addEventListener(EVENTO_CONSULTA, actualizar);
+  window.addEventListener('hashchange', actualizar);
+  // Cambios hechos en otra pestaña de la misma web.
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'munay-consulta') actualizar();
+  });
+  actualizar();
+}

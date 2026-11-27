@@ -44,6 +44,10 @@ export function obtenerCatalogo() {
       : await import('./proveedores/demo.js');
     return prepararCatalogo(await proveedor.cargarCatalogo());
   })();
+  // Si falla, no se guarda el error: el próximo intento vuelve a consultar.
+  catalogoEnMemoria.catch(() => {
+    catalogoEnMemoria = null;
+  });
   return catalogoEnMemoria;
 }
 
@@ -210,4 +214,29 @@ export function fotosDeVariante(producto, variante) {
   const generales = producto.fotos.filter((f) => !f.varianteId);
   const resultado = [...propias, ...generales];
   return resultado.length ? resultado : producto.fotos;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Migas de pan del producto                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Categoría que se muestra en las migas de un producto:
+ *  1. La del listado desde el que se llegó (`anterior`, ej: '#/productos/collares/escallas'),
+ *     si el producto está en ella.
+ *  2. Si no, la primera categoría de sus fotos (la subcategoría, si tiene).
+ * @returns {Object|null} categoría (puede ser una subcategoría) o null
+ */
+export function categoriaDeProducto(catalogo, producto, anterior = null) {
+  const ids = new Set(producto.fotos.flatMap((f) => f.categorias));
+  const visible = (c) => c?.enMenu && (!c.padreId || catalogo.categoriasPorId.get(c.padreId)?.enMenu);
+
+  const [, slugPadre, slugHijo] = /^#\/productos\/([\w-]+)(?:\/([\w-]+))?/.exec(anterior ?? '') ?? [];
+  if (slugPadre) {
+    const desde = buscarCategoria(catalogo, slugPadre, slugHijo);
+    if (desde && [...idsConDescendientes(catalogo, desde.id)].some((id) => ids.has(id))) return desde;
+  }
+
+  const propias = [...ids].map((id) => catalogo.categoriasPorId.get(id)).filter(visible);
+  return propias.find((c) => c.padreId) ?? propias[0] ?? null;
 }

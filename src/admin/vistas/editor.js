@@ -17,7 +17,7 @@
 
 import { mostrarAviso } from '../componentes/avisos.js';
 import { conPrincipales, hijasDe, nuevaCategoria } from '../utilidades/categorias.js';
-import { optimizarImagen } from '../utilidades/imagenes.js';
+import { LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
 import { crearSlug } from '../utilidades/texto.js';
 import { esc } from '../../js/utilidades/html.js';
 
@@ -277,11 +277,14 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
     for (const archivo of archivos) {
       try {
         const imagen = await optimizarImagen(archivo);
+        // Versión chica para las tarjetas del catálogo (carga mucho más rápido).
+        const miniatura = await optimizarImagen(imagen, LADO_MINIATURA);
         const url = URL.createObjectURL(imagen);
         urlsTemporales.push(url);
         borrador.fotos.push({
           id: crypto.randomUUID(),
           archivo: imagen,
+          archivoMini: miniatura,
           url,
           alt: borrador.nombre,
           varianteId: null,
