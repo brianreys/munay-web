@@ -1,10 +1,9 @@
 /**
  * Mi consulta: las piezas que se fueron juntando, para mandar un solo mensaje
- * por WhatsApp o Instagram con todas. Ruta: #/consulta
+ * por WhatsApp con todas. Ruta: #/consulta
  */
 
 import { ICONOS } from '../componentes/iconos.js';
-import { mostrarPasoInstagram, pasoInstagramHtml } from '../componentes/paso-instagram.js';
 import {
   EVENTO_CONSULTA,
   mensajeDeConsulta,
@@ -62,10 +61,6 @@ export function vistaConsulta({ contenedor, catalogo }) {
           <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar>
             ${ICONOS.whatsapp}<span>Enviar consulta por WhatsApp</span>
           </a>
-          <button type="button" class="boton boton--contorno boton--ancho" data-enviar data-instagram data-mensaje="${esc(mensaje)}">
-            ${ICONOS.instagram}<span>Enviar por Instagram</span>
-          </button>
-          ${pasoInstagramHtml(mensaje)}
           <p class="detalle__nota" data-nota role="status" ${enviada ? '' : 'hidden'}>
             ¿Ya la enviaste? Podés vaciar la lista para empezar otra.
           </p>
@@ -91,11 +86,6 @@ export function vistaConsulta({ contenedor, catalogo }) {
     if (enviar) {
       enviada = true;
       contenedor.querySelector('[data-nota]').hidden = false;
-      // Instagram abre el chat vacío: se copia el mensaje y se explica cómo pegarlo.
-      if ('instagram' in enviar.dataset) {
-        enviar.hidden = true;
-        mostrarPasoInstagram(contenedor.querySelector('[data-paso-instagram]'), enviar.dataset.mensaje);
-      }
     }
   }, { signal });
 

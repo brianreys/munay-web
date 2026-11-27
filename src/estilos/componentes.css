@@ -811,40 +811,6 @@ a.seccion-tile:hover .seccion-tile__imagen {
   margin: 16px 0 0;
 }
 
-/* ----- Paso "Copiamos tu mensaje" antes de abrir Instagram ----- */
-.paso-instagram {
-  display: grid;
-  gap: 10px;
-  margin-top: 16px;
-  text-align: center;
-}
-
-.paso-instagram[hidden] {
-  display: none;
-}
-
-.paso-instagram__titulo {
-  margin: 0;
-  font-weight: 500;
-}
-
-.paso-instagram__texto {
-  margin: 0;
-  color: var(--color-texto-suave);
-  font-size: 0.9rem;
-}
-
-.paso-instagram__mensaje {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid var(--color-beige-oscuro);
-  background: var(--color-beige-claro);
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  resize: none;
-}
-
 /* ----- Barra fija "Tu consulta · N piezas" ----- */
 .barra-consulta {
   position: fixed;

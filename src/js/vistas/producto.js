@@ -6,18 +6,17 @@
  * Galería: se cambia de foto deslizando con el dedo, con las flechas o con
  * las miniaturas.
  *
- * "Consultar" abre tres opciones:
- *  - Consultar por WhatsApp: mensaje con esta pieza.
- *  - Consultar por Instagram: copia el mensaje y explica cómo pegarlo
- *    (Instagram abre el chat vacío; ver componentes/paso-instagram.js).
+ * "Consultar" abre dos opciones:
+ *  - Consultar por WhatsApp: si la lista de consulta está vacía, mensaje con
+ *    esta pieza sola; si ya tenía piezas, la suma y abre la lista (#/consulta)
+ *    para mandar todas juntas.
  *  - Agregar y seguir viendo: suma la pieza a la lista de consulta y vuelve
  *    al listado (con los filtros y la posición como estaban).
  */
 
 import { SITIO } from '../../config.js';
 import { ICONOS } from '../componentes/iconos.js';
-import { mostrarPasoInstagram, pasoInstagramHtml } from '../componentes/paso-instagram.js';
-import { agregarAConsulta, estaEnConsulta } from '../servicios/consulta.js';
+import { agregarAConsulta, cantidadEnConsulta, estaEnConsulta } from '../servicios/consulta.js';
 import { categoriaDeProducto, fotosDeVariante } from '../servicios/catalogo.js';
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
@@ -133,9 +132,13 @@ export function vistaProducto(contexto) {
       else window.location.hash = '#/productos';
       return;
     }
-    if (opcion === 'instagram') {
-      dialogo.querySelector('[data-opciones]').hidden = true;
-      mostrarPasoInstagram(dialogo.querySelector('[data-paso-instagram]'), mensajeConsulta(producto, variante));
+    // WhatsApp con piezas ya juntadas: se suma esta y se va a la lista.
+    // Si la lista está vacía, el enlace abre WhatsApp con esta pieza sola.
+    if (evento.target.closest('[data-whatsapp-pieza]') && cantidadEnConsulta() > 0) {
+      evento.preventDefault();
+      agregarAConsulta(producto, variante);
+      dialogo.close();
+      window.location.hash = '#/consulta';
       return;
     }
 
@@ -216,15 +219,13 @@ function dialogoConsultaHtml(producto, variante) {
       <h2 class="dialogo-consulta__titulo">¿Cómo querés consultar?</h2>
 
       <div class="dialogo-consulta__opciones" data-opciones>
-        <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
+        <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-whatsapp-pieza>
           ${ICONOS.whatsapp}<span>Consultar por WhatsApp</span>
         </a>
-        <button type="button" class="boton boton--ancho" data-opcion-consulta="instagram">
-          ${ICONOS.instagram}<span>Consultar por Instagram</span>
+        <button type="button" class="boton boton--contorno boton--ancho" data-opcion-consulta="seguir">
+          ${ICONOS.carrito}<span>Agregar y seguir viendo</span>
         </button>
-        <button type="button" class="boton boton--contorno boton--ancho" data-opcion-consulta="seguir">Agregar y seguir viendo</button>
       </div>
-      ${pasoInstagramHtml(mensaje)}
 
       <p class="dialogo-consulta__ayuda dialogo-consulta__pie">*Podés juntar varias piezas en la misma consulta</p>
     </div>`;

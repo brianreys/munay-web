@@ -12,6 +12,7 @@ export const ICONOS = {
   ubicacion: `<svg viewBox="0 0 24 24" ${atributos}><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>`,
   mano: `<svg viewBox="0 0 24 24" ${atributos}><path d="M12 21c-4.5-2.6-8-5.9-8-10a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 11c0 4.1-3.5 7.4-8 10z"/></svg>`,
   bolsa: `<svg viewBox="0 0 24 24" ${atributos}><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>`,
+  carrito: `<svg viewBox="0 0 24 24" ${atributos}><path d="M2.5 4h2.6l2.2 10.5h10.4L20 7H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>`,
   mensaje: `<svg viewBox="0 0 24 24" ${atributos}><path d="M4 5h16v11H9l-5 4z"/></svg>`,
   flechaIzquierda: `<svg viewBox="0 0 24 24" ${atributos}><path d="M15 5l-7 7 7 7"/></svg>`,
   flechaAbajo: `<svg viewBox="0 0 24 24" ${atributos.replace('width="20" height="20"', 'width="14" height="14"')}><path d="M6 9l6 6 6-6"/></svg>`,
