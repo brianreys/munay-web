@@ -4,6 +4,7 @@
  */
 
 import { ICONOS } from '../componentes/iconos.js';
+import { mostrarPasoInstagram, pasoInstagramHtml } from '../componentes/paso-instagram.js';
 import {
   EVENTO_CONSULTA,
   mensajeDeConsulta,
@@ -12,7 +13,7 @@ import {
   quitarDeConsulta,
   vaciarConsulta,
 } from '../servicios/consulta.js';
-import { enlaceInstagram, enlaceWhatsapp, rutaProducto } from '../utilidades/enlaces.js';
+import { enlaceWhatsapp, rutaProducto } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
 
@@ -61,10 +62,10 @@ export function vistaConsulta({ contenedor, catalogo }) {
           <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar>
             ${ICONOS.whatsapp}<span>Enviar consulta por WhatsApp</span>
           </a>
-          <a class="boton boton--contorno boton--ancho" href="${enlaceInstagram(mensaje)}" target="_blank" rel="noopener"
-             data-enviar data-instagram data-mensaje="${esc(mensaje)}">
+          <button type="button" class="boton boton--contorno boton--ancho" data-enviar data-instagram data-mensaje="${esc(mensaje)}">
             ${ICONOS.instagram}<span>Enviar por Instagram</span>
-          </a>
+          </button>
+          ${pasoInstagramHtml(mensaje)}
           <p class="detalle__nota" data-nota role="status" ${enviada ? '' : 'hidden'}>
             ¿Ya la enviaste? Podés vaciar la lista para empezar otra.
           </p>
@@ -90,11 +91,10 @@ export function vistaConsulta({ contenedor, catalogo }) {
     if (enviar) {
       enviada = true;
       contenedor.querySelector('[data-nota]').hidden = false;
-      // Instagram no siempre carga el mensaje del enlace: se copia para pegarlo.
+      // Instagram abre el chat vacío: se copia el mensaje y se explica cómo pegarlo.
       if ('instagram' in enviar.dataset) {
-        navigator.clipboard?.writeText(enviar.dataset.mensaje).catch(() => {});
-        contenedor.querySelector('[data-nota]').textContent =
-          'Copiamos tu consulta: si el chat se abre vacío, pegala y enviala. Después podés vaciar la lista.';
+        enviar.hidden = true;
+        mostrarPasoInstagram(contenedor.querySelector('[data-paso-instagram]'), enviar.dataset.mensaje);
       }
     }
   }, { signal });

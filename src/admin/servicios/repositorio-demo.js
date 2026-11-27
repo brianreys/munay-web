@@ -263,6 +263,11 @@ export async function guardarCategorias(cambios) {
   const entradas = cambios.map((c) => {
     const previa = porId.get(c.id);
     const nueva = { ...previa, ...c };
+    // Como la base (migración 06): el slug viejo queda para redirigir links compartidos.
+    if (previa && previa.slug !== nueva.slug) {
+      const anteriores = (previa.slugsAnteriores ?? []).filter((s) => s !== previa.slug && s !== nueva.slug);
+      nueva.slugsAnteriores = [...anteriores, previa.slug];
+    }
     porId.set(c.id, nueva);
     if (!previa) return entrada('categorias', 'alta', nueva.nombre, { despues: elegir(nueva, ['nombre', 'enMenu']), registroId: c.id });
     const cambio = diferencias(previa, nueva, ['nombre', 'enMenu', 'orden']);

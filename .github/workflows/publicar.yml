@@ -1,4 +1,5 @@
-# Publica la web en GitHub Pages cada vez que se suben cambios a `main`.
+# Publica la web en GitHub Pages cada vez que se suben cambios a `main`,
+# solo si pasan las pruebas automáticas (npm test).
 # También se puede lanzar a mano: pestaña Actions → "Publicar en GitHub Pages" → Run workflow.
 # Requisito (una sola vez): Settings → Pages → Source: "GitHub Actions".
 
@@ -34,6 +35,11 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Si alguna prueba falla, el trabajo se corta acá y la web publicada
+      # queda como estaba. El detalle del error se ve en la pestaña Actions.
+      - name: Pruebas
+        run: npm test
 
       # La web queda en https://<usuario>.github.io/<repositorio>/, así que las
       # rutas se arman con esa carpeta (salvo un repositorio <usuario>.github.io).

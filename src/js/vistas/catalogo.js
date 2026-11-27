@@ -46,6 +46,10 @@ export function vistaCatalogo(contexto) {
 
   const categoria = slugPadre ? buscarCategoria(catalogo, slugPadre, slugHijo) : null;
   if (slugPadre && !categoria) return vistaNoEncontrado(contexto);
+  // Link a una categoría renombrada: se corrige la dirección sin recargar.
+  if (categoria && categoria.rutaSlug !== parametros.filter(Boolean).join('/')) {
+    history.replaceState(history.state, '', `#/productos/${categoria.rutaSlug}`);
+  }
 
   const tarjetas = categoria
     ? tarjetasDeCategoria(catalogo, categoria)

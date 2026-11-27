@@ -19,7 +19,7 @@ const CONSULTA_PRODUCTOS = `
 /** @returns {Promise<import('../catalogo.js').CatalogoCrudo>} */
 export async function cargarCatalogo() {
   const [categorias, productos, portada, ajustes] = await Promise.all([
-    supabase.from('categorias').select('id, slug, nombre, padre_id, en_menu, orden'),
+    supabase.from('categorias').select('*'), // todas: no falla si falta la migración 06
     supabase.from('productos').select(CONSULTA_PRODUCTOS).eq('estado', 'publicado'),
     supabase
       .from('portada')
@@ -59,6 +59,7 @@ function mapearCategoria(fila) {
     padreId: fila.padre_id,
     enMenu: fila.en_menu,
     orden: fila.orden,
+    slugsAnteriores: fila.slugs_anteriores ?? [], // links viejos (migración 06)
   };
 }
 

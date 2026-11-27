@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MIGRACIONES, migracionesPendientes } from '../src/admin/servicios/migraciones.js';
 import { calcularPrecio, productosDeCategoria } from '../src/admin/utilidades/precios.js';
 import { rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
-import { categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
+import { buscarCategoria, categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
 import {
   agregarAConsulta,
   cantidadEnConsulta,
@@ -90,9 +90,31 @@ describe('migraciones', () => {
   });
 
   it('detecta las pendientes', () => {
-    expect(migracionesPendientes([1, 2, 3, 4, 5]).archivos).toEqual([]);
-    expect(migracionesPendientes([1, 2, 4, 5]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes([1, 2, 3, 4, 5, 6]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5, 6]).archivos).toEqual(['03-color-letra-portada.sql']);
     expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
+  });
+});
+
+describe('categorías renombradas', () => {
+  const catalogo = {
+    categorias: [
+      { id: 'collares', slug: 'collares-de-plata', padreId: null, slugsAnteriores: ['collares'] },
+      { id: 'collares-escallas', slug: 'escamas', padreId: 'collares', slugsAnteriores: ['escallas'] },
+      { id: 'dijes', slug: 'dijes', padreId: null },
+    ],
+  };
+
+  it('encuentra la categoría por su dirección vieja', () => {
+    expect(buscarCategoria(catalogo, 'collares')?.id).toBe('collares');
+    expect(buscarCategoria(catalogo, 'collares', 'escallas')?.id).toBe('collares-escallas');
+    expect(buscarCategoria(catalogo, 'collares-de-plata', 'escamas')?.id).toBe('collares-escallas');
+    expect(buscarCategoria(catalogo, 'no-existe')).toBeNull();
+  });
+
+  it('el nombre actual gana sobre una dirección vieja de otra categoría', () => {
+    const conChoque = { categorias: [...catalogo.categorias, { id: 'collares-nueva', slug: 'collares', padreId: null }] };
+    expect(buscarCategoria(conChoque, 'collares').id).toBe('collares-nueva');
   });
 });
 

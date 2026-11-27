@@ -75,7 +75,7 @@ const AJUSTES = {
 };
 
 /** Campos que no aportan al leer el historial. */
-const OCULTOS = new Set(['id', 'producto_id', 'creado_en', 'creado_por', 'actualizado_en']);
+const OCULTOS = new Set(['id', 'producto_id', 'creado_en', 'creado_por', 'actualizado_en', 'slugs_anteriores']);
 
 /** El modo demo anota los campos como en el código (enStock): se pasan al nombre de la base (en_stock). */
 const aBase = (campo) => campo.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`);

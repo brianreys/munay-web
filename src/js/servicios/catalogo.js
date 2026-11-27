@@ -131,11 +131,16 @@ export function subcategorias(catalogo, padreId) {
 /**
  * Busca una categoría a partir de los segmentos de la URL.
  * Ej: ('collares', 'escallas') → categoría 'collares-escallas'.
+ * También encuentra categorías renombradas por su dirección anterior
+ * (`slugsAnteriores`), así los links ya compartidos siguen funcionando.
+ * Quien la use compara `categoria.rutaSlug` con la URL para corregirla.
  */
 export function buscarCategoria(catalogo, slugPadre, slugHijo) {
-  const padre = catalogo.categorias.find((c) => !c.padreId && c.slug === slugPadre);
-  if (!padre || !slugHijo) return padre ?? null;
-  return catalogo.categorias.find((c) => c.padreId === padre.id && c.slug === slugHijo) ?? null;
+  const buscar = (lista, slug) =>
+    lista.find((c) => c.slug === slug) ?? lista.find((c) => c.slugsAnteriores?.includes(slug)) ?? null;
+  const padre = buscar(catalogo.categorias.filter((c) => !c.padreId), slugPadre);
+  if (!padre || !slugHijo) return padre;
+  return buscar(catalogo.categorias.filter((c) => c.padreId === padre.id), slugHijo);
 }
 
 /** Ids de una categoría y sus subcategorías (el árbol tiene dos niveles). */
