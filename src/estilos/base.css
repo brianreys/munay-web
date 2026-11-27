@@ -104,11 +104,13 @@ main {
   outline: none;
 }
 
+/* Los títulos usan la misma tipografía que el texto: la de la marca
+   (--fuente-marca) queda solo para el nombre "munay.". */
 h1,
 h2,
 h3 {
-  font-family: var(--fuente-marca);
-  font-weight: 500;
+  font-family: var(--fuente-texto);
+  font-weight: 400;
   line-height: 1.15;
 }
 

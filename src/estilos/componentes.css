@@ -124,6 +124,83 @@
   gap: 8px;
 }
 
+/* ----- Barra de ordenar y filtrar (listado de productos) ----- */
+.herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 28px;
+  padding-block: 12px;
+  border-block: 1px solid var(--color-beige-oscuro);
+  font-size: 0.85rem;
+}
+
+.herramientas__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+}
+
+.herramientas__casilla {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.herramientas__casilla input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-chocolate);
+}
+
+.herramientas__precio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.herramientas__precio legend {
+  float: left; /* deja la leyenda en la misma línea que los campos */
+  margin-right: 4px;
+}
+
+.herramientas__precio input,
+.herramientas__orden select {
+  height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-beige-oscuro);
+  border-radius: var(--radio);
+  background: var(--color-beige-claro);
+  color: inherit;
+  font: inherit;
+}
+
+.herramientas__precio input {
+  width: 96px;
+}
+
+.herramientas__orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .herramientas,
+  .herramientas__orden {
+    width: 100%;
+  }
+
+  .herramientas__orden select {
+    flex: 1;
+  }
+}
+
 /* ----- Grilla y tarjetas de producto ----- */
 .grilla {
   display: grid;
@@ -195,8 +272,8 @@
 }
 
 .tarjeta__nombre {
-  font-size: 1.3rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 500;
 }
 
 .tarjeta__detalle {
@@ -221,13 +298,45 @@
 .vacio .seccion__titulo,
 .vacio__titulo {
   margin-bottom: 12px;
-  font-family: var(--fuente-marca);
   font-size: 1.8rem;
   color: var(--color-texto);
 }
 
 .vacio .boton {
   margin-top: 24px;
+}
+
+/* ----- Mosaico de las secciones inferiores (también en la vista previa del panel) ----- */
+.seccion-tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 2 / 1; /* igual a FORMATO_SECCION (js/servicios/secciones.js) */
+  overflow: hidden;
+  background: var(--color-beige-claro);
+}
+
+.seccion-tile__imagen {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s ease;
+}
+
+a.seccion-tile:hover .seccion-tile__imagen {
+  transform: scale(1.04);
+}
+
+.seccion-tile__texto {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  right: 20px;
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.45); /* se lee sobre fotos claras sin oscurecerlas */
 }
 
 /* ----- Carrusel de portada ----- */
@@ -274,14 +383,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* Degradado chocolate para que el texto se lea sobre cualquier foto */
-.carrusel__diapositiva--con-texto::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgb(99 56 44 / 0.75) 0%, rgb(99 56 44 / 0.15) 55%, transparent 100%);
 }
 
 .carrusel__texto {
@@ -331,32 +432,9 @@
   right: var(--margen-lateral);
 }
 
-.carrusel__puntos {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  z-index: 2;
-  display: flex;
-  gap: 10px;
-  transform: translateX(-50%);
-}
-
-.carrusel__punto {
-  width: 9px;
-  height: 9px;
-  padding: 0;
-  border: 1px solid var(--color-beige);
-  border-radius: 50%;
-  background: transparent;
-}
-
-.carrusel__punto[aria-current='true'] {
-  background: var(--color-beige);
-}
-
 @media (max-width: 680px) {
   .carrusel__flecha {
-    display: none; /* en celular se navega deslizando o con los puntos */
+    display: none; /* en celular se navega deslizando */
   }
 }
 

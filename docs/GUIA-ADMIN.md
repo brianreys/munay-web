@@ -87,12 +87,23 @@ Pestaña **Portada**. Son las fotos grandes que pasan solas al entrar a la web. 
 
 > Si no hay ninguna diapositiva activa, la web muestra 3 de ejemplo para que la portada nunca quede vacía.
 
+## Secciones
+
+Pestaña **Secciones**. Son los mosaicos con foto que aparecen abajo de los productos en la página de inicio, por ejemplo "Ver collares".
+
+1. **+ Agregar sección** y elegí una foto: se recorta en formato horizontal.
+2. Escribí el **texto** (ej: "Ver collares") y elegí **a dónde lleva**.
+3. **← →** cambian el orden, **Cambiar foto** la reemplaza y **Activa** la muestra u oculta.
+4. **Guardar**.
+
 ## Colores
 
-Pestaña **Colores**. Cambia el **fondo de la página** y el **encabezado** (la franja de anuncios y la barra con el logo).
+Pestaña **Colores**. Cambia el **fondo de la página**, el **encabezado** (la barra con el logo y el menú), el color de la **letra** y la **tipografía** de títulos y texto. El logo "munay." mantiene siempre su letra.
 
 - Elegí el color con el cuadradito, escribí el código (ej: `#e4ccbf`) o tocá uno de la paleta de Munay.
 - **Color de marca** vuelve al original.
+- **+** agrega a la paleta el color que tenés elegido, y queda guardado para siempre. La **×** sobre un color propio lo quita.
+- **Tipografía:** elegí una de la lista; "Tipografía de marca" vuelve a Jost.
 - La letra del encabezado se pone beige o chocolate sola, según lo que se lea mejor.
 - Si el fondo elegido hace difícil leer el texto, aparece un aviso.
 - La vista previa muestra cómo queda. Se aplica al tocar **Guardar** y se ve en la web al recargarla.

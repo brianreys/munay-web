@@ -7,7 +7,7 @@ import './estilos/base.css';
 import './estilos/estructura.css';
 import './estilos/componentes.css';
 
-import { renderAnuncio, renderEncabezado } from './js/componentes/encabezado.js';
+import { renderEncabezado } from './js/componentes/encabezado.js';
 import { renderPie } from './js/componentes/pie.js';
 import { iniciarRouter } from './js/router.js';
 import { aplicarColores, aplicarColoresRecordados, recordarColores } from './js/servicios/apariencia.js';
@@ -19,8 +19,7 @@ async function iniciar() {
   // Colores de la última visita mientras llegan los datos (evita un parpadeo).
   aplicarColoresRecordados();
 
-  // El pie y el anuncio no dependen de los datos: se muestran enseguida.
-  renderAnuncio(document.getElementById('anuncio'));
+  // El pie no depende de los datos: se muestra enseguida.
   renderPie(document.getElementById('pie'));
 
   try {

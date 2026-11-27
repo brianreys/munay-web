@@ -1,37 +1,6 @@
 /* ==========================================================================
-   ESTRUCTURA · anuncio, encabezado, navegación, secciones y pie
+   ESTRUCTURA · encabezado, navegación, secciones y pie
    ========================================================================== */
-
-/* ----- Barra de anuncio ----- */
-.anuncio {
-  padding: 6px var(--margen-lateral);
-  border-bottom: 1px solid color-mix(in srgb, var(--color-encabezado-texto) 20%, transparent); /* separa del encabezado */
-  background: var(--color-encabezado);
-  color: var(--color-encabezado-texto);
-  font-size: 0.75rem;
-  font-weight: 400;
-  letter-spacing: 0.14em;
-  text-align: center;
-  text-transform: uppercase;
-}
-
-/* Los mensajes se apilan en el mismo lugar y se alternan con un fundido */
-.anuncio__mensajes {
-  display: grid;
-}
-
-.anuncio__mensaje {
-  grid-area: 1 / 1;
-  overflow: hidden;
-  opacity: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: opacity 0.5s ease;
-}
-
-.anuncio__mensaje.es-activo {
-  opacity: 1;
-}
 
 /* ----- Encabezado (por defecto fondo chocolate y letra beige: logo versión 2) ----- */
 .encabezado {
@@ -218,9 +187,8 @@
 }
 
 .submenu__categoria {
-  font-family: var(--fuente-marca);
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 400;
 }
 
 .submenu__hijos {
@@ -249,7 +217,7 @@
     grid-template-columns: auto 1fr auto auto;
     align-items: center;
     column-gap: clamp(16px, 2.5vw, 32px);
-    padding: 12px max(var(--margen-lateral), calc((100% - var(--ancho-maximo)) / 2 + var(--margen-lateral)));
+    padding: 6px max(var(--margen-lateral), calc((100% - var(--ancho-maximo)) / 2 + var(--margen-lateral)));
   }
 
   .encabezado__barra {
@@ -418,6 +386,13 @@
   color: var(--color-terracota);
 }
 
+/* "Colección" de la página de inicio: mismo estilo, un poco más grande */
+.sobretitulo--grande {
+  margin-bottom: 0;
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
 .seccion__titulo {
   font-size: clamp(2rem, 4.5vw, 3rem);
 }
@@ -431,6 +406,27 @@
 .seccion__accion {
   margin-top: 48px;
   text-align: center;
+}
+
+/* ----- Secciones inferiores (mosaicos "Ver collares", etc.) ----- */
+.secciones-inferiores {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  padding-bottom: var(--espacio-seccion);
+}
+
+@media (max-width: 900px) {
+  .secciones-inferiores {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .secciones-inferiores {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ----- Sobre Munay ----- */

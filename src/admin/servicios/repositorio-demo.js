@@ -147,6 +147,29 @@ export async function guardarColores(colores) {
   persistir({ ...datos, ajustes: normalizarColores(colores) });
 }
 
+export async function listarSecciones() {
+  return structuredClone(datos.secciones ?? []);
+}
+
+export async function guardarSecciones(secciones) {
+  const lista = await Promise.all(
+    secciones.map(async ({ archivo, ...s }) => ({
+      ...s,
+      ruta: s.ruta ?? s.id,
+      url: archivo ? await blobADataUrl(archivo) : s.url,
+    })),
+  );
+  persistir({ ...datos, secciones: lista });
+}
+
+export async function obtenerPaleta() {
+  return [...(datos.paleta ?? [])];
+}
+
+export async function guardarPaleta(colores) {
+  persistir({ ...datos, paleta: [...colores] });
+}
+
 export async function listarVentas() {
   return structuredClone(datos.ventas ?? []);
 }

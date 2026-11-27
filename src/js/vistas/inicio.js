@@ -1,5 +1,5 @@
 /**
- * Página de inicio: carrusel, productos, "Sobre Munay" y contacto.
+ * Página de inicio: carrusel, productos, secciones inferiores, "Sobre Munay" y contacto.
  */
 
 import { SITIO, SOBRE_MUNAY } from '../../config.js';
@@ -7,6 +7,7 @@ import { crearCarrusel } from '../componentes/carrusel.js';
 import { filtrosHtml } from '../componentes/filtros.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
+import { seccionesHtml } from '../componentes/secciones.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
 import { tarjetasDeProductos } from '../servicios/catalogo.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
@@ -26,13 +27,14 @@ export function vistaInicio({ contenedor, catalogo }) {
 
     <section class="seccion contenedor" aria-labelledby="titulo-piezas">
       <header class="seccion__encabezado">
-        <p class="sobretitulo">Colección</p>
-        <h2 id="titulo-piezas" class="seccion__titulo">Nuestras piezas</h2>
+        <h2 id="titulo-piezas" class="sobretitulo sobretitulo--grande">Colección</h2>
       </header>
       ${filtrosHtml(catalogo)}
       ${grillaHtml(tarjetasDeProductos(productos))}
       ${hayMas ? '<p class="seccion__accion"><a class="boton boton--contorno" href="#/productos">Ver todo el catálogo</a></p>' : ''}
     </section>
+
+    ${seccionesHtml(catalogo.secciones)}
 
     <section id="sobre-munay" class="sobre" aria-labelledby="titulo-sobre">
       <div class="sobre__contenido contenedor">

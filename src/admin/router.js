@@ -1,5 +1,5 @@
 /**
- * Router del panel (hash): #/ lista · #/nuevo · #/editar/<id> · #/categorias · #/portada · #/colores · #/ventas
+ * Router del panel (hash): #/ lista · #/nuevo · #/editar/<id> · #/categorias · #/portada · #/secciones · #/colores · #/ventas
  *
  * Igual que el de la web pública, pero además permite que una vista
  * impida salir (`puedeSalir`), para no perder cambios sin guardar.
@@ -10,6 +10,7 @@ import { vistaColores } from './vistas/colores.js';
 import { vistaEditor } from './vistas/editor.js';
 import { vistaLista } from './vistas/lista.js';
 import { vistaPortada } from './vistas/portada.js';
+import { vistaSecciones } from './vistas/secciones.js';
 import { vistaVentas } from './vistas/ventas.js';
 
 const RUTAS = [
@@ -18,6 +19,7 @@ const RUTAS = [
   { patron: /^editar\/([\w-]+)$/, vista: vistaEditor },
   { patron: /^categorias$/, vista: vistaCategorias },
   { patron: /^portada$/, vista: vistaPortada },
+  { patron: /^secciones$/, vista: vistaSecciones },
   { patron: /^colores$/, vista: vistaColores },
   { patron: /^ventas$/, vista: vistaVentas },
 ];

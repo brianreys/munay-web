@@ -22,8 +22,11 @@
  *   listarPortada()                       → Diapositiva[] (incluye inactivas)
  *   guardarPortada(diapositivas)          → reemplaza todas (sube fotos nuevas:
  *                                           `archivo` escritorio, `archivoMovil` celular)
- *   obtenerColores()                      → { colorFondo, colorEncabezado }
+ *   obtenerColores()                      → { colorFondo, colorEncabezado, colorTexto, tipografia }
  *   guardarColores(colores)
+ *   obtenerPaleta() / guardarPaleta(lista) → colores propios (#rrggbb) de la paleta
+ *   listarSecciones()                     → secciones inferiores { id, url, titulo, enlace, activa }
+ *   guardarSecciones(lista)               → reemplaza todas (sube fotos nuevas: `archivo`)
  *   listarVentas()                        → Venta[] (las más nuevas primero)
  *   registrarVenta({ varianteId, cantidad, precioUnitario, nota })
  *                                         → descuenta el stock (si la variante lo cuenta)

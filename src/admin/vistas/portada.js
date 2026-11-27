@@ -15,7 +15,7 @@
 
 import { mostrarAviso } from '../componentes/avisos.js';
 import { recortarImagen } from '../componentes/recortador.js';
-import { hijasDe } from '../utilidades/categorias.js';
+import { destinosDeEnlace } from '../utilidades/destinos.js';
 import { FORMATO_PORTADA, imagenPortadaHtml, textoPortadaHtml } from '../../js/componentes/carrusel.js';
 import { esc } from '../../js/utilidades/html.js';
 
@@ -53,7 +53,7 @@ export async function vistaPortada({ contenedor, repositorio }) {
   }
 
   let borrador = structuredClone(original);
-  const destinos = destinosDelBoton(categorias);
+  const destinos = destinosDeEnlace(categorias, 'Sin botón');
   const urlsTemporales = []; // vistas previas de fotos nuevas (se liberan al salir)
   let modificado = false;
   let guardando = false;
@@ -308,26 +308,6 @@ export async function vistaPortada({ contenedor, repositorio }) {
       urlsTemporales.forEach((url) => URL.revokeObjectURL(url));
     },
   };
-}
-
-/* -------------------------------------------------------------------------- */
-/* Datos                                                                      */
-/* -------------------------------------------------------------------------- */
-
-/** Lugares de la web a los que puede llevar el botón de una diapositiva. */
-function destinosDelBoton(categorias) {
-  const destinos = [
-    { enlace: '', texto: 'Sin botón' },
-    { enlace: '#/productos', texto: 'Todos los productos' },
-  ];
-  for (const principal of hijasDe(categorias, null)) {
-    destinos.push({ enlace: `#/productos/${principal.slug}`, texto: principal.nombre });
-    for (const hija of hijasDe(categorias, principal.id)) {
-      destinos.push({ enlace: `#/productos/${principal.slug}/${hija.slug}`, texto: `${principal.nombre} › ${hija.nombre}` });
-    }
-  }
-  destinos.push({ enlace: '#/sobre-munay', texto: 'Sobre Munay' });
-  return destinos;
 }
 
 /* -------------------------------------------------------------------------- */

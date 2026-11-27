@@ -11,7 +11,14 @@
  * volver a guardar completa lo que faltó, porque todo usa "upsert".
  */
 
-import { CLAVES_AJUSTES, coloresDesdeFilas, normalizarColores } from '../../js/servicios/apariencia.js';
+import {
+  CLAVE_PALETA,
+  CLAVES_AJUSTES,
+  coloresDesdeFilas,
+  normalizarColores,
+  paletaDesdeFilas,
+} from '../../js/servicios/apariencia.js';
+import { CLAVE_SECCIONES, seccionesDesdeFilas } from '../../js/servicios/secciones.js';
 import { BUCKETS, supabase, urlPublica } from '../../js/servicios/supabase-cliente.js';
 import { extensionDe } from '../utilidades/imagenes.js';
 
@@ -338,6 +345,73 @@ export async function guardarColores(colores) {
       })),
     ),
   );
+}
+
+/** Colores agregados con "+" en la pestaña Colores (fila 'paleta' de ajustes). */
+export async function obtenerPaleta() {
+  const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_PALETA);
+  if (error) throw traducirError(error);
+  return paletaDesdeFilas(data);
+}
+
+export async function guardarPaleta(colores) {
+  await ejecutar(
+    supabase.from('ajustes').upsert({
+      clave: CLAVE_PALETA,
+      valor: JSON.stringify(colores),
+      actualizado_en: new Date().toISOString(),
+    }),
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Secciones inferiores (lista JSON en ajustes, fotos en el bucket portada)   */
+/* -------------------------------------------------------------------------- */
+
+export async function listarSecciones() {
+  const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_SECCIONES);
+  if (error) throw traducirError(error);
+  return seccionesDesdeFilas(data).map((s) => ({
+    titulo: '',
+    enlace: '',
+    activa: true,
+    ...s,
+    url: urlPublica(BUCKETS.portada, s.ruta),
+  }));
+}
+
+/**
+ * Reemplaza la lista completa: sube las fotos nuevas, guarda la lista y
+ * borra los archivos que ya nadie usa.
+ */
+export async function guardarSecciones(secciones) {
+  const previas = await listarSecciones();
+
+  const lista = [];
+  for (const s of secciones) {
+    let ruta = s.ruta;
+    if (s.archivo) {
+      // Nombre nuevo en cada cambio de foto: el archivo se cachea un año.
+      ruta = `secciones/${s.id}-${Date.now()}.${extensionDe(s.archivo)}`;
+      const { error } = await supabase.storage
+        .from(BUCKETS.portada)
+        .upload(ruta, s.archivo, { contentType: s.archivo.type, cacheControl: '31536000' });
+      if (error) throw new Error(`No se pudo subir una foto: ${error.message}`);
+    }
+    lista.push({ id: s.id, ruta, titulo: s.titulo, enlace: s.enlace, activa: s.activa });
+  }
+
+  await ejecutar(
+    supabase.from('ajustes').upsert({
+      clave: CLAVE_SECCIONES,
+      valor: JSON.stringify(lista),
+      actualizado_en: new Date().toISOString(),
+    }),
+  );
+
+  const enUso = new Set(lista.map((s) => s.ruta));
+  const sinUso = previas.map((s) => s.ruta).filter((ruta) => !enUso.has(ruta));
+  if (sinUso.length) await supabase.storage.from(BUCKETS.portada).remove(sinUso);
 }
 
 /* -------------------------------------------------------------------------- */

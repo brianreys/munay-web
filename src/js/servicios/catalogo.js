@@ -21,6 +21,7 @@ import { normalizarColores } from './apariencia.js';
  * @property {Array} productos
  * @property {Array} portada
  * @property {{ colorFondo?: string, colorEncabezado?: string }} [ajustes]
+ * @property {Array} [secciones]  Secciones inferiores de la página de inicio
  */
 
 /** @type {Promise<Object> | null} */
@@ -52,7 +53,7 @@ export function obtenerCatalogo() {
 
 const porOrden = (a, b) => a.orden - b.orden;
 
-function prepararCatalogo({ categorias, productos, portada, ajustes }) {
+function prepararCatalogo({ categorias, productos, portada, ajustes, secciones }) {
   const categoriasOrdenadas = [...categorias].sort(porOrden);
   const categoriasPorId = new Map(categoriasOrdenadas.map((c) => [c.id, c]));
 
@@ -72,6 +73,7 @@ function prepararCatalogo({ categorias, productos, portada, ajustes }) {
       .sort(compararProductos),
     portada: diapositivasActivas(portada),
     ajustes: normalizarColores(ajustes),
+    secciones: (secciones ?? []).filter((s) => s.activa !== false),
   };
 }
 

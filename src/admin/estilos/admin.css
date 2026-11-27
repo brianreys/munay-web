@@ -428,9 +428,8 @@ textarea.campo__control {
 
 .fila-producto__texto strong {
   overflow: hidden;
-  font-family: var(--fuente-marca);
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -505,9 +504,8 @@ details[open] > .categoria-admin__resumen::after {
 }
 
 .categoria-admin__nombre {
-  font-family: var(--fuente-marca);
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 500;
 }
 
 .categoria-admin__detalle {
@@ -806,9 +804,8 @@ details[open] > .categoria-admin__resumen::after {
 }
 
 .venta-nueva__total {
-  font-family: var(--fuente-marca);
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.25rem;
+  font-weight: 500;
 }
 
 .venta-nueva__aviso {
@@ -918,6 +915,50 @@ details[open] > .categoria-admin__resumen::after {
   outline-offset: 2px;
 }
 
+/* Colores agregados con "+": se pueden quitar con la × */
+.paleta__propio {
+  position: relative;
+  display: inline-flex;
+}
+
+.paleta__quitar {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-chocolate);
+  color: var(--color-beige);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.paleta__agregar {
+  width: 34px;
+  height: 34px;
+  border: 1px dashed var(--color-texto-suave);
+  border-radius: 50%;
+  background: none;
+  color: var(--color-texto-suave);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.paleta__agregar:hover {
+  border-color: var(--color-chocolate);
+  color: var(--color-chocolate);
+}
+
+.tipografia-selector {
+  width: auto;
+  min-width: 220px;
+}
+
 .color-campo__aviso {
   min-height: 1.2em;
   margin-top: 8px;
@@ -928,6 +969,8 @@ details[open] > .categoria-admin__resumen::after {
 /* Vista previa: una "mini web" con los colores elegidos. Los tonos derivados
    se recalculan acá porque en :root se calculan con el fondo de la página. */
 .previa-colores {
+  color: var(--color-texto);
+  font-family: var(--fuente-texto);
   --color-beige-claro: color-mix(in srgb, var(--color-fondo) 70%, #fff);
   --color-beige-oscuro: color-mix(in srgb, var(--color-fondo) 87%, var(--color-chocolate));
   overflow: hidden;
@@ -937,17 +980,6 @@ details[open] > .categoria-admin__resumen::after {
   font-size: 0.75rem;
 }
 
-.previa-colores__anuncio {
-  padding: 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--color-encabezado-texto) 20%, transparent);
-  background: var(--color-encabezado);
-  color: var(--color-encabezado-texto);
-  font-size: 0.6rem;
-  letter-spacing: 0.12em;
-  text-align: center;
-  text-transform: uppercase;
-}
-
 .previa-colores__encabezado {
   display: flex;
   align-items: center;
@@ -955,6 +987,12 @@ details[open] > .categoria-admin__resumen::after {
   padding: 8px 12px;
   background: var(--color-encabezado);
   color: var(--color-encabezado-texto);
+}
+
+.previa-colores__menu {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .previa-colores__logo {
@@ -970,7 +1008,6 @@ details[open] > .categoria-admin__resumen::after {
 
 .previa-colores__titulo {
   margin-bottom: 10px;
-  font-family: var(--fuente-marca);
   font-size: 1.3rem;
   text-align: center;
 }
@@ -995,9 +1032,20 @@ details[open] > .categoria-admin__resumen::after {
   margin: 14px -12px 0;
   padding: 14px;
   background: var(--color-beige-claro);
-  font-family: var(--fuente-marca);
   font-size: 1.1rem;
   text-align: center;
+}
+
+/* ----- Secciones inferiores ----- */
+.seccion-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.seccion-editor__previa {
+  pointer-events: none; /* el enlace de la vista previa no navega */
 }
 
 /* ----- Recortador de fotos ----- */
@@ -1314,7 +1362,8 @@ details[open] > .categoria-admin__resumen::after {
   }
 
   .previas,
-  .colores {
+  .colores,
+  .seccion-editor {
     grid-template-columns: 1fr;
   }
 

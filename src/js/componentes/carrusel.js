@@ -3,7 +3,7 @@
  *
  * - Avanza solo cada `intervalo` ms, salvo que el usuario prefiera menos
  *   movimiento o esté interactuando (mouse encima / foco dentro).
- * - Se puede manejar con flechas, puntos, teclado y deslizando en el celular.
+ * - Se puede manejar con flechas, teclado y deslizando en el celular.
  * - Las diapositivas ocultas llevan `inert` para que no reciban foco.
  * - Cada diapositiva puede tener una foto horizontal (escritorio) y otra
  *   vertical (celular). Título, subtítulo y botón son opcionales.
@@ -42,11 +42,10 @@ export function crearCarrusel(raiz, diapositivas, { intervalo = 6000 } = {}) {
     <div class="carrusel__pista">
       ${diapositivas.map((d, i) => diapositivaHtml(d, i, total)).join('')}
     </div>
-    ${total > 1 ? controlesHtml(total) : ''}
+    ${total > 1 ? controlesHtml() : ''}
   `;
 
   const elementos = [...raiz.querySelectorAll('.carrusel__diapositiva')];
-  const puntos = [...raiz.querySelectorAll('.carrusel__punto')];
   let actual = 0;
   let temporizador = null;
 
@@ -57,7 +56,6 @@ export function crearCarrusel(raiz, diapositivas, { intervalo = 6000 } = {}) {
       el.classList.toggle('es-activa', activa);
       el.inert = !activa;
     });
-    puntos.forEach((punto, i) => punto.setAttribute('aria-current', String(i === actual)));
   }
 
   function iniciar() {
@@ -153,13 +151,8 @@ export function textoPortadaHtml({ titulo, subtitulo, enlace, textoBoton }) {
     </div>`;
 }
 
-function controlesHtml(total) {
-  const puntos = Array.from({ length: total }, (_, i) =>
-    `<button class="carrusel__punto" type="button" data-ir="${i}" aria-label="Ir a la diapositiva ${i + 1}"></button>`,
-  ).join('');
-
+function controlesHtml() {
   return `
     <button class="carrusel__flecha carrusel__flecha--anterior" type="button" data-ir="anterior" aria-label="Anterior">${ICONOS.flechaIzquierda}</button>
-    <button class="carrusel__flecha carrusel__flecha--siguiente" type="button" data-ir="siguiente" aria-label="Siguiente">${ICONOS.flechaDerecha}</button>
-    <div class="carrusel__puntos">${puntos}</div>`;
+    <button class="carrusel__flecha carrusel__flecha--siguiente" type="button" data-ir="siguiente" aria-label="Siguiente">${ICONOS.flechaDerecha}</button>`;
 }

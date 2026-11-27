@@ -1,5 +1,5 @@
 /**
- * Barra de anuncio + encabezado con logo y menú de navegación.
+ * Encabezado con logo y menú de navegación.
  *
  * El menú de "Productos" se arma a partir de las categorías del catálogo
  * (una categoría nueva cargada en la base aparece sola en el menú) y se
@@ -15,42 +15,11 @@
  * y el atributo `hidden`, así también son accesibles por teclado.
  */
 
-import { ANUNCIOS, SITIO } from '../../config.js';
+import { SITIO } from '../../config.js';
 import { categoriasPrincipales, subcategorias } from '../servicios/catalogo.js';
 import { rutaCategoria } from '../utilidades/enlaces.js';
 import { esc } from '../utilidades/html.js';
 import { ICONOS } from './iconos.js';
-
-/** Milisegundos que se ve cada mensaje de la franja superior. */
-const INTERVALO_ANUNCIO = 3000;
-
-/**
- * Franja superior: muestra los mensajes de `ANUNCIOS` de a uno, en una sola
- * línea, con un fundido. Se pausa mientras el puntero está encima.
- * Los lectores de pantalla leen todos los mensajes juntos (no cambian solos).
- */
-export function renderAnuncio(elemento) {
-  elemento.innerHTML = `
-    <p class="visualmente-oculto">${ANUNCIOS.join('. ')}</p>
-    <div class="anuncio__mensajes" aria-hidden="true">
-      ${ANUNCIOS.map((texto, i) => `<span class="anuncio__mensaje${i === 0 ? ' es-activo' : ''}">${esc(texto)}</span>`).join('')}
-    </div>`;
-
-  const mensajes = [...elemento.querySelectorAll('.anuncio__mensaje')];
-  if (mensajes.length < 2) return;
-
-  let actual = 0;
-  let pausado = false;
-  elemento.addEventListener('pointerenter', () => (pausado = true));
-  elemento.addEventListener('pointerleave', () => (pausado = false));
-
-  setInterval(() => {
-    if (pausado || document.hidden) return;
-    mensajes[actual].classList.remove('es-activo');
-    actual = (actual + 1) % mensajes.length;
-    mensajes[actual].classList.add('es-activo');
-  }, INTERVALO_ANUNCIO);
-}
 
 /**
  * Dibuja el encabezado y conecta el botón de menú (celular) y los desplegables.

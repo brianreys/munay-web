@@ -7,10 +7,11 @@
  */
 
 import { coloresDesdeFilas } from '../apariencia.js';
+import { seccionesDesdeFilas } from '../secciones.js';
 import { supabase, BUCKETS, urlPublica } from '../supabase-cliente.js';
 
 const CONSULTA_PRODUCTOS = `
-  id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden,
+  id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden, creado_en,
   variantes ( id, nombre, precio, en_stock, visible, orden ),
   fotos ( id, ruta, alt, orden, variante_id, foto_categorias ( categoria_id ) )
 `;
@@ -43,6 +44,10 @@ export async function cargarCatalogo() {
     productos: productos.data.map(mapearProducto),
     portada: (portada.data ?? []).map(mapearDiapositiva),
     ajustes: coloresDesdeFilas(ajustes.data ?? []),
+    secciones: seccionesDesdeFilas(ajustes.data ?? []).map((s) => ({
+      ...s,
+      url: urlPublica(BUCKETS.portada, s.ruta),
+    })),
   };
 }
 
@@ -67,6 +72,7 @@ function mapearProducto(fila) {
     estado: fila.estado,
     destacado: fila.destacado,
     orden: fila.orden,
+    creadoEn: fila.creado_en, // para ordenar por "más nuevos"
     variantes: fila.variantes.map((variante) => ({
       id: variante.id,
       nombre: variante.nombre,
