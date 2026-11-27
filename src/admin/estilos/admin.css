@@ -6,8 +6,10 @@
 
 @import '../../estilos/componentes.css';
 
+/* El panel toma la apariencia de la web (pestaña Colores): fondo, encabezado,
+   letra y tipografía salen de las mismas variables que el sitio. */
 .admin {
-  background: var(--color-beige);
+  background: var(--color-fondo);
 }
 
 /* Inputs de 16px como mínimo: evita que el iPhone haga zoom al tocarlos */
@@ -43,8 +45,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px var(--margen-lateral);
-  background: var(--color-chocolate);
-  color: var(--color-beige);
+  background: var(--color-encabezado);
+  color: var(--color-encabezado-texto);
 }
 
 .logo--admin {
@@ -101,8 +103,8 @@
 }
 
 .admin-pestanas a[aria-current='page'] {
-  border-bottom-color: var(--color-chocolate);
-  color: var(--color-chocolate);
+  border-bottom-color: var(--color-texto);
+  color: var(--color-texto);
   font-weight: 500;
 }
 
@@ -1331,14 +1333,14 @@ details[open] > .categoria-admin__resumen::after {
   place-items: center;
   min-height: 100vh;
   padding: var(--margen-lateral);
-  background: var(--color-chocolate);
+  background: var(--color-encabezado);
 }
 
 .login__tarjeta {
   width: 100%;
   max-width: 380px;
   padding: 32px 24px;
-  background: var(--color-beige);
+  background: var(--color-fondo);
   text-align: center;
 }
 

@@ -106,6 +106,7 @@ Pestaña **Colores**. Cambia el **fondo de la página**, el **encabezado** (la b
 - Elegí el color con el cuadradito, escribí el código (ej: `#e4ccbf`) o tocá uno de la paleta de Munay.
 - **Color de marca** vuelve al original.
 - **+** agrega a la paleta el color que tenés elegido, y queda guardado para siempre. La **×** sobre un color propio lo quita.
+- El **panel usa la misma apariencia** que la web (fondo, encabezado, letra y tipografía): al guardar, el cambio se ve enseguida en el panel y en la web al recargarla.
 - **Letra del encabezado:** el color del logo, el menú y el buscador. **Automática** la pone beige o chocolate, la que mejor se lea sobre el color del encabezado.
 - **Tipografía:** elegí una de la lista; "Tipografía de marca" vuelve a Jost.
 - **Fondo de cada sección:** Colección, Secciones (mosaicos), Sobre Munay, Contacto y pie de página pueden tener su propio color. "Por defecto" deja el de siempre. Si la letra no se lee sobre ese fondo, en esa sección se pone beige o chocolate sola.

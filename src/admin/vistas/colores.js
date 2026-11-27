@@ -26,6 +26,7 @@ import {
   fondoLegible,
   fondoPorDefecto,
   normalizarColores,
+  recordarColores,
   textoSobre,
   urlTipografia,
 } from '../../js/servicios/apariencia.js';
@@ -222,7 +223,10 @@ export async function vistaColores({ contenedor, repositorio }) {
     try {
       await repositorio.guardarColores(colores);
       guardados = normalizarColores(colores);
-      mostrarAviso('Cambios guardados. Se ven en la web al recargarla.');
+      // El panel usa la misma apariencia que la web: se aplica en el momento.
+      aplicarColores(guardados);
+      recordarColores(guardados);
+      mostrarAviso('Cambios guardados. Ya se ven en el panel; en la web, al recargarla.');
     } catch (error) {
       mostrarAviso(error.message, 'error');
     } finally {

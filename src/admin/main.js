@@ -1,6 +1,8 @@
 /**
  * Punto de entrada del panel de administración (admin.html).
  *
+ * 0. Aplica la misma apariencia que la web (colores, letra y tipografía
+ *    elegidos en la pestaña Colores), así el panel se ve igual que el sitio.
  * 1. Verifica si hay una sesión iniciada (en modo demo siempre la hay).
  * 2. Sin sesión → pantalla de login.
  * 3. Con sesión → estructura del panel + router (productos / categorías).
@@ -9,6 +11,7 @@
 import '../estilos/base.css';
 import './estilos/admin.css';
 
+import { aplicarColores, aplicarColoresRecordados, recordarColores } from '../js/servicios/apariencia.js';
 import { esc } from '../js/utilidades/html.js';
 import { mostrarAviso } from './componentes/avisos.js';
 import { iniciarRouterAdmin } from './router.js';
@@ -17,7 +20,26 @@ import { vistaLogin } from './vistas/login.js';
 
 const raiz = document.getElementById('admin');
 
+/**
+ * Apariencia compartida con la web. Primero la última vista en este navegador
+ * (sin parpadeo) y después la guardada, que se puede leer aun sin iniciar sesión.
+ */
+function aplicarApariencia() {
+  aplicarColoresRecordados();
+  repositorio
+    .obtenerColores()
+    .then((valores) => {
+      aplicarColores(valores);
+      recordarColores(valores);
+    })
+    .catch(() => {
+      // Sin conexión o sin la tabla de ajustes: quedan los colores de marca.
+    });
+}
+
 async function iniciar() {
+  aplicarApariencia();
+
   let usuario = null;
   try {
     usuario = await repositorio.obtenerUsuario();
