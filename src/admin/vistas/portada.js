@@ -6,7 +6,8 @@
  *   - Escritorio: horizontal (16:7).
  *   - Celular: vertical (4:5). Puede salir de la misma foto o de otra.
  * Título, subtítulo y botón son opcionales, y una vista previa muestra cómo
- * queda mientras se escribe.
+ * queda mientras se escribe. El color de la letra se elige con la paleta, el
+ * selector, el código o "Tomar de la foto" (un cuentagotas sobre la vista previa).
  *
  * Igual que el editor de productos, trabaja sobre un "borrador" y nada se
  * guarda hasta tocar "Guardar". Sin diapositivas activas, la web muestra las
@@ -16,6 +17,7 @@
 import { mostrarAviso } from '../componentes/avisos.js';
 import { recortarImagen } from '../componentes/recortador.js';
 import { destinosDeEnlace } from '../utilidades/destinos.js';
+import { COLORES_MARCA, PALETA_MARCA, esColorValido } from '../../js/servicios/apariencia.js';
 import { FORMATO_PORTADA, imagenPortadaHtml, textoPortadaHtml } from '../../js/componentes/carrusel.js';
 import { esc } from '../../js/utilidades/html.js';
 
@@ -33,6 +35,9 @@ const RECORTE = {
   },
 };
 
+/** Color de letra de la portada si no se elige otro (el beige de marca). */
+const COLOR_LETRA_MARCA = COLORES_MARCA.colorFondo;
+
 /** Tamaño "real" con el que se dibuja cada vista previa antes de achicarla. */
 const LIENZO_PREVIA = {
   escritorio: { ancho: 1280, alto: 560 },
@@ -45,8 +50,13 @@ export async function vistaPortada({ contenedor, repositorio }) {
 
   let original;
   let categorias;
+  let paleta; // colores propios guardados con "+" (compartidos con la pestaña Colores)
   try {
-    [original, categorias] = await Promise.all([repositorio.listarPortada(), repositorio.listarCategorias()]);
+    [original, categorias, paleta] = await Promise.all([
+      repositorio.listarPortada(),
+      repositorio.listarCategorias(),
+      repositorio.obtenerPaleta(),
+    ]);
   } catch (error) {
     contenedor.innerHTML = `<p class="vacio">No se pudo cargar la portada: ${esc(error.message)}</p>`;
     return {};
@@ -57,6 +67,7 @@ export async function vistaPortada({ contenedor, repositorio }) {
   const urlsTemporales = []; // vistas previas de fotos nuevas (se liberan al salir)
   let modificado = false;
   let guardando = false;
+  let cuentagotas = null; // índice de la diapositiva que está tomando un color de su foto
 
   contenedor.innerHTML = `
     <form class="editor" novalidate>
@@ -101,7 +112,7 @@ export async function vistaPortada({ contenedor, repositorio }) {
   function pintar() {
     observadorPrevias.disconnect();
     lista.innerHTML = borrador.length
-      ? borrador.map((d, i) => diapositivaHtml(d, i, borrador.length, destinos)).join('')
+      ? borrador.map((d, i) => diapositivaHtml(d, i, borrador.length, destinos, paleta)).join('')
       : `<li class="fotos-editor__vacio">
            Todavía no hay diapositivas: la web muestra las de ejemplo.
            Agregá la primera con el botón de abajo.
@@ -119,6 +130,69 @@ export async function vistaPortada({ contenedor, repositorio }) {
 
   function marcarModificado() {
     modificado = true;
+  }
+
+  /* ----- Color de la letra ----- */
+
+  /** Cambia el color de letra de una diapositiva y refleja el cambio sin redibujar los campos. */
+  function elegirColor(indice, valor, { salvo } = {}) {
+    borrador[indice].colorTexto = valor;
+    const tarjeta = lista.querySelector(`[data-indice="${indice}"]`);
+    const color = valor ?? COLOR_LETRA_MARCA;
+    tarjeta.querySelector('[data-d-color]').value = color;
+    const codigo = tarjeta.querySelector('[data-d-codigo]');
+    if (codigo !== salvo) codigo.value = color;
+    codigo.removeAttribute('aria-invalid');
+    tarjeta.querySelectorAll('[data-accion="elegir-color"]').forEach((boton) => {
+      boton.setAttribute('aria-pressed', String(boton.dataset.valor === color));
+    });
+    marcarModificado();
+    pintarPrevias(indice);
+  }
+
+  function activarCuentagotas(indice) {
+    terminarCuentagotas();
+    cuentagotas = indice;
+    lista.querySelector(`[data-indice="${indice}"]`).classList.add('diapositiva-editor--cuentagotas');
+    mostrarAviso('Tocá un punto de la foto para usar ese color (Esc para cancelar).');
+  }
+
+  function terminarCuentagotas() {
+    lista.querySelector('.diapositiva-editor--cuentagotas')?.classList.remove('diapositiva-editor--cuentagotas');
+    cuentagotas = null;
+  }
+
+  /**
+   * Lee el color del punto tocado en una vista previa. La foto cubre el marco
+   * (como object-fit: cover), así que se convierte el punto a coordenadas de
+   * la foto original y se lee ese píxel con un canvas.
+   */
+  async function tomarColor(marco, evento) {
+    const indice = cuentagotas;
+    terminarCuentagotas();
+    const caja = marco.getBoundingClientRect();
+    const foto = marco.querySelector('img');
+    try {
+      const imagen = new Image();
+      imagen.crossOrigin = 'anonymous'; // las fotos de Supabase permiten leerse desde otra página
+      imagen.src = foto.currentSrc || foto.src;
+      await imagen.decode();
+      const escala = Math.max(caja.width / imagen.naturalWidth, caja.height / imagen.naturalHeight);
+      const x = (evento.clientX - caja.left - (caja.width - imagen.naturalWidth * escala) / 2) / escala;
+      const y = (evento.clientY - caja.top - (caja.height - imagen.naturalHeight * escala) / 2) / escala;
+
+      const lienzo = document.createElement('canvas');
+      lienzo.width = 1;
+      lienzo.height = 1;
+      const contexto = lienzo.getContext('2d');
+      contexto.drawImage(imagen, Math.round(x), Math.round(y), 1, 1, 0, 0, 1, 1);
+      const [rojo, verde, azul] = contexto.getImageData(0, 0, 1, 1).data;
+      const hex = `#${[rojo, verde, azul].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+      elegirColor(indice, hex);
+      mostrarAviso(`Color tomado de la foto: ${hex}.`);
+    } catch {
+      mostrarAviso('No se pudo leer el color de esta foto. Elegilo con el selector o el código.', 'error');
+    }
   }
 
   /* ----- Fotos ----- */
@@ -181,6 +255,34 @@ export async function vistaPortada({ contenedor, repositorio }) {
   }
 
   const acciones = {
+    'elegir-color'(indice, boton) {
+      elegirColor(indice, boton.dataset.valor);
+      return false; // elegirColor ya marca el cambio
+    },
+    'color-marca'(indice) {
+      elegirColor(indice, null);
+      return false;
+    },
+    'tomar-color'(indice) {
+      activarCuentagotas(indice);
+      return false;
+    },
+    async 'agregar-color'(indice) {
+      const valor = borrador[indice].colorTexto ?? COLOR_LETRA_MARCA;
+      if (PALETA_MARCA.some((c) => c.valor === valor) || paleta.includes(valor)) {
+        mostrarAviso('Ese color ya está en la paleta.');
+        return false;
+      }
+      try {
+        await repositorio.guardarPaleta([...paleta, valor]);
+        paleta = [...paleta, valor];
+        pintar();
+        mostrarAviso(`${valor} agregado a la paleta.`);
+      } catch (error) {
+        mostrarAviso(error.message, 'error');
+      }
+      return false;
+    },
     subir: (indice) => mover(indice, indice - 1),
     bajar: (indice) => mover(indice, indice + 1),
     'quitar-movil'(indice) {
@@ -251,6 +353,15 @@ export async function vistaPortada({ contenedor, repositorio }) {
 
   // Campos de texto, destino del botón y "Activa": actualizan el borrador y la vista previa.
   const actualizar = (e) => {
+    // Color de la letra: selector o código (este último solo si es válido).
+    if ('dColor' in e.target.dataset) return elegirColor(indiceDe(e.target), e.target.value.toLowerCase());
+    if ('dCodigo' in e.target.dataset) {
+      const valor = e.target.value.trim().replace(/^#?/, '#').toLowerCase();
+      e.target.toggleAttribute('aria-invalid', !esColorValido(valor));
+      if (esColorValido(valor)) elegirColor(indiceDe(e.target), valor, { salvo: e.target });
+      return;
+    }
+
     const campo = e.target.dataset.d;
     const indice = indiceDe(e.target);
     const diapositiva = borrador[indice];
@@ -283,10 +394,18 @@ export async function vistaPortada({ contenedor, repositorio }) {
     }
   }, { signal });
 
-  formulario.addEventListener('click', (e) => {
+  formulario.addEventListener('click', async (e) => {
+    // Con el cuentagotas activo, tocar la vista previa de esa diapositiva toma el color.
+    const marco = e.target.closest('[data-previa]');
+    if (cuentagotas !== null && marco && indiceDe(marco) === cuentagotas) return tomarColor(marco, e);
+
     const boton = e.target.closest('[data-accion]');
     if (!boton) return;
-    if (acciones[boton.dataset.accion](indiceDe(boton)) !== false) marcarModificado();
+    if ((await acciones[boton.dataset.accion](indiceDe(boton), boton)) !== false) marcarModificado();
+  }, { signal });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && cuentagotas !== null) terminarCuentagotas();
   }, { signal });
 
   formulario.addEventListener('submit', (e) => {
@@ -314,7 +433,7 @@ export async function vistaPortada({ contenedor, repositorio }) {
 /* HTML                                                                       */
 /* -------------------------------------------------------------------------- */
 
-function diapositivaHtml(d, indice, total, destinos) {
+function diapositivaHtml(d, indice, total, destinos, paleta) {
   // Si el enlace guardado ya no existe (ej: categoría renombrada), se conserva igual.
   const conocido = destinos.some((x) => x.enlace === d.enlace);
   const opciones = [...destinos, ...(conocido ? [] : [{ enlace: d.enlace, texto: `Otro: ${d.enlace}` }])]
@@ -354,6 +473,7 @@ function diapositivaHtml(d, indice, total, destinos) {
                    placeholder="Ver colección" />
           </label>
         </div>
+        ${colorLetraHtml(d, paleta)}
         <label class="interruptor">
           <input type="checkbox" data-d="activa" ${d.activa ? 'checked' : ''} />
           <span class="interruptor__texto">Activa (se muestra en la web)</span>
@@ -368,6 +488,32 @@ function diapositivaHtml(d, indice, total, destinos) {
         <button type="button" class="boton-texto boton-texto--peligro" data-accion="quitar">Quitar diapositiva</button>
       </div>
     </li>`;
+}
+
+/** Color de título y subtítulo: paleta, selector, código y cuentagotas. */
+function colorLetraHtml(d, paleta) {
+  const actual = d.colorTexto ?? COLOR_LETRA_MARCA;
+  const muestra = (valor, nombre) => `
+    <button type="button" class="paleta__color" data-accion="elegir-color" data-valor="${valor}"
+            style="background: ${valor}" title="${esc(nombre)} (${valor})" aria-label="${esc(nombre)}"
+            aria-pressed="${valor === actual}"></button>`;
+  return `
+    <div class="campo">
+      <span class="campo__etiqueta">Color de la letra</span>
+      <div class="color-campo__fila">
+        <input type="color" class="color-campo__selector" data-d-color value="${actual}" aria-label="Color de la letra" />
+        <input class="campo__control color-campo__codigo" data-d-codigo value="${actual}" maxlength="7"
+               spellcheck="false" autocomplete="off" aria-label="Código del color de la letra" />
+        <button type="button" class="boton-texto" data-accion="tomar-color">Tomar de la foto</button>
+        <button type="button" class="boton-texto" data-accion="color-marca">Color de marca</button>
+      </div>
+      <div class="paleta" role="group" aria-label="Paleta">
+        ${PALETA_MARCA.map((c) => muestra(c.valor, c.nombre)).join('')}
+        ${paleta.map((valor) => muestra(valor, `Color guardado ${valor}`)).join('')}
+        <button type="button" class="paleta__agregar" data-accion="agregar-color"
+                title="Agregar el color elegido a la paleta" aria-label="Agregar el color elegido a la paleta">+</button>
+      </div>
+    </div>`;
 }
 
 /** Vista previa de un formato, con su botón para cambiar la foto. */

@@ -23,7 +23,7 @@ export async function cargarCatalogo() {
     supabase.from('productos').select(CONSULTA_PRODUCTOS).eq('estado', 'publicado'),
     supabase
       .from('portada')
-      .select('ruta, ruta_movil, titulo, subtitulo, enlace, texto_boton, orden')
+      .select('*') // todas las columnas: no falla si una migración todavía no se ejecutó
       .eq('activa', true)
       .order('orden'),
     supabase.from('ajustes').select('clave, valor'),
@@ -97,6 +97,7 @@ function mapearDiapositiva(fila) {
     orden: fila.orden,
     url: urlPublica(BUCKETS.portada, fila.ruta),
     urlMovil: fila.ruta_movil ? urlPublica(BUCKETS.portada, fila.ruta_movil) : null,
+    colorTexto: fila.color_texto ?? null,
     titulo: fila.titulo,
     subtitulo: fila.subtitulo,
     enlace: fila.enlace,

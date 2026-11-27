@@ -141,10 +141,12 @@ export function imagenPortadaHtml(diapositiva, atributos = '') {
  * Título, subtítulo y botón (todos opcionales). Sin ninguno, no se dibuja nada.
  * Exportada para la vista previa del panel.
  */
-export function textoPortadaHtml({ titulo, subtitulo, enlace, textoBoton }) {
+export function textoPortadaHtml({ titulo, subtitulo, enlace, textoBoton, colorTexto }) {
   if (!titulo && !subtitulo && !enlace) return '';
+  // Color de título y subtítulo elegido en el panel (si no, el beige del CSS).
+  const color = /^#[0-9a-f]{6}$/i.test(colorTexto ?? '') ? ` style="color: ${colorTexto}"` : '';
   return `
-    <div class="carrusel__texto">
+    <div class="carrusel__texto"${color}>
       ${titulo ? `<h2 class="carrusel__titulo">${esc(titulo)}</h2>` : ''}
       ${subtitulo ? `<p class="carrusel__subtitulo">${esc(subtitulo)}</p>` : ''}
       ${enlace ? `<a class="boton boton--claro" href="${esc(enlace)}">${esc(textoBoton || 'Ver colección')}</a>` : ''}

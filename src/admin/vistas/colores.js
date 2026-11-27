@@ -6,6 +6,8 @@
  *    letra. Cada uno se elige con el selector, escribiendo el código
  *    (#rrggbb) o con la paleta. La letra del encabezado se ajusta sola.
  *  - Tipografía de títulos y texto (la del logo "munay." no cambia).
+ *  - Fondo de cada sección de la página de inicio (Colección, Sobre Munay,
+ *    pie, etc.). Sin elegir, cada una queda como siempre.
  *  - Paleta: además de los colores de marca, con "+" se agrega el color
  *    elegido y queda guardado para siempre (se quita con la ×).
  *
@@ -17,10 +19,12 @@ import { mostrarAviso } from '../componentes/avisos.js';
 import {
   COLORES_MARCA,
   PALETA_MARCA,
+  SECCIONES_FONDO,
   TIPOGRAFIAS,
   aplicarColores,
   esColorValido,
   fondoLegible,
+  fondoPorDefecto,
   normalizarColores,
   textoSobre,
   urlTipografia,
@@ -51,7 +55,9 @@ export async function vistaColores({ contenedor, repositorio }) {
 
   let colores = { ...guardados };
   let guardando = false;
-  const modificado = () => VALORES.some((id) => colores[id] !== guardados[id]);
+  const modificado = () =>
+    VALORES.some((id) => colores[id] !== guardados[id]) ||
+    JSON.stringify(colores.fondosSecciones) !== JSON.stringify(guardados.fondosSecciones);
 
   // Para mostrar cada opción de tipografía con su propia letra.
   const enlaceFuentes = document.createElement('link');
@@ -87,6 +93,15 @@ export async function vistaColores({ contenedor, repositorio }) {
               <button type="button" class="boton-texto" data-restablecer="tipografia">Tipografía de marca</button>
             </div>
           </div>
+
+          <div class="color-campo">
+            <p class="campo__etiqueta">Fondo de cada sección</p>
+            <p class="campo__ayuda">
+              Secciones de la página de inicio. "Por defecto" deja el fondo de siempre. Si la letra no
+              se lee sobre el color elegido, en esa sección se pone beige o chocolate sola.
+            </p>
+            ${SECCIONES_FONDO.map(fondoSeccionHtml).join('')}
+          </div>
         </div>
 
         <figure class="colores__previa">
@@ -106,8 +121,9 @@ export async function vistaColores({ contenedor, repositorio }) {
                     <small>$ 25.000</small>
                   </div>`).join('')}
               </div>
-              <p class="previa-colores__seccion">Sobre Munay</p>
             </div>
+            <p class="previa-colores__seccion">Sobre Munay</p>
+            <p class="previa-colores__pie">munay.</p>
           </div>
         </figure>
       </div>
@@ -134,12 +150,30 @@ export async function vistaColores({ contenedor, repositorio }) {
     }
     formulario.querySelector('[data-tipografia]').value = colores.tipografia;
 
+    for (const { id } of SECCIONES_FONDO) {
+      const elegido = colores.fondosSecciones[id];
+      const valor = elegido ?? fondoPorDefecto(id, colores);
+      formulario.querySelector(`[data-fondo-selector="${id}"]`).value = valor;
+      const codigo = formulario.querySelector(`[data-fondo-codigo="${id}"]`);
+      if (codigo !== salvo) codigo.value = valor;
+      codigo.removeAttribute('aria-invalid');
+      formulario.querySelector(`[data-fondo-estado="${id}"]`).textContent = elegido ? '' : 'Por defecto';
+    }
+
     formulario.querySelector('[data-aviso="colorTexto"]').textContent = fondoLegible(colores.colorFondo, colores.colorTexto)
       ? ''
       : 'Ojo: con este fondo y esta letra el texto puede costar leerse.';
     formulario.querySelector('[data-aviso="colorEncabezado"]').textContent =
       `La letra del encabezado se pone ${textoSobre(colores.colorEncabezado) === '#e4ccbf' ? 'beige' : 'chocolate'} sola, para que se lea.`;
     aplicarColores(colores, previa);
+  }
+
+  /** Fondo de una sección; null = el de siempre. */
+  function elegirFondo(seccion, valor) {
+    const fondos = { ...colores.fondosSecciones };
+    if (valor) fondos[seccion] = valor;
+    else delete fondos[seccion];
+    colores = { ...colores, fondosSecciones: fondos };
   }
 
   function elegir(id, valor) {
@@ -201,15 +235,32 @@ export async function vistaColores({ contenedor, repositorio }) {
     } else if ('tipografia' in e.target.dataset) {
       elegir('tipografia', e.target.value);
       pintar();
+    } else if (e.target.dataset.fondoSelector) {
+      elegirFondo(e.target.dataset.fondoSelector, e.target.value.toLowerCase());
+      pintar();
+    } else if (e.target.dataset.fondoCodigo) {
+      const valor = e.target.value.trim().replace(/^#?/, '#').toLowerCase();
+      const valido = esColorValido(valor);
+      e.target.toggleAttribute('aria-invalid', !valido);
+      if (valido) {
+        elegirFondo(e.target.dataset.fondoCodigo, valor);
+        pintar({ salvo: e.target });
+      }
     }
   }, { signal });
 
   // Al salir del campo de código, si quedó incompleto vuelve al último válido.
   formulario.addEventListener('focusout', (e) => {
-    if (e.target.dataset.codigo) pintar();
+    if (e.target.dataset.codigo || e.target.dataset.fondoCodigo) pintar();
   }, { signal });
 
   formulario.addEventListener('click', (e) => {
+    const porDefecto = e.target.closest('[data-fondo-defecto]');
+    if (porDefecto) {
+      elegirFondo(porDefecto.dataset.fondoDefecto, null);
+      return pintar();
+    }
+
     const boton = e.target.closest('[data-elegir], [data-agregar], [data-quitar], [data-restablecer], [data-descartar]');
     if (!boton) return;
     const { elegir: campo, agregar, quitar, restablecer } = boton.dataset;
@@ -268,6 +319,20 @@ function campoHtml({ id, nombre, ayuda }, valor) {
       <div class="paleta" role="group" aria-label="Paleta" data-paleta="${id}"></div>
       <p class="color-campo__aviso" data-aviso="${id}" role="status"></p>
     </fieldset>`;
+}
+
+/** Fila de "Fondo de cada sección": selector, código y "Por defecto". */
+function fondoSeccionHtml({ id, nombre }) {
+  return `
+    <div class="fondo-seccion">
+      <span class="fondo-seccion__nombre">${esc(nombre)} <small data-fondo-estado="${id}"></small></span>
+      <div class="color-campo__fila">
+        <input type="color" class="color-campo__selector" data-fondo-selector="${id}" aria-label="Fondo de ${esc(nombre)}" />
+        <input class="campo__control color-campo__codigo" data-fondo-codigo="${id}" maxlength="7"
+               spellcheck="false" autocomplete="off" aria-label="Código del fondo de ${esc(nombre)}" />
+        <button type="button" class="boton-texto" data-fondo-defecto="${id}">Por defecto</button>
+      </div>
+    </div>`;
 }
 
 /** Paleta de un campo: colores de marca, los propios (con ×) y el botón "+". */

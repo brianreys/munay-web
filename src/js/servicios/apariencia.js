@@ -1,6 +1,7 @@
 /**
  * Apariencia editable del sitio (pestaña "Colores" del panel): colores de
- * fondo, encabezado y letra, y la tipografía del texto.
+ * fondo, encabezado y letra, la tipografía del texto y el fondo de cada
+ * sección de la página de inicio.
  *
  * Se guarda en la tabla `ajustes` de Supabase (o en el modo demo) y la web la
  * aplica reemplazando variables CSS de `estilos/base.css`. El color de la
@@ -48,12 +49,25 @@ export const TIPOGRAFIAS = [
   { nombre: 'Quicksand', pesos: '300;400;500' },
 ];
 
+/**
+ * Secciones de la página con fondo propio. Sin color elegido, cada una queda
+ * como siempre (`porDefecto`: 'fondo' = el fondo de la página).
+ */
+export const SECCIONES_FONDO = [
+  { id: 'coleccion', nombre: 'Colección (productos)', porDefecto: 'fondo' },
+  { id: 'mosaicos', nombre: 'Secciones (mosaicos)', porDefecto: 'fondo' },
+  { id: 'sobre', nombre: 'Sobre Munay', porDefecto: 'fondo-claro' },
+  { id: 'contacto', nombre: 'Contacto', porDefecto: 'fondo' },
+  { id: 'pie', nombre: 'Pie de página', porDefecto: 'chocolate' },
+];
+
 /** Clave de cada valor en la tabla `ajustes`. */
 export const CLAVES_AJUSTES = {
   colorFondo: 'color_fondo',
   colorEncabezado: 'color_encabezado',
   colorTexto: 'color_texto',
   tipografia: 'tipografia',
+  fondosSecciones: 'fondos_secciones', // JSON { coleccion: '#rrggbb', ... }
 };
 
 /** Clave de la paleta propia (colores agregados con "+" en el panel). */
@@ -85,7 +99,31 @@ export function normalizarColores(valores = {}) {
     tipografia: TIPOGRAFIAS.some((t) => t.nombre === valores.tipografia)
       ? valores.tipografia
       : COLORES_MARCA.tipografia,
+    fondosSecciones: normalizarFondos(valores.fondosSecciones),
   };
+}
+
+/** Deja solo los fondos de secciones conocidas y con color válido. Acepta el JSON guardado. */
+function normalizarFondos(fondos) {
+  let objeto = fondos;
+  if (typeof fondos === 'string') {
+    try {
+      objeto = JSON.parse(fondos);
+    } catch {
+      objeto = {};
+    }
+  }
+  return Object.fromEntries(
+    SECCIONES_FONDO.filter((s) => esColorValido(objeto?.[s.id])).map((s) => [s.id, objeto[s.id].toLowerCase()]),
+  );
+}
+
+/** Color que tiene una sección cuando no se eligió uno (para mostrarlo en el panel). */
+export function fondoPorDefecto(seccion, { colorFondo }) {
+  const tipo = SECCIONES_FONDO.find((s) => s.id === seccion)?.porDefecto;
+  if (tipo === 'chocolate') return '#63382c';
+  if (tipo === 'fondo-claro') return mezclar(colorFondo, '#ffffff', 0.7); // igual que --color-beige-claro
+  return colorFondo;
 }
 
 /** Convierte las filas de la tabla `ajustes` ({ clave, valor }) en la apariencia. */
@@ -145,6 +183,20 @@ export function aplicarColores(valores, raiz = document.documentElement) {
   cargarTipografia(tipografia);
   raiz.style.setProperty('--fuente-texto', `'${tipografia}', system-ui, -apple-system, 'Segoe UI', sans-serif`);
 
+  // Fondo de cada sección. La letra de la sección sigue siendo la elegida,
+  // salvo que no se lea sobre ese fondo: ahí se usa beige o chocolate.
+  const { fondosSecciones } = normalizarColores(valores);
+  for (const { id } of SECCIONES_FONDO) {
+    const fondo = fondosSecciones[id];
+    if (fondo) {
+      raiz.style.setProperty(`--fondo-${id}`, fondo);
+      raiz.style.setProperty(`--texto-${id}`, fondoLegible(fondo, colorTexto) ? colorTexto : textoSobre(fondo));
+    } else {
+      raiz.style.removeProperty(`--fondo-${id}`);
+      raiz.style.removeProperty(`--texto-${id}`);
+    }
+  }
+
   // Color de la barra del navegador en celulares.
   if (raiz === document.documentElement) {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colorEncabezado);
@@ -181,6 +233,13 @@ export function recordarColores(valores) {
   } catch {
     // Navegador sin localStorage: no pasa nada, solo puede verse un parpadeo.
   }
+}
+
+/** Mezcla dos colores #rrggbb (proporción del primero entre 0 y 1). */
+function mezclar(colorA, colorB, proporcion) {
+  const canales = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [a, b] = [canales(colorA), canales(colorB)];
+  return `#${a.map((c, i) => Math.round(c * proporcion + b[i] * (1 - proporcion)).toString(16).padStart(2, '0')).join('')}`;
 }
 
 function luminancia(hex) {

@@ -228,6 +228,8 @@
     grid-column: 1;
     grid-row: 1;
     justify-self: start;
+    /* La "y" baja de la letra lo hace ver más abajo que el menú: se sube apenas */
+    transform: translateY(-4px);
   }
 
   .navegacion {
@@ -408,6 +410,33 @@
   text-align: center;
 }
 
+/* ----- Fondo propio de cada sección (pestaña Colores del panel) -----
+   Sin color elegido, las variables no existen y queda el fondo de siempre.
+   La sombra extiende el fondo de lado a lado aunque la sección sea angosta. */
+.seccion--coleccion,
+.secciones-inferiores,
+.contacto {
+  box-shadow: 0 0 0 100vmax var(--fondo-de-seccion, transparent);
+  clip-path: inset(0 -100vmax);
+  background: var(--fondo-de-seccion, transparent);
+  color: var(--texto-de-seccion, inherit);
+}
+
+.seccion--coleccion {
+  --fondo-de-seccion: var(--fondo-coleccion);
+  --texto-de-seccion: var(--texto-coleccion);
+}
+
+.secciones-inferiores {
+  --fondo-de-seccion: var(--fondo-mosaicos);
+  --texto-de-seccion: var(--texto-mosaicos);
+}
+
+.contacto {
+  --fondo-de-seccion: var(--fondo-contacto);
+  --texto-de-seccion: var(--texto-contacto);
+}
+
 /* ----- Secciones inferiores (mosaicos "Ver collares", etc.) ----- */
 .secciones-inferiores {
   display: grid;
@@ -432,7 +461,8 @@
 /* ----- Sobre Munay ----- */
 .sobre {
   padding-block: var(--espacio-seccion);
-  background: var(--color-beige-claro);
+  background: var(--fondo-sobre, var(--color-beige-claro));
+  color: var(--texto-sobre, inherit);
   text-align: center;
 }
 
@@ -466,8 +496,8 @@
 
 /* ----- Pie ----- */
 .pie {
-  background: var(--color-chocolate);
-  color: var(--color-beige);
+  background: var(--fondo-pie, var(--color-chocolate));
+  color: var(--texto-pie, var(--color-beige));
 }
 
 .pie__columnas {

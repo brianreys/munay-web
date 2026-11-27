@@ -259,7 +259,7 @@ export async function eliminarCategoria(id) {
 export async function listarPortada() {
   const { data, error } = await supabase
     .from('portada')
-    .select('id, ruta, ruta_movil, titulo, subtitulo, enlace, texto_boton, activa, orden')
+    .select('*') // todas las columnas: no falla si una migración todavía no se ejecutó
     .order('orden');
   if (error) throw traducirError(error);
   return data.map((fila) => ({
@@ -268,6 +268,7 @@ export async function listarPortada() {
     url: urlPublica(BUCKETS.portada, fila.ruta),
     rutaMovil: fila.ruta_movil,
     urlMovil: fila.ruta_movil ? urlPublica(BUCKETS.portada, fila.ruta_movil) : null,
+    colorTexto: fila.color_texto ?? null,
     titulo: fila.titulo,
     subtitulo: fila.subtitulo,
     enlace: fila.enlace,
@@ -307,6 +308,7 @@ export async function guardarPortada(diapositivas) {
       subtitulo: d.subtitulo,
       enlace: d.enlace,
       texto_boton: d.textoBoton,
+      color_texto: d.colorTexto ?? null,
       activa: d.activa,
       orden: indice,
     });
@@ -340,7 +342,7 @@ export async function guardarColores(colores) {
     supabase.from('ajustes').upsert(
       Object.entries(CLAVES_AJUSTES).map(([campo, clave]) => ({
         clave,
-        valor: normalizados[campo],
+        valor: typeof normalizados[campo] === 'object' ? JSON.stringify(normalizados[campo]) : normalizados[campo],
         actualizado_en: new Date().toISOString(),
       })),
     ),

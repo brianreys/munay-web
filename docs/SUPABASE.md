@@ -59,6 +59,7 @@ Cuando la web suma funciones que necesitan cambios en la base, el cambio se agre
 | --- | --- |
 | `01-portada-movil-y-colores.sql` | Foto vertical para celular en la portada y la tabla `ajustes` (colores) |
 | `02-stock-y-ventas.sql` | Cantidad de unidades por variante, tabla `ventas` y las funciones que registran y anulan ventas |
+| `03-color-letra-portada.sql` | Color de letra de cada diapositiva de la portada |
 
 Si falta una migración, el panel muestra un aviso pidiendo ejecutarla (con la 02 pendiente, la lista de productos no carga). La web pública sigue funcionando igual.
 

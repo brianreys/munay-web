@@ -755,6 +755,18 @@ details[open] > .categoria-admin__resumen::after {
   aspect-ratio: 4 / 5;
 }
 
+/* "Tomar de la foto": la vista previa se puede tocar para elegir un color */
+.diapositiva-editor--cuentagotas .previa__marco {
+  outline: 2px dashed var(--color-terracota);
+  outline-offset: 3px;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+.diapositiva-editor--cuentagotas .previa__lienzo {
+  pointer-events: none; /* el toque lo recibe el marco, no el botón de la vista previa */
+}
+
 /* Se dibuja en tamaño real (ver LIENZO_PREVIA en vistas/portada.js) y se achica */
 .previa__lienzo {
   position: absolute;
@@ -1003,7 +1015,9 @@ details[open] > .categoria-admin__resumen::after {
 }
 
 .previa-colores__cuerpo {
-  padding: 14px 12px 0;
+  background: var(--fondo-coleccion, transparent);
+  color: var(--texto-coleccion, inherit);
+  padding: 14px 12px;
 }
 
 .previa-colores__titulo {
@@ -1029,9 +1043,10 @@ details[open] > .categoria-admin__resumen::after {
 }
 
 .previa-colores__seccion {
-  margin: 14px -12px 0;
+  margin: 0;
   padding: 14px;
-  background: var(--color-beige-claro);
+  background: var(--fondo-sobre, var(--color-beige-claro));
+  color: var(--texto-sobre, inherit);
   font-size: 1.1rem;
   text-align: center;
 }
@@ -1046,6 +1061,36 @@ details[open] > .categoria-admin__resumen::after {
 
 .seccion-editor__previa {
   pointer-events: none; /* el enlace de la vista previa no navega */
+}
+
+.previa-colores__pie {
+  padding: 10px;
+  background: var(--fondo-pie, var(--color-chocolate));
+  color: var(--texto-pie, var(--color-beige));
+  font-family: var(--fuente-marca);
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+/* Filas de "Fondo de cada sección" */
+.fondo-seccion {
+  display: grid;
+  gap: 6px;
+  padding-block: 10px;
+}
+
+.fondo-seccion + .fondo-seccion {
+  border-top: 1px solid var(--color-beige-oscuro);
+}
+
+.fondo-seccion__nombre {
+  font-size: 0.9rem;
+}
+
+.fondo-seccion__nombre small {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: var(--color-texto-suave);
 }
 
 /* ----- Recortador de fotos ----- */

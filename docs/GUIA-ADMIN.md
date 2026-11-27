@@ -82,6 +82,7 @@ Pestaña **Portada**. Son las fotos grandes que pasan solas al entrar a la web. 
    - **Título** y **subtítulo:** el texto sobre la foto.
    - **Botón:** a dónde lleva (una categoría, todos los productos, o "Sin botón") y su texto, por ejemplo "Ver escallas".
    - **Activa:** apagada, la diapositiva queda guardada pero no se muestra.
+   - **Color de la letra** del título y el subtítulo: elegilo de la paleta, con el selector, escribiendo el código, o con **Tomar de la foto** (tocás un punto de la vista previa y usa ese color). **Color de marca** vuelve al beige. Con **+** el color queda guardado en la paleta.
 3. Debajo de cada vista previa, **Cambiar foto** vuelve a abrir el recortador para ese formato. **← →** cambian el orden.
 4. **Guardar**.
 
@@ -104,6 +105,7 @@ Pestaña **Colores**. Cambia el **fondo de la página**, el **encabezado** (la b
 - **Color de marca** vuelve al original.
 - **+** agrega a la paleta el color que tenés elegido, y queda guardado para siempre. La **×** sobre un color propio lo quita.
 - **Tipografía:** elegí una de la lista; "Tipografía de marca" vuelve a Jost.
+- **Fondo de cada sección:** Colección, Secciones (mosaicos), Sobre Munay, Contacto y pie de página pueden tener su propio color. "Por defecto" deja el de siempre. Si la letra no se lee sobre ese fondo, en esa sección se pone beige o chocolate sola.
 - La letra del encabezado se pone beige o chocolate sola, según lo que se lea mejor.
 - Si el fondo elegido hace difícil leer el texto, aparece un aviso.
 - La vista previa muestra cómo queda. Se aplica al tocar **Guardar** y se ve en la web al recargarla.

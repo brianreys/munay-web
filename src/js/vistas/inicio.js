@@ -25,7 +25,7 @@ export function vistaInicio({ contenedor, catalogo }) {
       <div class="carrusel" data-carrusel></div>
     </section>
 
-    <section class="seccion contenedor" aria-labelledby="titulo-piezas">
+    <section class="seccion contenedor seccion--coleccion" aria-labelledby="titulo-piezas">
       <header class="seccion__encabezado">
         <h2 id="titulo-piezas" class="sobretitulo sobretitulo--grande">Colección</h2>
       </header>
