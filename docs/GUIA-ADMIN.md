@@ -35,7 +35,7 @@ Tocá el nombre o la foto de un producto para editarlo.
    - **Descripción:** materiales, medidas y cuidados. Cada renglón se muestra como un párrafo.
    - **¿Cómo se llaman las opciones?:** se deja "Opciones", salvo casos como las gorras, donde se elige "Color". Si necesitás otro nombre (por ejemplo "Largo"), elegí **+ Nueva categoría…** al final de la lista y escribilo. Desde ese momento aparece en la lista para los demás productos.
    - **Estado:** *Publicado* se ve en la web; *Oculto* no.
-   - **Destacado:** el producto aparece primero.
+   - **Destacado:** el producto aparece en la **Colección de la página de inicio** (hasta 8) y primero en los listados. Si no hay ninguno destacado, en el inicio se muestran los más nuevos.
 3. **Variantes:** cada opción que se puede comprar, con su **precio**.
    - Si hay una sola, dejala como "Único".
    - Para combos, agregá una variante por combinación: "Solo", "Con dije en soga", etc.

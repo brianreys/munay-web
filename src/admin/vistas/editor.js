@@ -508,7 +508,7 @@ function estructuraHtml(producto, esNuevo, etiquetas) {
 
         <label class="interruptor">
           <input type="checkbox" data-campo="destacado" ${producto.destacado ? 'checked' : ''} />
-          <span class="interruptor__texto">Destacado (aparece primero en la web)</span>
+          <span class="interruptor__texto">Destacado (se muestra en la página de inicio y primero en la web)</span>
         </label>
       </section>
 

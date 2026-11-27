@@ -12,13 +12,25 @@ import { grillaHtml } from '../componentes/tarjeta.js';
 import { tarjetasDeProductos } from '../servicios/catalogo.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 
-/** Cantidad de productos que se muestran en la home antes de "Ver todo". */
+/** Cantidad máxima de productos en la Colección de la página de inicio. */
 const PRODUCTOS_EN_INICIO = 8;
+
+/**
+ * Productos de la Colección de inicio: los marcados como "Destacado" en el
+ * panel. Si no hay ninguno, los más nuevos, para que nunca quede vacía.
+ */
+function productosDeInicio(productos) {
+  const destacados = productos.filter((p) => p.destacado);
+  const lista = destacados.length
+    ? destacados
+    : [...productos].sort((a, b) => (Date.parse(b.creadoEn ?? '') || b.orden) - (Date.parse(a.creadoEn ?? '') || a.orden));
+  return lista.slice(0, PRODUCTOS_EN_INICIO);
+}
 
 /** @type {import('../router.js').Vista} */
 export function vistaInicio({ contenedor, catalogo }) {
-  const productos = catalogo.productos.slice(0, PRODUCTOS_EN_INICIO);
-  const hayMas = catalogo.productos.length > PRODUCTOS_EN_INICIO;
+  const productos = productosDeInicio(catalogo.productos);
+  const hayMas = catalogo.productos.length > productos.length;
 
   contenedor.innerHTML = `
     <section class="portada" aria-label="Novedades">
