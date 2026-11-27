@@ -269,6 +269,7 @@ export async function listarPortada() {
     rutaMovil: fila.ruta_movil,
     urlMovil: fila.ruta_movil ? urlPublica(BUCKETS.portada, fila.ruta_movil) : null,
     colorTexto: fila.color_texto ?? null,
+    estilo: fila.estilo ?? null,
     titulo: fila.titulo,
     subtitulo: fila.subtitulo,
     enlace: fila.enlace,
@@ -309,6 +310,7 @@ export async function guardarPortada(diapositivas) {
       enlace: d.enlace,
       texto_boton: d.textoBoton,
       color_texto: d.colorTexto ?? null,
+      estilo: d.estilo ?? null,
       activa: d.activa,
       orden: indice,
     });

@@ -141,16 +141,70 @@ export function imagenPortadaHtml(diapositiva, atributos = '') {
  * Título, subtítulo y botón (todos opcionales). Sin ninguno, no se dibuja nada.
  * Exportada para la vista previa del panel.
  */
-export function textoPortadaHtml({ titulo, subtitulo, enlace, textoBoton, colorTexto }) {
+export function textoPortadaHtml(diapositiva) {
+  const { titulo, subtitulo, enlace, textoBoton } = diapositiva;
   if (!titulo && !subtitulo && !enlace) return '';
-  // Color de título y subtítulo elegido en el panel (si no, el beige del CSS).
-  const color = /^#[0-9a-f]{6}$/i.test(colorTexto ?? '') ? ` style="color: ${colorTexto}"` : '';
+  const { variables, botonPropio } = estiloDePortada(diapositiva);
   return `
-    <div class="carrusel__texto"${color}>
+    <div class="carrusel__texto"${variables ? ` style="${variables}"` : ''}>
       ${titulo ? `<h2 class="carrusel__titulo">${esc(titulo)}</h2>` : ''}
       ${subtitulo ? `<p class="carrusel__subtitulo">${esc(subtitulo)}</p>` : ''}
-      ${enlace ? `<a class="boton boton--claro" href="${esc(enlace)}">${esc(textoBoton || 'Ver colección')}</a>` : ''}
+      ${enlace
+        ? `<a class="boton ${botonPropio ? 'boton--portada' : 'boton--claro'}" href="${esc(enlace)}">${esc(textoBoton || 'Ver colección')}</a>`
+        : ''}
     </div>`;
+}
+
+const esHex = (valor) => /^#[0-9a-f]{6}$/i.test(valor ?? '');
+
+/**
+ * Estilo elegido en el panel para una diapositiva, como variables CSS:
+ *  - Letra: color de título, subtítulo y texto del botón (si no, el beige del CSS).
+ *  - Botón: con letra o fondo elegidos, el botón usa la letra y de fondo ese
+ *    mismo color más tenue (o el color elegido); se intensifica al pasar el
+ *    puntero y al hacer clic. Sin nada elegido queda el botón beige de siempre.
+ *  - Efecto: sombra o borde de la letra, del color elegido.
+ */
+function estiloDePortada({ colorTexto, estilo }) {
+  const letra = esHex(colorTexto) ? colorTexto : null;
+  const fondo = esHex(estilo?.botonFondo) ? estilo.botonFondo : null;
+  const colorEfecto = esHex(estilo?.efectoColor) ? estilo.efectoColor : '#63382c';
+  const variables = [];
+
+  if (letra) variables.push(`color: ${letra}`);
+
+  if (estilo?.efecto === 'sombra') {
+    variables.push(`--portada-efecto: 0 2px 10px ${colorEfecto}`);
+  } else if (estilo?.efecto === 'borde') {
+    // Contorno de 1px hecho con sombras en las 8 direcciones (funciona en todos los navegadores).
+    const contorno = ['-1px -1px', '1px -1px', '-1px 1px', '1px 1px', '0 -1px', '0 1px', '-1px 0', '1px 0']
+      .map((posicion) => `${posicion} 0 ${colorEfecto}`)
+      .join(', ');
+    variables.push(`--portada-efecto: ${contorno}`);
+  }
+
+  const botonPropio = Boolean(letra || fondo);
+  if (botonPropio) {
+    const base = letra ?? '#e4ccbf';
+    variables.push(`--boton-letra: ${base}`);
+    if (fondo) {
+      variables.push(
+        `--boton-borde: ${fondo}`,
+        `--boton-fondo: ${fondo}`,
+        `--boton-fondo-hover: color-mix(in srgb, ${fondo} 85%, #000)`,
+        `--boton-fondo-activo: color-mix(in srgb, ${fondo} 72%, #000)`,
+      );
+    } else {
+      variables.push(
+        `--boton-borde: ${base}`,
+        `--boton-fondo: color-mix(in srgb, ${base} 18%, transparent)`,
+        `--boton-fondo-hover: color-mix(in srgb, ${base} 32%, transparent)`,
+        `--boton-fondo-activo: color-mix(in srgb, ${base} 45%, transparent)`,
+      );
+    }
+  }
+
+  return { variables: variables.join('; '), botonPropio };
 }
 
 function controlesHtml() {

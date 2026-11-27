@@ -8,6 +8,8 @@
  * Título, subtítulo y botón son opcionales, y una vista previa muestra cómo
  * queda mientras se escribe. El color de la letra se elige con la paleta, el
  * selector, el código o "Tomar de la foto" (un cuentagotas sobre la vista previa).
+ * El botón usa ese color de letra, con fondo del mismo color más tenue u otro
+ * color, y la letra puede llevar sombra o borde.
  *
  * Igual que el editor de productos, trabaja sobre un "borrador" y nada se
  * guarda hasta tocar "Guardar". Sin diapositivas activas, la web muestra las
@@ -37,6 +39,10 @@ const RECORTE = {
 
 /** Color de letra de la portada si no se elige otro (el beige de marca). */
 const COLOR_LETRA_MARCA = COLORES_MARCA.colorFondo;
+
+/** Colores con los que arrancan "Otro color" del botón y el efecto de la letra. */
+const COLOR_BOTON_INICIAL = '#93341d';
+const COLOR_EFECTO_INICIAL = '#63382c';
 
 /** Tamaño "real" con el que se dibuja cada vista previa antes de achicarla. */
 const LIENZO_PREVIA = {
@@ -352,7 +358,41 @@ export async function vistaPortada({ contenedor, repositorio }) {
   const indiceDe = (elemento) => Number(elemento.closest('[data-indice]')?.dataset.indice);
 
   // Campos de texto, destino del botón y "Activa": actualizan el borrador y la vista previa.
+  /** Estilo del botón y de la letra (fondo del botón, sombra o borde). */
+  function actualizarEstilo(control) {
+    const indice = indiceDe(control);
+    const diapositiva = borrador[indice];
+    const estilo = (diapositiva.estilo = { ...(diapositiva.estilo ?? {}) });
+    const tarjeta = control.closest('[data-indice]');
+
+    if ('estiloBoton' in control.dataset) {
+      estilo.botonFondo = control.value === 'otro' ? (estilo.botonFondo ?? COLOR_BOTON_INICIAL) : null;
+      tarjeta.querySelector('[data-fila-boton]').hidden = control.value !== 'otro';
+    } else if ('estiloEfecto' in control.dataset) {
+      estilo.efecto = control.value;
+      estilo.efectoColor ??= COLOR_EFECTO_INICIAL;
+      tarjeta.querySelector('[data-fila-efecto]').hidden = control.value === 'ninguno';
+    } else {
+      // Selector o código de color del botón o del efecto.
+      const campo = control.dataset.estiloColor ?? control.dataset.estiloCodigo;
+      const valor = control.value.trim().replace(/^#?/, '#').toLowerCase();
+      const valido = esColorValido(valor);
+      control.toggleAttribute('aria-invalid', !valido);
+      if (!valido) return;
+      estilo[campo] = valor;
+      const pareja = 'estiloColor' in control.dataset ? `[data-estilo-codigo="${campo}"]` : `[data-estilo-color="${campo}"]`;
+      tarjeta.querySelector(pareja).value = valor;
+    }
+    marcarModificado();
+    pintarPrevias(indice);
+  }
+
   const actualizar = (e) => {
+    const datos = e.target.dataset;
+    if ('estiloBoton' in datos || 'estiloEfecto' in datos || 'estiloColor' in datos || 'estiloCodigo' in datos) {
+      return actualizarEstilo(e.target);
+    }
+
     // Color de la letra: selector o código (este último solo si es válido).
     if ('dColor' in e.target.dataset) return elegirColor(indiceDe(e.target), e.target.value.toLowerCase());
     if ('dCodigo' in e.target.dataset) {
@@ -474,6 +514,7 @@ function diapositivaHtml(d, indice, total, destinos, paleta) {
           </label>
         </div>
         ${colorLetraHtml(d, paleta)}
+        ${estiloHtml(d, indice)}
         <label class="interruptor">
           <input type="checkbox" data-d="activa" ${d.activa ? 'checked' : ''} />
           <span class="interruptor__texto">Activa (se muestra en la web)</span>
@@ -514,6 +555,41 @@ function colorLetraHtml(d, paleta) {
                 title="Agregar el color elegido a la paleta" aria-label="Agregar el color elegido a la paleta">+</button>
       </div>
     </div>`;
+}
+
+/** Fondo del botón y efecto de la letra (sombra o borde). */
+function estiloHtml(d, indice) {
+  const { botonFondo = null, efecto = 'ninguno', efectoColor = COLOR_EFECTO_INICIAL } = d.estilo ?? {};
+  const opcion = (nombre, valor, texto, marcado, dato) => `
+    <label><input type="radio" name="${nombre}-${indice}" value="${valor}" ${dato} ${marcado ? 'checked' : ''} /><span>${texto}</span></label>`;
+  const colorFila = (campo, valor, atributo, oculta, etiqueta) => `
+    <div class="color-campo__fila" ${atributo} ${oculta ? 'hidden' : ''}>
+      <input type="color" class="color-campo__selector" data-estilo-color="${campo}" value="${valor}" aria-label="${etiqueta}" />
+      <input class="campo__control color-campo__codigo" data-estilo-codigo="${campo}" value="${valor}" maxlength="7"
+             spellcheck="false" autocomplete="off" aria-label="Código: ${etiqueta}" />
+    </div>`;
+
+  return `
+    <fieldset class="campo">
+      <legend class="campo__etiqueta">Fondo del botón</legend>
+      <div class="segmentado segmentado--chico">
+        ${opcion('boton', 'tenue', 'Color de la letra, más tenue', !botonFondo, 'data-estilo-boton')}
+        ${opcion('boton', 'otro', 'Otro color', Boolean(botonFondo), 'data-estilo-boton')}
+      </div>
+      ${colorFila('botonFondo', botonFondo ?? COLOR_BOTON_INICIAL, 'data-fila-boton', !botonFondo, 'Color de fondo del botón')}
+      <span class="campo__ayuda">La letra del botón es la misma que la del título. Al pasar el puntero se intensifica.</span>
+    </fieldset>
+
+    <fieldset class="campo">
+      <legend class="campo__etiqueta">Efecto en la letra</legend>
+      <div class="segmentado segmentado--chico">
+        ${opcion('efecto', 'ninguno', 'Ninguno', efecto === 'ninguno', 'data-estilo-efecto')}
+        ${opcion('efecto', 'sombra', 'Sombra', efecto === 'sombra', 'data-estilo-efecto')}
+        ${opcion('efecto', 'borde', 'Borde', efecto === 'borde', 'data-estilo-efecto')}
+      </div>
+      ${colorFila('efectoColor', efectoColor, 'data-fila-efecto', efecto === 'ninguno', 'Color de la sombra o el borde')}
+      <span class="campo__ayuda">Ayuda a que el título y el subtítulo se lean sobre fotos claras o con mucho detalle.</span>
+    </fieldset>`;
 }
 
 /** Vista previa de un formato, con su botón para cambiar la foto. */

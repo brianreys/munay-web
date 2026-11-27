@@ -98,6 +98,7 @@ function mapearDiapositiva(fila) {
     url: urlPublica(BUCKETS.portada, fila.ruta),
     urlMovil: fila.ruta_movil ? urlPublica(BUCKETS.portada, fila.ruta_movil) : null,
     colorTexto: fila.color_texto ?? null,
+    estilo: fila.estilo ?? null,
     titulo: fila.titulo,
     subtitulo: fila.subtitulo,
     enlace: fila.enlace,

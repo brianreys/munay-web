@@ -34,6 +34,12 @@ import { esc } from '../../js/utilidades/html.js';
 const CAMPOS = [
   { id: 'colorFondo', nombre: 'Fondo de la página', ayuda: 'El color detrás de los productos y las secciones.' },
   { id: 'colorEncabezado', nombre: 'Encabezado', ayuda: 'La barra con el logo y el menú.' },
+  {
+    id: 'colorEncabezadoTexto',
+    nombre: 'Letra del encabezado',
+    ayuda: 'El logo, el menú y el buscador. "Automática" la pone beige o chocolate, la que mejor se lea.',
+    restablecer: 'Automática',
+  },
   { id: 'colorTexto', nombre: 'Letra', ayuda: 'El color de los títulos y el texto de la web.' },
 ];
 
@@ -78,7 +84,7 @@ export async function vistaColores({ contenedor, repositorio }) {
 
       <div class="colores">
         <div class="panel colores__campos">
-          ${CAMPOS.map((campo) => campoHtml(campo, colores[campo.id])).join('')}
+          ${CAMPOS.map((campo) => campoHtml(campo, colores[campo.id] ?? '')).join('')}
 
           <div class="color-campo">
             <label class="campo__etiqueta" for="tipografia">Tipografía</label>
@@ -141,7 +147,7 @@ export async function vistaColores({ contenedor, repositorio }) {
   /** Refleja `colores` y la paleta en los controles, avisos y vista previa. */
   function pintar({ salvo } = {}) {
     for (const { id } of CAMPOS) {
-      const valor = colores[id];
+      const valor = valorMostrado(id);
       formulario.querySelector(`[data-selector="${id}"]`).value = valor;
       const codigo = formulario.querySelector(`[data-codigo="${id}"]`);
       if (codigo !== salvo) codigo.value = valor;
@@ -163,8 +169,15 @@ export async function vistaColores({ contenedor, repositorio }) {
     formulario.querySelector('[data-aviso="colorTexto"]').textContent = fondoLegible(colores.colorFondo, colores.colorTexto)
       ? ''
       : 'Ojo: con este fondo y esta letra el texto puede costar leerse.';
-    formulario.querySelector('[data-aviso="colorEncabezado"]').textContent =
-      `La letra del encabezado se pone ${textoSobre(colores.colorEncabezado) === '#e4ccbf' ? 'beige' : 'chocolate'} sola, para que se lea.`;
+    formulario.querySelector('[data-aviso="colorEncabezado"]').textContent = colores.colorEncabezadoTexto
+      ? ''
+      : `La letra del encabezado se pone ${textoSobre(colores.colorEncabezado) === '#e4ccbf' ? 'beige' : 'chocolate'} sola, para que se lea.`;
+    formulario.querySelector('[data-aviso="colorEncabezadoTexto"]').textContent =
+      !colores.colorEncabezadoTexto
+        ? 'Automática.'
+        : fondoLegible(colores.colorEncabezado, colores.colorEncabezadoTexto)
+          ? ''
+          : 'Ojo: con este encabezado y esta letra el menú puede costar leerse.';
     aplicarColores(colores, previa);
   }
 
@@ -176,8 +189,14 @@ export async function vistaColores({ contenedor, repositorio }) {
     colores = { ...colores, fondosSecciones: fondos };
   }
 
+  /** Color que se muestra en un campo (la letra del encabezado puede ser automática). */
+  function valorMostrado(id) {
+    if (id === 'colorEncabezadoTexto') return colores[id] ?? textoSobre(colores.colorEncabezado);
+    return colores[id];
+  }
+
   function elegir(id, valor) {
-    colores = { ...colores, [id]: id === 'tipografia' ? valor : valor.toLowerCase() };
+    colores = { ...colores, [id]: id === 'tipografia' ? valor : (valor?.toLowerCase() ?? null) };
   }
 
   /** Guarda la paleta propia en el momento (no depende del botón Guardar). */
@@ -266,7 +285,7 @@ export async function vistaColores({ contenedor, repositorio }) {
     const { elegir: campo, agregar, quitar, restablecer } = boton.dataset;
 
     if (agregar) {
-      const valor = colores[agregar];
+      const valor = valorMostrado(agregar);
       if (PALETA_MARCA.some((c) => c.valor === valor) || paleta.includes(valor)) {
         return mostrarAviso('Ese color ya está en la paleta.');
       }
@@ -304,7 +323,7 @@ export async function vistaColores({ contenedor, repositorio }) {
 /* HTML                                                                       */
 /* -------------------------------------------------------------------------- */
 
-function campoHtml({ id, nombre, ayuda }, valor) {
+function campoHtml({ id, nombre, ayuda, restablecer = 'Color de marca' }, valor) {
   return `
     <fieldset class="color-campo">
       <legend class="campo__etiqueta">${nombre}</legend>
@@ -314,7 +333,7 @@ function campoHtml({ id, nombre, ayuda }, valor) {
                aria-label="${nombre}: elegir color" />
         <input class="campo__control color-campo__codigo" data-codigo="${id}" value="${esc(valor)}"
                maxlength="7" spellcheck="false" autocomplete="off" aria-label="${nombre}: código del color" />
-        <button type="button" class="boton-texto" data-restablecer="${id}">Color de marca</button>
+        <button type="button" class="boton-texto" data-restablecer="${id}">${restablecer}</button>
       </div>
       <div class="paleta" role="group" aria-label="Paleta" data-paleta="${id}"></div>
       <p class="color-campo__aviso" data-aviso="${id}" role="status"></p>

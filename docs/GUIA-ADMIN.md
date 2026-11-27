@@ -83,6 +83,8 @@ Pestaña **Portada**. Son las fotos grandes que pasan solas al entrar a la web. 
    - **Botón:** a dónde lleva (una categoría, todos los productos, o "Sin botón") y su texto, por ejemplo "Ver escallas".
    - **Activa:** apagada, la diapositiva queda guardada pero no se muestra.
    - **Color de la letra** del título y el subtítulo: elegilo de la paleta, con el selector, escribiendo el código, o con **Tomar de la foto** (tocás un punto de la vista previa y usa ese color). **Color de marca** vuelve al beige. Con **+** el color queda guardado en la paleta.
+   - **Fondo del botón:** "Color de la letra, más tenue" (se intensifica al pasar el puntero y al hacer clic) u **Otro color**. La letra del botón es la misma que la del título.
+   - **Efecto en la letra:** Ninguno, **Sombra** o **Borde**, del color que elijas. Ayuda a que el texto se lea sobre fotos claras.
 3. Debajo de cada vista previa, **Cambiar foto** vuelve a abrir el recortador para ese formato. **← →** cambian el orden.
 4. **Guardar**.
 
@@ -104,6 +106,7 @@ Pestaña **Colores**. Cambia el **fondo de la página**, el **encabezado** (la b
 - Elegí el color con el cuadradito, escribí el código (ej: `#e4ccbf`) o tocá uno de la paleta de Munay.
 - **Color de marca** vuelve al original.
 - **+** agrega a la paleta el color que tenés elegido, y queda guardado para siempre. La **×** sobre un color propio lo quita.
+- **Letra del encabezado:** el color del logo, el menú y el buscador. **Automática** la pone beige o chocolate, la que mejor se lea sobre el color del encabezado.
 - **Tipografía:** elegí una de la lista; "Tipografía de marca" vuelve a Jost.
 - **Fondo de cada sección:** Colección, Secciones (mosaicos), Sobre Munay, Contacto y pie de página pueden tener su propio color. "Por defecto" deja el de siempre. Si la letra no se lee sobre ese fondo, en esa sección se pone beige o chocolate sola.
 - La letra del encabezado se pone beige o chocolate sola, según lo que se lea mejor.

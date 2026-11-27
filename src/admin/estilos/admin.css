@@ -254,6 +254,22 @@ textarea.campo__control {
   color: var(--color-beige);
 }
 
+/* Variante compacta (opciones de estilo de la portada) */
+.segmentado--chico {
+  flex-wrap: wrap;
+  width: fit-content;
+  margin-bottom: 8px;
+}
+
+.segmentado--chico span {
+  padding: 7px 14px;
+  font-size: 0.8rem;
+}
+
+.color-campo__fila[hidden] {
+  display: none;
+}
+
 .segmentado input:focus-visible + span {
   outline: 2px solid var(--color-terracota);
   outline-offset: -4px;

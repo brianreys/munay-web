@@ -399,6 +399,27 @@ a.seccion-tile:hover .seccion-tile__imagen {
   font-weight: 500;
 }
 
+/* Sombra o borde de la letra elegidos en el panel (ver estiloDePortada en carrusel.js) */
+.carrusel__titulo,
+.carrusel__subtitulo {
+  text-shadow: var(--portada-efecto, none);
+}
+
+/* Botón con los colores elegidos para la diapositiva */
+.boton--portada {
+  border-color: var(--boton-borde);
+  background: var(--boton-fondo);
+  color: var(--boton-letra);
+}
+
+.boton--portada:hover {
+  background: var(--boton-fondo-hover);
+}
+
+.boton--portada:active {
+  background: var(--boton-fondo-activo);
+}
+
 .carrusel__subtitulo {
   margin: 8px 0 24px;
   font-size: clamp(1rem, 2vw, 1.15rem);

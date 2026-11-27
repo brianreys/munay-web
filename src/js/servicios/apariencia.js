@@ -5,8 +5,8 @@
  *
  * Se guarda en la tabla `ajustes` de Supabase (o en el modo demo) y la web la
  * aplica reemplazando variables CSS de `estilos/base.css`. El color de la
- * letra del encabezado se elige solo: beige sobre fondos oscuros y chocolate
- * sobre fondos claros, para que siempre se lea.
+ * letra del encabezado se puede elegir; si no, se pone solo: beige sobre
+ * fondos oscuros y chocolate sobre fondos claros, para que siempre se lea.
  *
  * La tipografía de la marca (la de "munay.") no se puede cambiar: es solo
  * para el logo. La elegible es la de todo lo demás (títulos y texto).
@@ -20,6 +20,7 @@ export const COLORES_MARCA = {
   colorFondo: '#e4ccbf',
   colorEncabezado: '#63382c',
   colorTexto: '#63382c',
+  colorEncabezadoTexto: null, // null = automática (beige o chocolate, la que mejor se lea)
   tipografia: 'Jost',
 };
 
@@ -66,6 +67,7 @@ export const CLAVES_AJUSTES = {
   colorFondo: 'color_fondo',
   colorEncabezado: 'color_encabezado',
   colorTexto: 'color_texto',
+  colorEncabezadoTexto: 'color_encabezado_texto',
   tipografia: 'tipografia',
   fondosSecciones: 'fondos_secciones', // JSON { coleccion: '#rrggbb', ... }
 };
@@ -96,6 +98,7 @@ export function normalizarColores(valores = {}) {
     colorFondo: color('colorFondo'),
     colorEncabezado: color('colorEncabezado'),
     colorTexto: color('colorTexto'),
+    colorEncabezadoTexto: color('colorEncabezadoTexto'),
     tipografia: TIPOGRAFIAS.some((t) => t.nombre === valores.tipografia)
       ? valores.tipografia
       : COLORES_MARCA.tipografia,
@@ -171,10 +174,10 @@ export function fondoLegible(colorFondo, colorTexto = TEXTO_OSCURO) {
  * @param {HTMLElement} [raiz]
  */
 export function aplicarColores(valores, raiz = document.documentElement) {
-  const { colorFondo, colorEncabezado, colorTexto, tipografia } = normalizarColores(valores);
+  const { colorFondo, colorEncabezado, colorEncabezadoTexto, colorTexto, tipografia } = normalizarColores(valores);
   raiz.style.setProperty('--color-fondo', colorFondo);
   raiz.style.setProperty('--color-encabezado', colorEncabezado);
-  raiz.style.setProperty('--color-encabezado-texto', textoSobre(colorEncabezado));
+  raiz.style.setProperty('--color-encabezado-texto', colorEncabezadoTexto ?? textoSobre(colorEncabezado));
   raiz.style.setProperty('--color-texto', colorTexto);
   // El texto secundario se deriva de la letra elegida (con la de marca queda el del CSS).
   if (colorTexto === COLORES_MARCA.colorTexto) raiz.style.removeProperty('--color-texto-suave');
