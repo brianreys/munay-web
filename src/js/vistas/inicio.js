@@ -50,6 +50,8 @@ export function vistaInicio({ contenedor, catalogo }) {
 
     ${seccionesHtml(catalogo.secciones)}
 
+    ${sobreMunayHtml(catalogo.sobre)}
+
     <section id="contacto" class="contacto contenedor" aria-labelledby="titulo-contacto">
       <h2 id="titulo-contacto" class="seccion__titulo">¿Te gustó alguna pieza?</h2>
       <p>Escribinos y te ayudamos con tu pedido.</p>
@@ -62,8 +64,6 @@ export function vistaInicio({ contenedor, catalogo }) {
         </a>
       </div>
     </section>
-
-    ${sobreMunayHtml(catalogo.sobre)}
   `;
 
   const detenerCarrusel = crearCarrusel(

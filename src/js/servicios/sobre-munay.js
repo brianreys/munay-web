@@ -1,6 +1,6 @@
 /**
- * Sección "Sobre Munay" de la página de inicio (la última, después de
- * Contacto). Se edita en el panel, pestaña "Sobre Munay": título, texto con
+ * Sección "Sobre Munay" de la página de inicio (después de los productos y
+ * antes de Contacto). Se edita en el panel, pestaña "Sobre Munay": título, texto con
  * formato y una foto opcional. El color de fondo es el de la sección "Sobre
  * Munay" de la pestaña Colores (se puede cambiar desde cualquiera de las dos).
  *

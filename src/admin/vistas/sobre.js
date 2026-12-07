@@ -54,7 +54,7 @@ export async function vistaSobre({ contenedor, repositorio }) {
         <h1>Sobre Munay</h1>
       </div>
       <p class="panel__ayuda portada-ayuda">
-        La última sección de la página de inicio, después de Contacto. Podés cambiar el texto,
+        La sección de la página de inicio que va después de los productos y antes de "¿Te gustó alguna pieza?". Podés cambiar el texto,
         sumar una foto y elegir el color de fondo.
       </p>
 
