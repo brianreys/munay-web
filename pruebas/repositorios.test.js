@@ -118,3 +118,31 @@ describe('repositorio demo', () => {
     });
   });
 });
+
+describe('repositorio demo: color de variantes y Sobre Munay', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    demo.restablecer();
+  });
+
+  it('guarda el color de cada variante y lo anota en el historial', async () => {
+    const [producto] = await demo.listarProductos();
+    const [variante] = producto.variantes;
+    await demo.guardarProducto({ ...producto, variantes: [{ ...variante, color: '#1a1a1a' }, ...producto.variantes.slice(1)] });
+    const [guardado] = await demo.listarProductos();
+    expect(guardado.variantes[0].color).toBe('#1a1a1a');
+    const [entrada] = await demo.listarHistorial();
+    expect(entrada).toMatchObject({ tabla: 'variantes', despues: { color: '#1a1a1a' } });
+  });
+
+  it('guarda Sobre Munay con el texto limpio', async () => {
+    await demo.guardarSobre({ sobretitulo: ' Historia ', titulo: 'Sobre nosotras', texto: '<p><b>Hola</b><script>x</script></p>', ruta: null });
+    expect(await demo.obtenerSobre()).toMatchObject({
+      sobretitulo: 'Historia',
+      titulo: 'Sobre nosotras',
+      texto: '<p><strong>Hola</strong></p>',
+      ruta: null,
+      url: null,
+    });
+  });
+});

@@ -39,8 +39,6 @@ export function renderPie(elemento) {
               ${ICONOS.whatsapp}<span>${SITIO.whatsapp.visible}</span>
             </a>
           </li>
-          <li class="pie__contacto">${ICONOS.camion}<span>${SITIO.envios.titulo}</span></li>
-          <li class="pie__contacto">${ICONOS.ubicacion}<span>${SITIO.envios.gratisLocal}</span></li>
         </ul>
       </div>
     </div>

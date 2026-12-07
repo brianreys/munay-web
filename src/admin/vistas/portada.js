@@ -5,6 +5,9 @@
  * Cada diapositiva tiene dos fotos recortadas a medida:
  *   - Escritorio: horizontal (16:7).
  *   - Celular: vertical (4:5). Puede salir de la misma foto o de otra.
+ * Se guarda también la foto original y cómo se encuadró (migración 07), así
+ * "Editar encuadre" deja volver a moverla o hacerle zoom cuantas veces se
+ * quiera, sin subirla de nuevo.
  * Título, subtítulo y botón son opcionales, y una vista previa muestra cómo
  * queda mientras se escribe. El color de la letra se elige con la paleta, el
  * selector, el código o "Tomar de la foto" (un cuentagotas sobre la vista previa).
@@ -18,6 +21,7 @@
 
 import { mostrarAviso } from '../componentes/avisos.js';
 import { recortarImagen } from '../componentes/recortador.js';
+import { optimizarImagen } from '../utilidades/imagenes.js';
 import { destinosDeEnlace } from '../utilidades/destinos.js';
 import { COLORES_MARCA, PALETA_MARCA, esColorValido } from '../../js/servicios/apariencia.js';
 import { FORMATO_PORTADA, imagenPortadaHtml, textoPortadaHtml } from '../../js/componentes/carrusel.js';
@@ -35,6 +39,15 @@ const RECORTE = {
     titulo: 'Versión celular (vertical)',
     ayuda: 'Así se ve en celulares. Podés recortar la misma foto o elegir otra.',
   },
+};
+
+/** Lado más largo de la foto original que se guarda para volver a encuadrar (px). */
+const LADO_ORIGINAL = 3000;
+
+/** Campos de la foto original de cada formato, en el borrador. */
+const ORIGINAL = {
+  escritorio: { archivo: 'archivoOriginal', url: 'urlOriginal', ruta: 'rutaOriginal' },
+  movil: { archivo: 'archivoOriginalMovil', url: 'urlOriginalMovil', ruta: 'rutaOriginalMovil' },
 };
 
 /** Color de letra de la portada si no se elige otro (el beige de marca). */
@@ -83,7 +96,7 @@ export async function vistaPortada({ contenedor, repositorio }) {
       <p class="panel__ayuda portada-ayuda">
         Las diapositivas del carrusel de la página de inicio, en el orden en que se muestran.
         Al agregar una foto vas a recortarla dos veces: horizontal para computadoras y
-        vertical para celulares.
+        vertical para celulares. Después podés volver a moverla o hacerle zoom con "Editar encuadre".
       </p>
 
       <div class="editor__errores" role="alert" tabindex="-1" hidden data-errores></div>
@@ -203,27 +216,54 @@ export async function vistaPortada({ contenedor, repositorio }) {
 
   /* ----- Fotos ----- */
 
-  /** Abre el recortador y devuelve { archivo, url } listo para el borrador, o null. */
-  async function recortar(archivo, formato, permitirOtraFoto = false) {
+  const urlTemporal = (blob) => {
+    const url = URL.createObjectURL(blob);
+    urlsTemporales.push(url);
+    return url;
+  };
+
+  /**
+   * Abre el recortador y devuelve { archivo, url, encuadre, fuente } listo para
+   * el borrador, o null. `fuente` es la foto de la que salió (puede ser "otra foto").
+   */
+  async function recortar(archivo, formato, { permitirOtraFoto = false, encuadre = null } = {}) {
     try {
-      const recorte = await recortarImagen(archivo, { ...RECORTE[formato], permitirOtraFoto });
-      if (!recorte) return null;
-      const url = URL.createObjectURL(recorte);
-      urlsTemporales.push(url);
-      return { archivo: recorte, url };
+      const detalle = await recortarImagen(archivo, { ...RECORTE[formato], permitirOtraFoto, encuadre, conDetalle: true });
+      if (!detalle) return null;
+      return { archivo: detalle.recorte, url: urlTemporal(detalle.recorte), encuadre: detalle.encuadre, fuente: detalle.fuente };
     } catch {
-      mostrarAviso(`No se pudo abrir "${archivo.name}". ¿Es una imagen?`, 'error');
+      mostrarAviso(`No se pudo abrir "${archivo.name ?? 'la foto'}". ¿Es una imagen?`, 'error');
       return null;
     }
   }
 
+  /** Foto original achicada a un tamaño razonable para guardarla. */
+  const prepararOriginal = (archivo) => optimizarImagen(archivo, LADO_ORIGINAL);
+
+  /** Guarda en el borrador la foto original de un formato (la misma Blob si se repite). */
+  async function asignarOriginal(diapositiva, formato, fuente, original) {
+    const campos = ORIGINAL[formato];
+    const blob = fuente === original.entrada ? original.blob : await prepararOriginal(fuente);
+    diapositiva[campos.archivo] = blob;
+    diapositiva[campos.url] = blob === original.blob && original.url ? original.url : urlTemporal(blob);
+    diapositiva[campos.ruta] = null;
+  }
+
   async function agregarDiapositiva(archivo) {
-    const escritorio = await recortar(archivo, 'escritorio');
+    let blob;
+    try {
+      blob = await prepararOriginal(archivo);
+    } catch {
+      mostrarAviso(`No se pudo abrir "${archivo.name}". ¿Es una imagen?`, 'error');
+      return;
+    }
+    const original = { entrada: blob, blob, url: urlTemporal(blob) };
+    const escritorio = await recortar(blob, 'escritorio');
     if (!escritorio) return;
-    const movil = await recortar(archivo, 'movil', true);
+    const movil = await recortar(blob, 'movil', { permitirOtraFoto: true });
     if (!movil) mostrarAviso('Sin versión para celular: en celulares se va a ver la horizontal, recortada al centro.');
 
-    borrador.push({
+    const nueva = {
       id: crypto.randomUUID(),
       titulo: '',
       subtitulo: '',
@@ -234,19 +274,84 @@ export async function vistaPortada({ contenedor, repositorio }) {
       archivo: escritorio.archivo,
       urlMovil: movil?.url ?? null,
       archivoMovil: movil?.archivo ?? null,
-    });
+      encuadre: { escritorio: escritorio.encuadre, movil: movil?.encuadre ?? null },
+    };
+    await asignarOriginal(nueva, 'escritorio', escritorio.fuente, original);
+    if (movil) await asignarOriginal(nueva, 'movil', movil.fuente, original);
+    borrador.push(nueva);
     marcarModificado();
     pintar();
     lista.querySelector(`[data-indice="${borrador.length - 1}"] [data-d="titulo"]`)?.focus();
   }
 
   async function cambiarFoto(indice, formato, archivo) {
-    const recorte = await recortar(archivo, formato);
+    let blob;
+    try {
+      blob = await prepararOriginal(archivo);
+    } catch {
+      mostrarAviso(`No se pudo abrir "${archivo.name}". ¿Es una imagen?`, 'error');
+      return;
+    }
+    const recorte = await recortar(blob, formato);
     if (!recorte) return;
-    const diapositiva = borrador[indice];
-    if (formato === 'escritorio') Object.assign(diapositiva, recorte);
-    else Object.assign(diapositiva, { urlMovil: recorte.url, archivoMovil: recorte.archivo });
+    aplicarRecorte(borrador[indice], formato, recorte);
+    await asignarOriginal(borrador[indice], formato, recorte.fuente, { entrada: blob, blob, url: null });
     marcarModificado();
+    pintar();
+  }
+
+  function aplicarRecorte(diapositiva, formato, recorte) {
+    if (formato === 'escritorio') Object.assign(diapositiva, { url: recorte.url, archivo: recorte.archivo });
+    else Object.assign(diapositiva, { urlMovil: recorte.url, archivoMovil: recorte.archivo });
+    diapositiva.encuadre = { ...(diapositiva.encuadre ?? {}), [formato]: recorte.encuadre };
+  }
+
+  /**
+   * Vuelve a abrir el recortador con la foto original y el encuadre de la vez
+   * anterior. Las diapositivas de antes de la migración 07 no tienen original:
+   * se encuadra sobre la foto ya recortada (se puede acercar, no alejar).
+   */
+  async function reencuadrar(indice, formato) {
+    const diapositiva = borrador[indice];
+    const campos = ORIGINAL[formato];
+    // El celular sin foto propia sale de la original de escritorio.
+    const usaEscritorio = formato === 'movil' && !diapositiva.urlMovil;
+    const desde = usaEscritorio ? ORIGINAL.escritorio : campos;
+    let fuente = diapositiva[desde.archivo] ?? null;
+    const urlFuente = diapositiva[desde.url] ?? null;
+    let sinOriginal = false;
+
+    try {
+      if (!fuente && urlFuente) fuente = await (await fetch(urlFuente)).blob();
+      if (!fuente) {
+        sinOriginal = true;
+        const actual = formato === 'movil' && diapositiva.urlMovil ? diapositiva.urlMovil : diapositiva.url;
+        fuente = await (await fetch(actual)).blob();
+      }
+    } catch {
+      mostrarAviso('No se pudo abrir la foto para encuadrarla. Probá de nuevo o subila otra vez con "Cambiar foto".', 'error');
+      return false;
+    }
+    if (sinOriginal) {
+      mostrarAviso('Esta foto se subió antes de poder reencuadrar: podés acercarla y moverla. Para tener más margen, volvé a subirla con "Cambiar foto".');
+    }
+
+    const encuadre = sinOriginal || usaEscritorio ? null : diapositiva.encuadre?.[formato] ?? null;
+    const recorte = await recortar(fuente, formato, { encuadre });
+    if (!recorte) return false;
+    aplicarRecorte(diapositiva, formato, recorte);
+    if (sinOriginal || usaEscritorio) {
+      // Desde ahora esta es la foto de base para volver a encuadrar.
+      if (usaEscritorio && diapositiva[ORIGINAL.escritorio.ruta] && !diapositiva[ORIGINAL.escritorio.archivo]) {
+        diapositiva[campos.ruta] = diapositiva[ORIGINAL.escritorio.ruta];
+        diapositiva[campos.url] = diapositiva[ORIGINAL.escritorio.url];
+        diapositiva[campos.archivo] = null;
+      } else {
+        diapositiva[campos.archivo] = recorte.fuente;
+        diapositiva[campos.url] = urlTemporal(recorte.fuente);
+        diapositiva[campos.ruta] = null;
+      }
+    }
     pintar();
   }
 
@@ -289,10 +394,14 @@ export async function vistaPortada({ contenedor, repositorio }) {
       }
       return false;
     },
+    reencuadrar: (indice, boton) => reencuadrar(indice, boton.dataset.formato),
     subir: (indice) => mover(indice, indice - 1),
     bajar: (indice) => mover(indice, indice + 1),
     'quitar-movil'(indice) {
-      Object.assign(borrador[indice], { urlMovil: null, archivoMovil: null, rutaMovil: null });
+      Object.assign(borrador[indice], {
+        urlMovil: null, archivoMovil: null, rutaMovil: null,
+        archivoOriginalMovil: null, urlOriginalMovil: null, rutaOriginalMovil: null,
+      });
       pintar();
     },
     quitar(indice) {
@@ -605,9 +714,10 @@ function previaHtml(d, formato) {
       </div>
       <figcaption class="previa__pie">
         <span>${esMovil ? 'Celular' : 'Escritorio'}${usaEscritorio ? ' · usa la horizontal' : ''}</span>
+        <button type="button" class="boton-texto" data-accion="reencuadrar" data-formato="${formato}">Editar encuadre</button>
         <label class="boton-texto subir-fotos">
           <input type="file" accept="image/*" class="visualmente-oculto" data-cambiar-foto="${formato}" />
-          ${usaEscritorio ? 'Agregar foto' : 'Cambiar foto'}
+          ${usaEscritorio ? 'Otra foto' : 'Cambiar foto'}
         </label>
         ${esMovil && d.urlMovil
           ? '<button type="button" class="boton-texto" data-accion="quitar-movil">Usar la horizontal</button>'

@@ -10,6 +10,7 @@ import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
 import { tarjetasDeProductos } from '../servicios/catalogo.js';
 import { esc } from '../utilidades/html.js';
+import { textoPlano } from '../utilidades/texto-enriquecido.js';
 
 /** @type {import('../router.js').Vista} */
 export function vistaBusqueda({ contenedor, catalogo, parametros }) {
@@ -18,7 +19,7 @@ export function vistaBusqueda({ contenedor, catalogo, parametros }) {
 
   const resultados = catalogo.productos.filter((producto) => {
     const contenido = normalizar(
-      [producto.nombre, producto.descripcion, ...producto.variantes.map((v) => v.nombre)].join(' '),
+      [producto.nombre, textoPlano(producto.descripcion), ...producto.variantes.map((v) => v.nombre)].join(' '),
     );
     return palabras.every((palabra) => contenido.includes(palabra));
   });

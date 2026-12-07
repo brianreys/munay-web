@@ -9,6 +9,10 @@
  *
  * Se trabaja con coordenadas de la FOTO ORIGINAL (centro + zoom), así el
  * recorte final sale con la máxima calidad aunque la vista previa sea chica.
+ *
+ * Para poder volver a encuadrar más tarde (portada), se pasa `encuadre` (el
+ * que se usó la vez anterior) y `conDetalle: true`: así devuelve también el
+ * encuadre nuevo y la foto de la que salió el recorte.
  */
 
 import { comprimirLienzo } from '../utilidades/imagenes.js';
@@ -24,10 +28,18 @@ const PASO_TECLADO = 20; // px de pantalla por cada flecha
  *   ancho: number, alto: number,   tamaño final en px (define el formato)
  *   titulo: string, ayuda?: string,
  *   permitirOtraFoto?: boolean     muestra "Usar otra foto"
+ *   encuadre?: { x, y, zoom }      punto de la foto en el centro (0 a 1) y zoom con que abre
+ *   conDetalle?: boolean           devuelve { recorte, encuadre, fuente } en vez del Blob
+ *   textoConfirmar?: string
  * }} opciones
- * @returns {Promise<Blob|null>} La foto recortada y comprimida, o null si se canceló.
+ * @returns {Promise<Blob|{ recorte: Blob, encuadre: Object, fuente: Blob }|null>}
+ *   La foto recortada y comprimida (o el detalle), o null si se canceló.
  */
-export async function recortarImagen(archivo, { ancho, alto, titulo, ayuda = '', permitirOtraFoto = false }) {
+export async function recortarImagen(archivo, {
+  ancho, alto, titulo, ayuda = '', permitirOtraFoto = false, encuadre = null, conDetalle = false,
+  textoConfirmar = 'Usar este recorte',
+}) {
+  let fuente = archivo;
   let imagen = await createImageBitmap(archivo);
 
   const dialogo = document.createElement('dialog');
@@ -55,7 +67,7 @@ export async function recortarImagen(archivo, { ancho, alto, titulo, ayuda = '',
              </label>`
           : ''}
         <button type="button" class="boton boton--contorno boton--chico" data-cancelar>Cancelar</button>
-        <button type="button" class="boton boton--chico" data-confirmar>Usar este recorte</button>
+        <button type="button" class="boton boton--chico" data-confirmar>${esc(textoConfirmar)}</button>
       </div>
     </div>`;
   document.body.append(dialogo);
@@ -65,9 +77,10 @@ export async function recortarImagen(archivo, { ancho, alto, titulo, ayuda = '',
   const control = dialogo.querySelector('[data-zoom]');
 
   // Estado: punto de la foto que queda en el centro del marco, y zoom.
-  let centroX = imagen.width / 2;
-  let centroY = imagen.height / 2;
-  let zoom = 1;
+  let centroX = imagen.width * (encuadre?.x ?? 0.5);
+  let centroY = imagen.height * (encuadre?.y ?? 0.5);
+  let zoom = Math.min(ZOOM_MAXIMO, Math.max(1, encuadre?.zoom ?? 1));
+  control.value = zoom;
 
   /** Escala (px de pantalla por px de foto) para que la foto cubra el marco. */
   function escala() {
@@ -176,6 +189,7 @@ export async function recortarImagen(archivo, { ancho, alto, titulo, ayuda = '',
       const nueva = await createImageBitmap(otra);
       imagen.close();
       imagen = nueva;
+      fuente = otra;
       centroX = imagen.width / 2;
       centroY = imagen.height / 2;
       cambiarZoom(1);
@@ -227,7 +241,14 @@ export async function recortarImagen(archivo, { ancho, alto, titulo, ayuda = '',
     dialogo.querySelector('[data-confirmar]').addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
       e.currentTarget.textContent = 'Procesando…';
-      cerrar(await recortar());
+      const recorte = await recortar();
+      if (!conDetalle) return cerrar(recorte);
+      const detalle = {
+        recorte,
+        encuadre: { x: centroX / imagen.width, y: centroY / imagen.height, zoom },
+        fuente,
+      };
+      cerrar(detalle);
     });
 
     dialogo.showModal();

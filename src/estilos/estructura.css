@@ -496,9 +496,55 @@
   max-width: 720px;
 }
 
-.sobre__contenido p:not(.sobretitulo) {
+.sobre__parrafos {
+  margin-top: 4px;
+  text-align: left; /* la alineación de cada párrafo se elige en el panel */
+}
+
+.sobre__parrafos p,
+.sobre__parrafos ul,
+.sobre__parrafos ol {
   margin-top: 20px;
   font-size: 1.05rem;
+}
+
+/* Con foto: foto a la izquierda y texto a la derecha (en celular, una arriba de otra). */
+.sobre--con-foto .sobre__contenido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 40px 56px;
+  max-width: 1040px;
+}
+
+.sobre--con-foto .sobre__texto {
+  text-align: left;
+}
+
+.sobre__foto {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+}
+
+.sobre__foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 760px) {
+  .sobre--con-foto .sobre__contenido {
+    grid-template-columns: 1fr;
+  }
+
+  .sobre--con-foto .sobre__texto {
+    text-align: center;
+  }
+
+  .sobre__foto {
+    width: min(100%, 420px);
+    justify-self: center;
+  }
 }
 
 /* ----- Contacto ----- */

@@ -11,6 +11,7 @@ export const MIGRACIONES = [
   { numero: 4, archivo: '04-estilo-portada.sql' },
   { numero: 5, archivo: '05-historial-precios-y-guardado-seguro.sql' },
   { numero: 6, archivo: '06-enlaces-de-categorias-renombradas.sql' },
+  { numero: 7, archivo: '07-color-de-variantes-y-encuadre-de-portada.sql' },
 ];
 
 /**

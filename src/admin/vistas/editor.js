@@ -3,10 +3,13 @@
  *
  * Trabaja sobre un "borrador" (copia del producto). Nada se guarda hasta
  * tocar "Guardar". Secciones:
- *   1. Datos      → nombre, descripción, cómo se llaman las opciones, estado.
+ *   1. Datos      → nombre, descripción (con formato: negrita, cursiva…),
+ *                   cómo se llaman las opciones, estado.
  *   2. Variantes  → cada opción comprable: nombre, precio, stock, visible.
  *   3. Fotos      → subir (se optimizan solas), elegir variante y categorías
- *                   de CADA foto, ordenar y quitar. Al marcar una categoría se
+ *                   de CADA foto, ordenar (arrastrando las miniaturas de
+ *                   "Orden de las fotos", con las flechas o "Usar de portada")
+ *                   y quitar. Al marcar una categoría se
  *                   despliegan sus subcategorías (opcionales). También se
  *                   pueden crear categorías nuevas desde acá: esas se guardan
  *                   en el momento, sin esperar a "Guardar".
@@ -16,6 +19,8 @@
  */
 
 import { mostrarAviso } from '../componentes/avisos.js';
+import { tomarColorDeFoto } from '../componentes/cuentagotas.js';
+import { conectarEditorTexto, editorTextoHtml } from '../componentes/editor-texto.js';
 import { conPrincipales, hijasDe, nuevaCategoria } from '../utilidades/categorias.js';
 import { LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
 import { crearSlug } from '../utilidades/texto.js';
@@ -63,6 +68,7 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
   const formulario = contenedor.querySelector('form');
   const listaVariantes = formulario.querySelector('[data-variantes]');
   const listaFotos = formulario.querySelector('[data-fotos]');
+  const ordenFotos = formulario.querySelector('[data-orden-fotos]');
   const cajaErrores = formulario.querySelector('[data-errores]');
   const textoSlug = formulario.querySelector('[data-slug]');
   const procesando = formulario.querySelector('[data-procesando]');
@@ -84,6 +90,8 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
   }
 
   function pintarFotos() {
+    ordenFotos.hidden = borrador.fotos.length < 2;
+    ordenFotos.querySelector('[data-miniaturas]').innerHTML = borrador.fotos.map(miniaturaOrdenHtml).join('');
     listaFotos.innerHTML = borrador.fotos.length
       ? borrador.fotos.map((foto, i) => fotoHtml(foto, i, borrador, categorias)).join('')
       : '<li class="fotos-editor__vacio">Todavía no hay fotos. La primera foto es la portada del producto.</li>';
@@ -92,6 +100,12 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
   pintarSlug();
   pintarVariantes();
   pintarFotos();
+
+  // Descripción con formato: se guarda como HTML limpio.
+  conectarEditorTexto(formulario.querySelector('[data-editor-texto]'), (html) => {
+    borrador.descripcion = html;
+    marcarModificado();
+  });
 
   /* ----- Edición de campos ----- */
 
@@ -155,6 +169,7 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
       if (control.type === 'checkbox') variante[campoVariante] = control.checked;
       else if (campoVariante === 'precio') variante.precio = control.value === '' ? null : Number(control.value);
       else if (campoVariante === 'cantidad') actualizarCantidad(variante, control);
+      else if (campoVariante === 'color') variante.color = control.value.toLowerCase();
       else variante[campoVariante] = control.value;
       return marcarModificado();
     }
@@ -190,6 +205,26 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
       pintarFotos(); // el selector de variante de cada foto suma la opción nueva
       listaVariantes.querySelector('li:last-child input')?.focus();
     },
+    async 'color-de-foto'(indice) {
+      const variante = borrador.variantes[indice];
+      // Primero las fotos de esa variante, después las demás.
+      const fotos = [
+        ...borrador.fotos.filter((f) => f.varianteId === variante.id),
+        ...borrador.fotos.filter((f) => f.varianteId !== variante.id),
+      ];
+      if (!fotos.length) {
+        mostrarAviso('Primero agregá fotos al producto (abajo, en Fotos).', 'error');
+        return false;
+      }
+      const color = await tomarColorDeFoto(fotos, `Color de "${variante.nombre || `variante ${indice + 1}`}"`);
+      if (!color) return false;
+      variante.color = color;
+      pintarVariantes();
+    },
+    'quitar-color'(indice) {
+      borrador.variantes[indice].color = null;
+      pintarVariantes();
+    },
     'quitar-variante'(indice) {
       const [quitada] = borrador.variantes.splice(indice, 1);
       // Las fotos de esa variante pasan a ser generales del producto.
@@ -204,6 +239,14 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
     },
     'bajar-foto'(indice) {
       moverFoto(indice, indice + 1);
+    },
+    'portada-foto'(indice) {
+      moverFoto(indice, 0);
+      mostrarAviso('Foto elegida como portada del producto.');
+    },
+    'ir-a-foto'(indice) {
+      listaFotos.querySelector(`[data-indice="${indice}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return false;
     },
     'mostrar-nueva-categoria'(indice, boton) {
       boton.outerHTML = nuevaCategoriaHtml(boton.dataset.padre);
@@ -270,6 +313,60 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
     // Mantener el foco en el mismo botón de la foto movida (uso con teclado).
     listaFotos.querySelector(`[data-indice="${hasta}"] [data-accion="${desde > hasta ? 'subir-foto' : 'bajar-foto'}"]:not(:disabled)`)?.focus();
   }
+
+  /* ----- Arrastrar las miniaturas de "Orden de las fotos" ----- */
+
+  // Con mouse o con el dedo: se toma una miniatura y se suelta en otro lugar.
+  // Mientras se arrastra, las miniaturas se reacomodan en pantalla; al soltar
+  // se aplica el orden nuevo al borrador.
+  let arrastre = null; // { miniatura, inicioX, inicioY, activo }
+
+  ordenFotos.addEventListener('pointerdown', (e) => {
+    const miniatura = e.target.closest('[data-orden-indice]');
+    if (!miniatura || e.button > 0) return;
+    arrastre = { miniatura, inicioX: e.clientX, inicioY: e.clientY, activo: false };
+    miniatura.setPointerCapture(e.pointerId);
+  });
+
+  ordenFotos.addEventListener('pointermove', (e) => {
+    if (!arrastre) return;
+    const { miniatura } = arrastre;
+    if (!arrastre.activo) {
+      if (Math.hypot(e.clientX - arrastre.inicioX, e.clientY - arrastre.inicioY) < 6) return;
+      arrastre.activo = true;
+      miniatura.classList.add('orden-fotos__miniatura--arrastrando');
+    }
+    const debajo = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-orden-indice]');
+    if (!debajo || debajo === miniatura) return;
+    const hermanas = [...miniatura.parentElement.children];
+    // Si el destino está después, va detrás de él; si está antes, delante.
+    if (hermanas.indexOf(debajo) > hermanas.indexOf(miniatura)) debajo.after(miniatura);
+    else debajo.before(miniatura);
+  });
+
+  const soltarMiniatura = () => {
+    if (!arrastre) return;
+    const { miniatura, activo } = arrastre;
+    arrastre = null;
+    miniatura.classList.remove('orden-fotos__miniatura--arrastrando');
+    if (!activo) return; // fue un toque: lo maneja el click (ir a la foto)
+    const orden = [...ordenFotos.querySelectorAll('[data-orden-indice]')].map((m) => Number(m.dataset.ordenIndice));
+    if (orden.every((n, i) => n === i)) return;
+    borrador.fotos = orden.map((i) => borrador.fotos[i]);
+    marcarModificado();
+    pintarFotos();
+    // El click que sigue al soltar no tiene que llevar a la foto.
+    recienSoltada = true;
+    setTimeout(() => {
+      recienSoltada = false;
+    }, 50);
+  };
+  let recienSoltada = false;
+  ordenFotos.addEventListener('click', (e) => {
+    if (recienSoltada) e.stopPropagation();
+  }, { capture: true });
+  ordenFotos.addEventListener('pointerup', soltarMiniatura);
+  ordenFotos.addEventListener('pointercancel', soltarMiniatura);
 
   async function agregarFotos(archivos) {
     procesando.hidden = false;
@@ -357,7 +454,7 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
       await repositorio.guardarProducto({
         ...borrador,
         nombre: borrador.nombre.trim(),
-        descripcion: borrador.descripcion.trim(),
+        descripcion: borrador.descripcion,
         etiquetaVariante: borrador.etiquetaVariante.trim() || ETIQUETAS_VARIANTE[0],
         slug: esNuevo ? crearSlug(borrador.nombre) : borrador.slug,
         variantes: borrador.variantes.map((v) => ({ ...v, nombre: v.nombre.trim() })),
@@ -387,6 +484,8 @@ export async function vistaEditor({ contenedor, repositorio, parametros }) {
     actualizarDesdeControl(e.target);
     // Al terminar de escribir el nombre de una variante, se actualizan los selectores de las fotos.
     if (e.target.dataset.variante === 'nombre') pintarFotos();
+    // Al elegir un color aparece "Quitar color".
+    if (e.target.dataset.variante === 'color') pintarVariantes();
   }, { signal });
 
   formulario.addEventListener('click', async (e) => {
@@ -485,11 +584,11 @@ function estructuraHtml(producto, esNuevo, etiquetas) {
           <span class="campo__ayuda" data-slug></span>
         </label>
 
-        <label class="campo">
-          <span class="campo__etiqueta">Descripción</span>
-          <textarea class="campo__control" data-campo="descripcion" rows="4"
-                    placeholder="Materiales, medidas, cuidados…">${esc(producto.descripcion)}</textarea>
-        </label>
+        <div class="campo">
+          <span class="campo__etiqueta" id="etiqueta-descripcion">Descripción</span>
+          ${editorTextoHtml({ valor: producto.descripcion, placeholder: 'Materiales, medidas, cuidados…', etiqueta: 'Descripción' })}
+          <span class="campo__ayuda">Seleccioná el texto y usá los botones para negrita, cursiva, subrayado o centrar.</span>
+        </div>
 
         <div class="campo">
           <label class="campo__etiqueta" for="etiqueta-variante">¿Cómo se llaman las opciones?</label>
@@ -517,7 +616,10 @@ function estructuraHtml(producto, esNuevo, etiquetas) {
 
       <section class="panel" aria-labelledby="titulo-variantes">
         <h2 class="panel__titulo" id="titulo-variantes">Variantes</h2>
-        <p class="panel__ayuda">Cada opción que se puede comprar, con su precio y su stock. Ej: "Solo", "Con dije en soga".</p>
+        <p class="panel__ayuda">
+          Cada opción que se puede comprar, con su precio y su stock. Ej: "Solo", "Con dije en soga".
+          Si todas las variantes tienen color (ej: gorras), en la web se eligen tocando muestras de color.
+        </p>
         <ul class="variantes-editor" data-variantes></ul>
         <button type="button" class="boton boton--contorno boton--chico" data-accion="agregar-variante">+ Agregar variante</button>
       </section>
@@ -528,6 +630,11 @@ function estructuraHtml(producto, esNuevo, etiquetas) {
           A cada foto indicale qué variante muestra y en qué categorías tiene que aparecer.
           Las fotos se achican solas antes de subirse.
         </p>
+        <div class="orden-fotos" data-orden-fotos hidden>
+          <p class="campo__etiqueta">Orden de las fotos</p>
+          <p class="campo__ayuda">Arrastrá las miniaturas para cambiar el orden. La primera es la portada del producto.</p>
+          <ol class="orden-fotos__lista" data-miniaturas></ol>
+        </div>
         <ul class="fotos-editor" data-fotos></ul>
         <label class="boton boton--contorno boton--chico subir-fotos">
           <input type="file" accept="image/*" multiple class="visualmente-oculto" data-subir />
@@ -570,6 +677,17 @@ function varianteHtml(variante, indice, total) {
         <input class="campo__control" type="number" inputmode="numeric" min="0" step="1"
                data-variante="cantidad" value="${variante.cantidad ?? ''}" placeholder="Sin contar" />
       </label>
+      <div class="campo variante-editor__color">
+        <span class="campo__etiqueta">Color <small>(opcional)</small></span>
+        <div class="color-variante">
+          <input type="color" class="color-variante__selector${variante.color ? '' : ' color-variante__selector--vacio'}"
+                 data-variante="color" value="${variante.color ?? '#ffffff'}"
+                 aria-label="Color de la variante ${esc(variante.nombre)}" title="Elegir de la paleta de colores" />
+          <span class="color-variante__codigo">${variante.color ?? 'Sin color'}</span>
+          <button type="button" class="boton-texto" data-accion="color-de-foto">Tomar de una foto</button>
+          ${variante.color ? '<button type="button" class="boton-texto" data-accion="quitar-color">Quitar color</button>' : ''}
+        </div>
+      </div>
       <div class="variante-editor__opciones">
         <label class="interruptor" ${cuentaStock ? 'title="Se calcula solo según las unidades"' : ''}>
           <input type="checkbox" data-variante="enStock" ${variante.enStock ? 'checked' : ''} ${cuentaStock ? 'disabled' : ''} />
@@ -625,9 +743,22 @@ function fotoHtml(foto, indice, producto, categorias) {
                 aria-label="Mover antes" title="Mover antes">←</button>
         <button type="button" class="boton-icono" data-accion="bajar-foto" ${indice === total - 1 ? 'disabled' : ''}
                 aria-label="Mover después" title="Mover después">→</button>
+        ${indice > 0 ? '<button type="button" class="boton-texto" data-accion="portada-foto">Usar de portada</button>' : ''}
         ${indice > 0 ? '<button type="button" class="boton-texto" data-accion="copiar-categorias">Copiar categorías de la anterior</button>' : ''}
         <button type="button" class="boton-texto boton-texto--peligro" data-accion="quitar-foto">Quitar</button>
       </div>
+    </li>`;
+}
+
+/** Miniatura arrastrable de "Orden de las fotos". Tocarla lleva a esa foto. */
+function miniaturaOrdenHtml(foto, indice) {
+  return `
+    <li class="orden-fotos__miniatura" data-orden-indice="${indice}">
+      <button type="button" data-accion="ir-a-foto" data-indice="${indice}"
+              aria-label="${indice === 0 ? 'Portada' : `Foto ${indice + 1}`}: ir a la foto">
+        <img src="${esc(foto.url)}" alt="" draggable="false" />
+        <span>${indice === 0 ? 'Portada' : indice + 1}</span>
+      </button>
     </li>`;
 }
 

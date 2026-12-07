@@ -18,6 +18,8 @@ import {
   quitarDeConsulta,
   vaciarConsulta,
 } from '../src/js/servicios/consulta.js';
+import { SOBRE_PREDETERMINADO, sobreDesdeFilas } from '../src/js/servicios/sobre-munay.js';
+import { limpiarHtml, textoEnriquecidoHtml, textoPlano } from '../src/js/utilidades/texto-enriquecido.js';
 
 describe('precios en lote', () => {
   it('aumenta y baja por porcentaje, sin errores de coma flotante', () => {
@@ -90,8 +92,8 @@ describe('migraciones', () => {
   });
 
   it('detecta las pendientes', () => {
-    expect(migracionesPendientes([1, 2, 3, 4, 5, 6]).archivos).toEqual([]);
-    expect(migracionesPendientes([1, 2, 4, 5, 6]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5, 6, 7]).archivos).toEqual(['03-color-letra-portada.sql']);
     expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
   });
 });
@@ -150,5 +152,42 @@ describe('lista de consulta y catálogo', () => {
     expect(categoriaDeProducto(catalogo, producto, `#/productos/${padre.rutaSlug}`).id).toBe(padre.id);
     // Desde una categoría donde el producto no está, usa la suya.
     expect(categoriaDeProducto(catalogo, producto, '#/productos/no-existe').id).toBe(propia.id);
+  });
+});
+
+describe('texto con formato', () => {
+  it('deja solo negrita, cursiva, subrayado, alineación y listas', () => {
+    const sucio = '<div style="text-align: center; color: red" onclick="x()"><b>Hola</b> <span style="font-size:40px">mundo</span></div>'
+      + '<script>alert(1)</script><p><i>a</i><u>b</u><a href="https://x">link</a><img src=x onerror=alert(1)></p><ul><li>uno</li></ul>';
+    expect(limpiarHtml(sucio)).toBe(
+      '<p style="text-align: center"><strong>Hola</strong> mundo</p><p><em>a</em><u>b</u>link</p><ul><li>uno</li></ul>',
+    );
+  });
+
+  it('un editor vacío es texto vacío', () => {
+    expect(limpiarHtml('<p><br></p>')).toBe('');
+  });
+
+  it('los textos viejos sin formato se muestran como párrafos', () => {
+    expect(textoEnriquecidoHtml('Primera línea\n\nMedida < 45 cm & más')).toBe(
+      '<p>Primera línea</p><p>Medida &lt; 45 cm &amp; más</p>',
+    );
+  });
+
+  it('saca el texto plano para buscar', () => {
+    expect(textoPlano('<p><strong>Cuarzo</strong> rosa</p><p>Plata 925</p>')).toBe('Cuarzo rosa Plata 925');
+    expect(textoPlano('Sin formato')).toBe('Sin formato');
+  });
+});
+
+describe('Sobre Munay', () => {
+  it('sin nada guardado usa los textos de config.js', () => {
+    expect(sobreDesdeFilas([])).toEqual(SOBRE_PREDETERMINADO);
+  });
+
+  it('lee lo guardado en ajustes (JSON o texto)', () => {
+    const valor = { sobretitulo: '', titulo: 'Quiénes somos', texto: '<p>Hola</p>', ruta: 'sobre/foto.webp' };
+    expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor }])).toEqual(valor);
+    expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor: JSON.stringify(valor) }]).titulo).toBe('Quiénes somos');
   });
 });

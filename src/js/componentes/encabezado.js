@@ -39,7 +39,7 @@ export function renderEncabezado(elemento, catalogo) {
       <form class="buscador" role="search" data-buscador>
         <label class="visualmente-oculto" for="buscador-productos">Buscar productos</label>
         <input class="buscador__campo" id="buscador-productos" type="search" name="q"
-               placeholder="Buscar productos" autocomplete="off" />
+               placeholder="Buscar" autocomplete="off" />
         <button class="buscador__boton" type="submit" aria-label="Buscar">${ICONOS.lupa}</button>
       </form>
 
@@ -62,7 +62,6 @@ export function renderEncabezado(elemento, catalogo) {
             ${categoriasPrincipales(catalogo).map((cat) => itemCategoria(catalogo, cat)).join('')}
           </ul>
         </li>
-        <li><a href="#/sobre-munay" data-seccion="sobre-munay">Sobre Munay</a></li>
         <li><a href="#/contacto" data-seccion="contacto">Contacto</a></li>
       </ul>
     </nav>

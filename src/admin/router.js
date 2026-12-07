@@ -1,6 +1,6 @@
 /**
  * Router del panel (hash): #/ lista · #/nuevo · #/editar/<id> · #/precios · #/categorias · #/portada
- * · #/secciones · #/colores · #/ventas · #/historial
+ * · #/secciones · #/sobre · #/colores · #/ventas · #/historial
  *
  * Igual que el de la web pública, pero además permite que una vista
  * impida salir (`puedeSalir`), para no perder cambios sin guardar.
@@ -14,6 +14,7 @@ import { vistaLista } from './vistas/lista.js';
 import { vistaPortada } from './vistas/portada.js';
 import { vistaPrecios } from './vistas/precios.js';
 import { vistaSecciones } from './vistas/secciones.js';
+import { vistaSobre } from './vistas/sobre.js';
 import { vistaVentas } from './vistas/ventas.js';
 
 const RUTAS = [
@@ -23,6 +24,7 @@ const RUTAS = [
   { patron: /^categorias$/, vista: vistaCategorias },
   { patron: /^portada$/, vista: vistaPortada },
   { patron: /^secciones$/, vista: vistaSecciones },
+  { patron: /^sobre$/, vista: vistaSobre },
   { patron: /^colores$/, vista: vistaColores },
   { patron: /^ventas$/, vista: vistaVentas },
   { patron: /^precios$/, vista: vistaPrecios },

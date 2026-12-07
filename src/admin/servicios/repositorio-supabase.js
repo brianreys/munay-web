@@ -19,15 +19,17 @@ import {
   paletaDesdeFilas,
 } from '../../js/servicios/apariencia.js';
 import { CLAVE_SECCIONES, seccionesDesdeFilas } from '../../js/servicios/secciones.js';
+import { CLAVE_SOBRE, sobreDesdeFilas } from '../../js/servicios/sobre-munay.js';
+import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { BUCKETS, supabase, urlPublica } from '../../js/servicios/supabase-cliente.js';
 import { extensionDe } from '../utilidades/imagenes.js';
 
 export const modo = 'supabase';
 
-// `fotos (*)`: todas las columnas, así no falla si falta correr una migración.
+// `(*)`: todas las columnas, así no falla si falta correr una migración.
 const CONSULTA_PRODUCTOS = `
   id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden, actualizado_en,
-  variantes ( id, nombre, precio, en_stock, cantidad, visible, orden ),
+  variantes ( * ),
   fotos ( *, foto_categorias ( categoria_id ) )
 `;
 
@@ -112,6 +114,7 @@ function mapearProducto(fila) {
         cantidad: v.cantidad,
         visible: v.visible,
         orden: v.orden,
+        color: v.color ?? null, // migración 07
       }))
       .sort(porOrden),
     fotos: fila.fotos
@@ -193,6 +196,7 @@ export async function guardarProducto(producto) {
           en_stock: v.enStock,
           cantidad: v.cantidad ?? null,
           visible: v.visible,
+          color: v.color ?? null,
         })),
         fotos,
       },
@@ -288,6 +292,12 @@ export async function listarPortada() {
     url: urlPublica(BUCKETS.portada, fila.ruta),
     rutaMovil: fila.ruta_movil,
     urlMovil: fila.ruta_movil ? urlPublica(BUCKETS.portada, fila.ruta_movil) : null,
+    // Foto original y encuadre, para volver a encuadrar (migración 07).
+    rutaOriginal: fila.ruta_original ?? null,
+    urlOriginal: fila.ruta_original ? urlPublica(BUCKETS.portada, fila.ruta_original) : null,
+    rutaOriginalMovil: fila.ruta_original_movil ?? null,
+    urlOriginalMovil: fila.ruta_original_movil ? urlPublica(BUCKETS.portada, fila.ruta_original_movil) : null,
+    encuadre: fila.encuadre ?? null,
     colorTexto: fila.color_texto ?? null,
     estilo: fila.estilo ?? null,
     titulo: fila.titulo,
@@ -304,7 +314,7 @@ export async function listarPortada() {
  * guarda las filas y borra las diapositivas (y archivos) que ya no están.
  */
 export async function guardarPortada(diapositivas) {
-  const { data: previas, error } = await supabase.from('portada').select('id, ruta, ruta_movil');
+  const { data: previas, error } = await supabase.from('portada').select('*');
   if (error) throw traducirError(error);
 
   /** Sube una foto con nombre nuevo (el archivo se cachea un año, así que nunca se pisa). */
@@ -321,10 +331,21 @@ export async function guardarPortada(diapositivas) {
   for (const [indice, d] of diapositivas.entries()) {
     const ruta = d.archivo ? await subir(d.id, '', d.archivo) : d.ruta;
     const rutaMovil = d.archivoMovil ? await subir(d.id, 'movil-', d.archivoMovil) : (d.rutaMovil ?? null);
+    // Originales para volver a encuadrar. Si celular y escritorio salen de la misma foto, se sube una vez.
+    const rutaOriginal = d.archivoOriginal ? await subir(d.id, 'original-', d.archivoOriginal) : (d.rutaOriginal ?? null);
+    let rutaOriginalMovil = d.rutaOriginalMovil ?? null;
+    if (d.archivoOriginalMovil) {
+      rutaOriginalMovil = d.archivoOriginalMovil === d.archivoOriginal
+        ? rutaOriginal
+        : await subir(d.id, 'original-movil-', d.archivoOriginalMovil);
+    }
     filas.push({
       id: d.id,
       ruta,
       ruta_movil: rutaMovil,
+      ruta_original: rutaOriginal,
+      ruta_original_movil: rutaOriginalMovil,
+      encuadre: d.encuadre ?? null,
       titulo: d.titulo,
       subtitulo: d.subtitulo,
       enlace: d.enlace,
@@ -343,8 +364,9 @@ export async function guardarPortada(diapositivas) {
   if (quitadas.length) await ejecutar(supabase.from('portada').delete().in('id', quitadas.map((p) => p.id)));
 
   // Archivos que ya nadie usa (diapositivas quitadas o fotos reemplazadas).
-  const rutasEnUso = new Set(filas.flatMap((f) => [f.ruta, f.ruta_movil]));
-  const sinUso = previas.flatMap((p) => [p.ruta, p.ruta_movil]).filter((ruta) => ruta && !rutasEnUso.has(ruta));
+  const rutasDe = (f) => [f.ruta, f.ruta_movil, f.ruta_original, f.ruta_original_movil];
+  const rutasEnUso = new Set(filas.flatMap(rutasDe));
+  const sinUso = [...new Set(previas.flatMap(rutasDe))].filter((ruta) => ruta && !rutasEnUso.has(ruta));
   if (sinUso.length) await supabase.storage.from(BUCKETS.portada).remove(sinUso);
 }
 
@@ -436,6 +458,44 @@ export async function guardarSecciones(secciones) {
   const enUso = new Set(lista.map((s) => s.ruta));
   const sinUso = previas.map((s) => s.ruta).filter((ruta) => !enUso.has(ruta));
   if (sinUso.length) await supabase.storage.from(BUCKETS.portada).remove(sinUso);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sobre Munay (JSON en ajustes, foto en el bucket portada)                   */
+/* -------------------------------------------------------------------------- */
+
+export async function obtenerSobre() {
+  const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_SOBRE);
+  if (error) throw traducirError(error);
+  const sobre = sobreDesdeFilas(data);
+  return { ...sobre, url: sobre.ruta ? urlPublica(BUCKETS.portada, sobre.ruta) : null };
+}
+
+/**
+ * Guarda título, texto y foto. `archivo` = foto nueva; `ruta: null` sin
+ * archivo = sin foto. La foto anterior se borra si ya no se usa.
+ */
+export async function guardarSobre({ sobretitulo, titulo, texto, ruta = null, archivo = null }) {
+  const previa = await obtenerSobre();
+  let rutaFinal = ruta;
+  if (archivo) {
+    // Nombre nuevo en cada cambio de foto: el archivo se cachea un año.
+    rutaFinal = `sobre/foto-${Date.now()}.${extensionDe(archivo)}`;
+    const { error } = await supabase.storage
+      .from(BUCKETS.portada)
+      .upload(rutaFinal, archivo, { contentType: archivo.type, cacheControl: '31536000' });
+    if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+  }
+
+  await ejecutar(
+    supabase.from('ajustes').upsert({
+      clave: CLAVE_SOBRE,
+      valor: { sobretitulo: sobretitulo.trim(), titulo: titulo.trim(), texto: limpiarHtml(texto), ruta: rutaFinal },
+      actualizado_en: new Date().toISOString(),
+    }),
+  );
+
+  if (previa.ruta && previa.ruta !== rutaFinal) await supabase.storage.from(BUCKETS.portada).remove([previa.ruta]);
 }
 
 /* -------------------------------------------------------------------------- */

@@ -9,6 +9,7 @@
 
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 import { esc } from '../../js/utilidades/html.js';
+import { textoPlano } from '../../js/utilidades/texto-enriquecido.js';
 
 const POR_PAGINA = 100;
 
@@ -54,6 +55,8 @@ const CAMPOS = {
   cliente: 'Cliente',
   nota: 'Nota',
   precio_unitario: 'Precio por unidad',
+  color: 'Color',
+  encuadre: 'Encuadre de la foto',
   // Modo demo (colores)
   color_fondo: 'Fondo',
   color_encabezado: 'Encabezado',
@@ -72,10 +75,11 @@ const AJUSTES = {
   fondos_secciones: 'Fondos de cada sección',
   paleta: 'Paleta de colores',
   secciones_inferiores: 'Secciones de la página de inicio',
+  sobre_munay: 'Sobre Munay',
 };
 
 /** Campos que no aportan al leer el historial. */
-const OCULTOS = new Set(['id', 'producto_id', 'creado_en', 'creado_por', 'actualizado_en', 'slugs_anteriores']);
+const OCULTOS = new Set(['id', 'producto_id', 'creado_en', 'creado_por', 'actualizado_en', 'slugs_anteriores', 'ruta_original', 'ruta_original_movil']);
 
 /** El modo demo anota los campos como en el código (enStock): se pasan al nombre de la base (en_stock). */
 const aBase = (campo) => campo.replace(/[A-Z]/g, (letra) => `_${letra.toLowerCase()}`);
@@ -248,6 +252,6 @@ function valorLegible(campo, valor) {
   if (campo === 'cantidad') return `${valor} u.`;
   if (campo === 'ruta' || campo === 'ruta_movil' || campo === 'ruta_mini') return 'archivo nuevo';
   if (typeof valor === 'object') return Array.isArray(valor) ? `${valor.length} elementos` : 'cambió';
-  const texto = String(valor);
+  const texto = campo === 'descripcion' || campo === 'texto' ? textoPlano(String(valor)) : String(valor);
   return texto.length > 80 ? `${texto.slice(0, 77)}…` : texto;
 }

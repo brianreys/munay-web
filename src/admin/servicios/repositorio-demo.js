@@ -14,6 +14,8 @@ import {
   restablecerCatalogoDemo,
 } from '../../datos/almacen-demo.js';
 import { normalizarColores } from '../../js/servicios/apariencia.js';
+import { SOBRE_PREDETERMINADO } from '../../js/servicios/sobre-munay.js';
+import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { blobADataUrl } from '../utilidades/imagenes.js';
 import { calcularPrecio, productosDeCategoria } from '../utilidades/precios.js';
 import { MIGRACIONES } from './migraciones.js';
@@ -64,7 +66,7 @@ function conHistorial(nuevosDatos, entradas) {
 }
 
 const CAMPOS_PRODUCTO = ['nombre', 'descripcion', 'etiquetaVariante', 'estado', 'destacado', 'slug'];
-const CAMPOS_VARIANTE = ['nombre', 'precio', 'enStock', 'cantidad', 'visible'];
+const CAMPOS_VARIANTE = ['nombre', 'precio', 'enStock', 'cantidad', 'visible', 'color'];
 
 /** Entradas del historial al guardar un producto: el producto, cada variante y las fotos. */
 function cambiosDeProducto(anterior, guardado) {
@@ -311,12 +313,22 @@ export async function listarPortada() {
 
 export async function guardarPortada(diapositivas) {
   const portada = await Promise.all(
-    diapositivas.map(async ({ archivo, archivoMovil, ...diapositiva }, indice) => ({
-      ...diapositiva,
-      url: archivo ? await blobADataUrl(archivo) : diapositiva.url,
-      urlMovil: archivoMovil ? await blobADataUrl(archivoMovil) : diapositiva.urlMovil,
-      orden: indice,
-    })),
+    diapositivas.map(async ({ archivo, archivoMovil, archivoOriginal, archivoOriginalMovil, ...diapositiva }, indice) => {
+      // En el modo demo las fotos se guardan como texto "data:" (no hay archivos).
+      const urlOriginal = archivoOriginal ? await blobADataUrl(archivoOriginal) : (diapositiva.urlOriginal ?? null);
+      let urlOriginalMovil = diapositiva.urlOriginalMovil ?? null;
+      if (archivoOriginalMovil) {
+        urlOriginalMovil = archivoOriginalMovil === archivoOriginal ? urlOriginal : await blobADataUrl(archivoOriginalMovil);
+      }
+      return {
+        ...diapositiva,
+        url: archivo ? await blobADataUrl(archivo) : diapositiva.url,
+        urlMovil: archivoMovil ? await blobADataUrl(archivoMovil) : diapositiva.urlMovil,
+        urlOriginal,
+        urlOriginalMovil,
+        orden: indice,
+      };
+    }),
   );
   persistir(conHistorial({ ...datos, portada }, [entrada('portada', 'cambio', 'Portada')]));
 }
@@ -345,6 +357,22 @@ export async function guardarSecciones(secciones) {
     })),
   );
   persistir(conHistorial({ ...datos, secciones: lista }, [entrada('ajustes', 'cambio', 'Secciones')]));
+}
+
+export async function obtenerSobre() {
+  return structuredClone(datos.sobre ?? { ...SOBRE_PREDETERMINADO, url: null });
+}
+
+export async function guardarSobre({ sobretitulo, titulo, texto, ruta = null, url = null, archivo = null }) {
+  const sobre = {
+    sobretitulo: sobretitulo.trim(),
+    titulo: titulo.trim(),
+    texto: limpiarHtml(texto),
+    // En el modo demo la foto se guarda como texto "data:" (no hay archivos).
+    ruta: archivo ? 'sobre-demo' : ruta,
+    url: archivo ? await blobADataUrl(archivo) : (ruta ? url : null),
+  };
+  persistir(conHistorial({ ...datos, sobre }, [entrada('ajustes', 'cambio', 'sobre_munay')]));
 }
 
 export async function obtenerPaleta() {

@@ -1,13 +1,15 @@
 /**
- * Página de inicio: carrusel, productos, secciones inferiores, "Sobre Munay" y contacto.
+ * Página de inicio: carrusel, productos, secciones inferiores, contacto y, al
+ * final, "Sobre Munay" (se edita en el panel).
  */
 
-import { SITIO, SOBRE_MUNAY } from '../../config.js';
+import { SITIO } from '../../config.js';
 import { crearCarrusel } from '../componentes/carrusel.js';
 import { filtrosHtml } from '../componentes/filtros.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { seccionesHtml } from '../componentes/secciones.js';
+import { sobreMunayHtml } from '../componentes/sobre-munay.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
 import { tarjetasDeProductos } from '../servicios/catalogo.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
@@ -48,17 +50,9 @@ export function vistaInicio({ contenedor, catalogo }) {
 
     ${seccionesHtml(catalogo.secciones)}
 
-    <section id="sobre-munay" class="sobre" aria-labelledby="titulo-sobre">
-      <div class="sobre__contenido contenedor">
-        <p class="sobretitulo">Nuestra historia</p>
-        <h2 id="titulo-sobre" class="seccion__titulo">${SOBRE_MUNAY.titulo}</h2>
-        ${SOBRE_MUNAY.parrafos.map((p) => `<p>${p}</p>`).join('')}
-      </div>
-    </section>
-
     <section id="contacto" class="contacto contenedor" aria-labelledby="titulo-contacto">
       <h2 id="titulo-contacto" class="seccion__titulo">¿Te gustó alguna pieza?</h2>
-      <p>Escribinos y te ayudamos con tu pedido. ${SITIO.envios.titulo.toLowerCase()}.</p>
+      <p>Escribinos y te ayudamos con tu pedido.</p>
       <div class="contacto__botones">
         <a class="boton" href="${enlaceWhatsapp('¡Hola! Quería hacer una consulta.')}" target="_blank" rel="noopener">
           ${ICONOS.whatsapp}<span>WhatsApp</span>
@@ -68,6 +62,8 @@ export function vistaInicio({ contenedor, catalogo }) {
         </a>
       </div>
     </section>
+
+    ${sobreMunayHtml(catalogo.sobre)}
   `;
 
   const detenerCarrusel = crearCarrusel(

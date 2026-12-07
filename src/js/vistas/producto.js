@@ -4,7 +4,8 @@
  * Ruta: #/producto/<slug> o #/producto/<slug>/<id-variante>
  *
  * Galería: se cambia de foto deslizando con el dedo, con las flechas o con
- * las miniaturas.
+ * las miniaturas. Tocar la foto la abre a pantalla completa con zoom
+ * (componentes/visor-fotos.js).
  *
  * "Consultar" abre dos opciones:
  *  - Consultar por WhatsApp: si la lista de consulta está vacía, mensaje con
@@ -14,13 +15,14 @@
  *    al listado (con los filtros y la posición como estaban).
  */
 
-import { SITIO } from '../../config.js';
 import { ICONOS } from '../componentes/iconos.js';
+import { abrirVisorDeFotos } from '../componentes/visor-fotos.js';
 import { agregarAConsulta, cantidadEnConsulta, estaEnConsulta } from '../servicios/consulta.js';
 import { categoriaDeProducto, fotosDeVariante } from '../servicios/catalogo.js';
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
+import { textoEnriquecidoHtml } from '../utilidades/texto-enriquecido.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
 
 /** @type {import('../router.js').Vista} */
@@ -100,6 +102,7 @@ export function vistaProducto(contexto) {
   galeria.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowLeft') mostrarFoto(fotoActual - 1);
     if (e.key === 'ArrowRight') mostrarFoto(fotoActual + 1);
+    if (e.key === 'Enter' && e.target.matches('.galeria__principal') && fotos.length) abrirVisorDeFotos(fotos, fotoActual, mostrarFoto);
   }, { signal });
 
   // Tocar fuera de la tarjeta del diálogo lo cierra.
@@ -111,6 +114,10 @@ export function vistaProducto(contexto) {
     const flecha = evento.target.closest('[data-foto-ir]');
     if (flecha) {
       mostrarFoto(fotoActual + Number(flecha.dataset.fotoIr));
+      return;
+    }
+    if (evento.target.closest('[data-foto-principal]')) {
+      abrirVisorDeFotos(fotos, fotoActual, mostrarFoto);
       return;
     }
 
@@ -204,7 +211,7 @@ function galeriaHtml(fotos) {
 
   return `
     <div class="galeria__principal" ${fotos.length > 1 ? 'tabindex="0" aria-label="Fotos del producto: usá las flechas para cambiar"' : ''}>
-      <img src="${esc(fotos[0].url)}" alt="${esc(fotos[0].alt)}" data-foto-principal />
+      <img src="${esc(fotos[0].url)}" alt="${esc(fotos[0].alt)}" data-foto-principal title="Ver más grande" />
       ${controles}
     </div>
     ${miniaturas}`;
@@ -231,25 +238,50 @@ function dialogoConsultaHtml(producto, variante) {
     </div>`;
 }
 
-function infoHtml(producto, variante) {
-  const parrafos = producto.descripcion
-    .split('\n')
-    .filter(Boolean)
-    .map((p) => `<p>${esc(p)}</p>`)
-    .join('');
+/**
+ * Selector de variantes. Si todas tienen color (ej: gorras), se eligen tocando
+ * muestras de color redondas y arriba se lee el nombre de la elegida. Si no,
+ * botones con el nombre (con un puntito de color en las que lo tengan).
+ */
+function selectorVariantesHtml(producto, variante) {
+  const sinStock = (v) => (v.enStock ? '' : '<span class="visualmente-oculto"> (sin stock)</span>');
+  const conColores = producto.variantes.every((v) => v.color);
 
-  const selector = producto.variantes.length > 1
-    ? `<fieldset class="variantes">
-        <legend class="variantes__titulo">${esc(producto.etiquetaVariante)}</legend>
-        <div class="variantes__opciones">
+  if (conColores) {
+    return `
+      <fieldset class="variantes">
+        <legend class="variantes__titulo">
+          ${esc(producto.etiquetaVariante)}: <span class="variantes__elegida">${esc(variante.nombre)}</span>
+        </legend>
+        <div class="variantes__opciones variantes__opciones--colores">
           ${producto.variantes.map((v) => `
-            <button type="button" class="chip${v.enStock ? '' : ' chip--agotado'}"
-                    data-variante="${esc(v.id)}" aria-pressed="${v.id === variante.id}">
-              ${esc(v.nombre)}${v.enStock ? '' : '<span class="visualmente-oculto"> (sin stock)</span>'}
+            <button type="button" class="muestra-color${v.enStock ? '' : ' muestra-color--agotada'}"
+                    data-variante="${esc(v.id)}" aria-pressed="${v.id === variante.id}"
+                    title="${esc(v.nombre)}${v.enStock ? '' : ' (sin stock)'}" style="--muestra: ${esc(v.color)}">
+              <span class="visualmente-oculto">${esc(v.nombre)}</span>${sinStock(v)}
             </button>`).join('')}
         </div>
-      </fieldset>`
-    : '';
+      </fieldset>`;
+  }
+
+  return `
+    <fieldset class="variantes">
+      <legend class="variantes__titulo">${esc(producto.etiquetaVariante)}</legend>
+      <div class="variantes__opciones">
+        ${producto.variantes.map((v) => `
+          <button type="button" class="chip${v.enStock ? '' : ' chip--agotado'}"
+                  data-variante="${esc(v.id)}" aria-pressed="${v.id === variante.id}">
+            ${v.color ? `<span class="chip__color" style="--muestra: ${esc(v.color)}" aria-hidden="true"></span>` : ''}
+            ${esc(v.nombre)}${sinStock(v)}
+          </button>`).join('')}
+      </div>
+    </fieldset>`;
+}
+
+function infoHtml(producto, variante) {
+  const parrafos = textoEnriquecidoHtml(producto.descripcion);
+
+  const selector = producto.variantes.length > 1 ? selectorVariantesHtml(producto, variante) : '';
 
   const enLista = estaEnConsulta(producto, variante);
 
@@ -269,8 +301,7 @@ function infoHtml(producto, variante) {
       ${enLista ? '<p class="detalle__nota">Esta pieza ya está en <a href="#/consulta">tu consulta</a>.</p>' : ''}
     </div>
 
-    <div class="detalle__descripcion">${parrafos}</div>
+    <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>
 
-    <p class="detalle__envio">${ICONOS.camion}<span>${SITIO.envios.titulo}. ${SITIO.envios.gratisLocal}. ${SITIO.envios.detalle}</span></p>
   `;
 }

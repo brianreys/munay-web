@@ -531,7 +531,7 @@ a.seccion-tile:hover .seccion-tile__imagen {
 /* ----- Detalle de producto ----- */
 .detalle {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 24px 56px;
   padding-block: 32px var(--espacio-seccion);
 }
@@ -552,7 +552,7 @@ a.seccion-tile:hover .seccion-tile__imagen {
   .detalle__galeria {
     justify-self: center;
     width: 100%;
-    max-width: calc((100vh - 260px) * 4 / 5);
+    max-width: calc((100vh - 190px) * 4 / 5);
   }
 }
 
@@ -566,6 +566,7 @@ a.seccion-tile:hover .seccion-tile__imagen {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  cursor: zoom-in;
 }
 
 .galeria__principal--vacia {
@@ -660,23 +661,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
 .detalle__descripcion {
   display: grid;
   gap: 12px;
+  line-height: 1.6;
   margin-top: 32px;
   padding-top: 24px;
   border-top: 1px solid var(--color-beige-oscuro);
-}
-
-.detalle__envio {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 24px;
-  font-size: 0.85rem;
-  color: var(--color-texto-suave);
-}
-
-.detalle__envio svg {
-  flex-shrink: 0;
-  color: var(--color-terracota);
 }
 
 @media (max-width: 760px) {
@@ -910,4 +898,199 @@ a.seccion-tile:hover .seccion-tile__imagen {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
+}
+
+/* ----- Visor de fotos a pantalla completa (componentes/visor-fotos.js) ----- */
+.sin-desplazamiento {
+  overflow: hidden;
+}
+
+.visor {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgb(30 16 12 / 0.94);
+  color: var(--color-beige);
+  overflow: hidden;
+}
+
+.visor::backdrop {
+  background: rgb(30 16 12 / 0.94);
+}
+
+.visor__barra {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  pointer-events: none;
+}
+
+.visor__posicion {
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+}
+
+.visor__cerrar {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.visor__escenario {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 56px 16px 40px;
+  overflow: hidden;
+  touch-action: none; /* los gestos los maneja el visor (zoom, arrastrar, deslizar) */
+}
+
+.visor__foto {
+  /* Medidas fijas: en una grilla, max-height: 100% no limita la foto. */
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 96px);
+  object-fit: contain;
+  cursor: zoom-in;
+  user-select: none;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.visor__foto--animada {
+  transition: transform 0.2s ease;
+}
+
+.visor--con-zoom .visor__foto {
+  cursor: grab;
+}
+
+.visor__flecha {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgb(228 204 191 / 0.5);
+  border-radius: 50%;
+  background: rgb(99 56 44 / 0.45);
+  color: var(--color-beige);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.visor__flecha--anterior {
+  left: 16px;
+}
+
+.visor__flecha--siguiente {
+  right: 16px;
+}
+
+.visor--con-zoom .visor__flecha,
+.visor--con-zoom .visor__ayuda {
+  display: none;
+}
+
+.visor__ayuda {
+  position: absolute;
+  inset: auto 0 12px;
+  margin: 0;
+  font-size: 0.75rem;
+  text-align: center;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+@media (max-width: 680px) {
+  .visor__flecha {
+    display: none; /* en celular se cambia deslizando */
+  }
+}
+
+/* Texto con formato del panel (descripción y "Sobre Munay"): listas y subrayado */
+.texto-enriquecido ul,
+.texto-enriquecido ol {
+  padding-left: 1.4em;
+}
+
+.texto-enriquecido ul {
+  list-style: disc;
+}
+
+.texto-enriquecido ol {
+  list-style: decimal;
+}
+
+.texto-enriquecido u {
+  text-underline-offset: 3px;
+}
+
+/* ----- Variantes con color (ej: gorras): muestras redondas ----- */
+.variantes__elegida {
+  letter-spacing: 0.08em;
+  text-transform: none;
+  font-size: 0.85rem;
+}
+
+.variantes__opciones--colores {
+  gap: 12px;
+}
+
+.muestra-color {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  border-radius: 50%;
+  background: var(--muestra);
+  cursor: pointer;
+  transition: box-shadow var(--transicion);
+}
+
+.muestra-color:hover {
+  box-shadow: 0 0 0 2px var(--color-fondo), 0 0 0 3px var(--color-beige-oscuro);
+}
+
+.muestra-color[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--color-fondo), 0 0 0 4px var(--color-chocolate);
+}
+
+/* Sin stock: se puede elegir, pero lleva una línea cruzada */
+.muestra-color--agotada::after {
+  content: '';
+  position: absolute;
+  inset: 50% -2px auto;
+  height: 1.5px;
+  background: var(--color-chocolate);
+  transform: rotate(-45deg);
+}
+
+.chip__color {
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 1px solid rgb(0 0 0 / 0.15);
+  border-radius: 50%;
+  background: var(--muestra);
 }
