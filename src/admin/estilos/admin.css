@@ -1929,6 +1929,142 @@ details[open] > .categoria-admin__resumen::after {
   object-fit: cover;
 }
 
+.previa-sobre .sobre--foto-derecha .sobre__contenido {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.previa-sobre .sobre--foto-derecha .sobre__foto {
+  order: 2;
+}
+
+.previa-sobre .sobre--fondo {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  aspect-ratio: 16 / 9;
+  color: var(--color-beige);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+}
+
+.previa-sobre .sobre--movil {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.previa-sobre .sobre__fondo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.previa-sobre .sobre__fondo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.previa-sobre .sobre__fondo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(30 16 12 / 0.45);
+}
+
+.previa-sobre .sobre--fondo .sobretitulo {
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Vistas previas de la foto de fondo: computadora y celular, una al lado de la otra. */
+.previas-sobre {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-items: start;
+  gap: 16px;
+}
+
+.previas-sobre__etiqueta {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.previas-sobre .previa-sobre--movil .sobre {
+  min-height: 325px; /* 4:5 del ancho de la columna */
+  padding: 32px 16px;
+}
+
+.previas-sobre .previa-sobre--movil .seccion__titulo {
+  font-size: 1.4rem;
+}
+
+.previas-sobre .previa-sobre--movil .sobre__parrafos p,
+.previas-sobre .previa-sobre--movil .sobre__parrafos ul,
+.previas-sobre .previa-sobre--movil .sobre__parrafos ol {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .previas-sobre {
+    grid-template-columns: 1fr;
+  }
+
+  .previas-sobre .previa-sobre--movil {
+    max-width: 300px;
+  }
+}
+
+/* Ubicación de la foto y fotos de fondo (computadora y celular). */
+.sobre-editor__posiciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sobre-editor__fondos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.sobre-editor__formato {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.sobre-editor__imagen--escritorio {
+  width: 240px;
+  aspect-ratio: 16 / 9;
+}
+
+.sobre-editor__imagen--movil {
+  width: 120px;
+  aspect-ratio: 4 / 5;
+}
+
+.sobre-editor__sin-foto {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--color-beige-oscuro);
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 8px;
+}
+
+.sobre-editor__aviso {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--color-terracota);
+  background: rgb(255 255 255 / 0.4);
+  font-size: 0.85rem;
+}
+
 @media (max-width: 640px) {
   .previa-sobre .sobre--con-foto .sobre__contenido {
     grid-template-columns: 1fr;

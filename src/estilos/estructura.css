@@ -508,7 +508,7 @@
   font-size: 1.05rem;
 }
 
-/* Con foto: foto a la izquierda y texto a la derecha (en celular, una arriba de otra). */
+/* Con foto al costado: a la izquierda o a la derecha del texto (en celular, la foto arriba). */
 .sobre--con-foto .sobre__contenido {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
@@ -532,6 +532,59 @@
   object-fit: cover;
 }
 
+.sobre--foto-derecha .sobre__contenido {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.sobre--foto-derecha .sobre__foto {
+  order: 2;
+}
+
+/*
+ * Foto de fondo con el texto encima. La sección tiene al menos la proporción
+ * de la foto (16:9 en computadora, 4:5 en celular) y un velo oscuro para que
+ * el texto claro se lea sobre cualquier foto.
+ */
+.sobre--fondo {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-height: min(56.25vw, 90vh);
+  color: var(--color-beige);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.4);
+}
+
+.sobre__fondo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.sobre__fondo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sobre__fondo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(30 16 12 / 0.45);
+}
+
+.sobre--fondo .sobretitulo {
+  color: inherit;
+  opacity: 0.85;
+}
+
+@media (max-width: 680px) {
+  .sobre--fondo {
+    min-height: 125vw;
+  }
+}
+
 @media (max-width: 760px) {
   .sobre--con-foto .sobre__contenido {
     grid-template-columns: 1fr;
@@ -544,6 +597,10 @@
   .sobre__foto {
     width: min(100%, 420px);
     justify-self: center;
+  }
+
+  .sobre--foto-derecha .sobre__foto {
+    order: 0;
   }
 }
 

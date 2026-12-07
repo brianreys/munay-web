@@ -145,4 +145,17 @@ describe('repositorio demo: color de variantes y Sobre Munay', () => {
       url: null,
     });
   });
+
+  it('guarda la foto de fondo con su versión de celular, y la de celular se va al quitar la foto', async () => {
+    const foto = new Blob(['x'], { type: 'image/webp' });
+    await demo.guardarSobre({
+      sobretitulo: '', titulo: 'Sobre', texto: '', posicion: 'fondo', fotoPara: 'fondo', archivo: foto, archivoMovil: foto,
+    });
+    const guardado = await demo.obtenerSobre();
+    expect(guardado).toMatchObject({ posicion: 'fondo', fotoPara: 'fondo', ruta: 'sobre-demo', rutaMovil: 'sobre-demo-movil' });
+    expect(guardado.urlMovil).toMatch(/^data:/);
+
+    await demo.guardarSobre({ ...guardado, ruta: null, url: null });
+    expect(await demo.obtenerSobre()).toMatchObject({ ruta: null, rutaMovil: null, urlMovil: null, fotoPara: null });
+  });
 });

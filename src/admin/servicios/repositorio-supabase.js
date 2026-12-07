@@ -468,34 +468,56 @@ export async function obtenerSobre() {
   const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_SOBRE);
   if (error) throw traducirError(error);
   const sobre = sobreDesdeFilas(data);
-  return { ...sobre, url: sobre.ruta ? urlPublica(BUCKETS.portada, sobre.ruta) : null };
+  return {
+    ...sobre,
+    url: sobre.ruta ? urlPublica(BUCKETS.portada, sobre.ruta) : null,
+    urlMovil: sobre.rutaMovil ? urlPublica(BUCKETS.portada, sobre.rutaMovil) : null,
+  };
+}
+
+/** Sube una foto de "Sobre Munay" con nombre nuevo (el archivo se cachea un año). */
+async function subirFotoSobre(archivo, prefijo) {
+  const ruta = `sobre/${prefijo}-${Date.now()}.${extensionDe(archivo)}`;
+  const { error } = await supabase.storage
+    .from(BUCKETS.portada)
+    .upload(ruta, archivo, { contentType: archivo.type, cacheControl: '31536000' });
+  if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
+  return ruta;
 }
 
 /**
- * Guarda título, texto y foto. `archivo` = foto nueva; `ruta: null` sin
- * archivo = sin foto. La foto anterior se borra si ya no se usa.
+ * Guarda título, texto, ubicación de la foto y fotos. `archivo` /
+ * `archivoMovil` = foto nueva; `ruta: null` sin archivo = sin foto. La foto
+ * de celular solo se usa con la foto de fondo. Las fotos anteriores se borran
+ * si ya no se usan.
  */
-export async function guardarSobre({ sobretitulo, titulo, texto, ruta = null, archivo = null }) {
+export async function guardarSobre({
+  sobretitulo, titulo, texto, posicion = 'izquierda', fotoPara = null,
+  ruta = null, archivo = null, rutaMovil = null, archivoMovil = null,
+}) {
   const previa = await obtenerSobre();
-  let rutaFinal = ruta;
-  if (archivo) {
-    // Nombre nuevo en cada cambio de foto: el archivo se cachea un año.
-    rutaFinal = `sobre/foto-${Date.now()}.${extensionDe(archivo)}`;
-    const { error } = await supabase.storage
-      .from(BUCKETS.portada)
-      .upload(rutaFinal, archivo, { contentType: archivo.type, cacheControl: '31536000' });
-    if (error) throw new Error(`No se pudo subir la foto: ${error.message}`);
-  }
+  const rutaFinal = archivo ? await subirFotoSobre(archivo, 'foto') : ruta;
+  const rutaMovilFinal = rutaFinal ? (archivoMovil ? await subirFotoSobre(archivoMovil, 'foto-movil') : rutaMovil) : null;
 
   await ejecutar(
     supabase.from('ajustes').upsert({
       clave: CLAVE_SOBRE,
-      valor: { sobretitulo: sobretitulo.trim(), titulo: titulo.trim(), texto: limpiarHtml(texto), ruta: rutaFinal },
+      valor: {
+        sobretitulo: sobretitulo.trim(),
+        titulo: titulo.trim(),
+        texto: limpiarHtml(texto),
+        posicion,
+        ruta: rutaFinal,
+        rutaMovil: rutaMovilFinal,
+        fotoPara: rutaFinal ? fotoPara : null,
+      },
       actualizado_en: new Date().toISOString(),
     }),
   );
 
-  if (previa.ruta && previa.ruta !== rutaFinal) await supabase.storage.from(BUCKETS.portada).remove([previa.ruta]);
+  const enUso = new Set([rutaFinal, rutaMovilFinal]);
+  const sinUso = [previa.ruta, previa.rutaMovil].filter((r) => r && !enUso.has(r));
+  if (sinUso.length) await supabase.storage.from(BUCKETS.portada).remove(sinUso);
 }
 
 /* -------------------------------------------------------------------------- */

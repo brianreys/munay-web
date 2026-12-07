@@ -54,7 +54,11 @@ export async function cargarCatalogo() {
 }
 
 function conUrlSobre(sobre) {
-  return { ...sobre, url: sobre.ruta ? urlPublica(BUCKETS.portada, sobre.ruta) : null };
+  return {
+    ...sobre,
+    url: sobre.ruta ? urlPublica(BUCKETS.portada, sobre.ruta) : null,
+    urlMovil: sobre.rutaMovil ? urlPublica(BUCKETS.portada, sobre.rutaMovil) : null,
+  };
 }
 
 function mapearCategoria(fila) {

@@ -34,9 +34,11 @@
  *   obtenerPaleta() / guardarPaleta(lista) → colores propios (#rrggbb) de la paleta
  *   listarSecciones()                     → secciones inferiores { id, url, titulo, enlace, activa }
  *   guardarSecciones(lista)               → reemplaza todas (sube fotos nuevas: `archivo`)
- *   obtenerSobre()                        → sección "Sobre Munay" { sobretitulo, titulo, texto, ruta, url }
- *   guardarSobre({ sobretitulo, titulo, texto, ruta, archivo }) → `archivo` = foto nueva;
- *                                           ruta null sin archivo = sin foto
+ *   obtenerSobre()                        → sección "Sobre Munay" { sobretitulo, titulo, texto, posicion,
+ *                                           fotoPara, ruta, url, rutaMovil, urlMovil }
+ *   guardarSobre({ sobretitulo, titulo, texto, posicion, fotoPara, ruta, archivo, rutaMovil, archivoMovil })
+ *                                         → `archivo`/`archivoMovil` = foto nueva; ruta null sin
+ *                                           archivo = sin foto (la de celular, solo con foto de fondo)
  *   listarVentas({ desde, hasta })        → Venta[] del período (las más nuevas primero)
  *   registrarVenta({ varianteId, cantidad, precioUnitario, nota, medioPago, cliente })
  *                                         → descuenta el stock (si la variante lo cuenta)

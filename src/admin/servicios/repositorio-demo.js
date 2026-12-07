@@ -363,14 +363,23 @@ export async function obtenerSobre() {
   return structuredClone(datos.sobre ?? { ...SOBRE_PREDETERMINADO, url: null });
 }
 
-export async function guardarSobre({ sobretitulo, titulo, texto, ruta = null, url = null, archivo = null }) {
+export async function guardarSobre({
+  sobretitulo, titulo, texto, posicion = 'izquierda', fotoPara = null,
+  ruta = null, url = null, archivo = null, rutaMovil = null, urlMovil = null, archivoMovil = null,
+}) {
+  // En el modo demo las fotos se guardan como texto "data:" (no hay archivos).
+  const rutaFinal = archivo ? 'sobre-demo' : ruta;
+  const conMovil = Boolean(rutaFinal) && Boolean(archivoMovil || rutaMovil);
   const sobre = {
     sobretitulo: sobretitulo.trim(),
     titulo: titulo.trim(),
     texto: limpiarHtml(texto),
-    // En el modo demo la foto se guarda como texto "data:" (no hay archivos).
-    ruta: archivo ? 'sobre-demo' : ruta,
+    posicion,
+    fotoPara: rutaFinal ? fotoPara : null,
+    ruta: rutaFinal,
     url: archivo ? await blobADataUrl(archivo) : (ruta ? url : null),
+    rutaMovil: conMovil ? (archivoMovil ? 'sobre-demo-movil' : rutaMovil) : null,
+    urlMovil: conMovil ? (archivoMovil ? await blobADataUrl(archivoMovil) : urlMovil) : null,
   };
   persistir(conHistorial({ ...datos, sobre }, [entrada('ajustes', 'cambio', 'sobre_munay')]));
 }
