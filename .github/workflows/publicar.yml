@@ -41,11 +41,13 @@ jobs:
       - name: Pruebas
         run: npm test
 
-      # La web queda en https://<usuario>.github.io/<repositorio>/, así que las
-      # rutas se arman con esa carpeta (salvo un repositorio <usuario>.github.io).
+      # La web está en el dominio propio (https://munaypiezas.com.ar/, ver
+      # Settings → Pages → Custom domain), así que las rutas salen de la raíz.
+      # Sin dominio propio quedaría en https://<usuario>.github.io/<repositorio>/
+      # y habría que usar BASE_PATH: /<repositorio>/
       - run: npm run build
         env:
-          BASE_PATH: ${{ endsWith(github.event.repository.name, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
+          BASE_PATH: /
 
       - uses: actions/configure-pages@v5
 
