@@ -7,6 +7,7 @@
  * como estaba (el router guarda el estado y la posición de cada página).
  */
 
+import { activarDesplegable, desplegableHtml } from '../componentes/desplegable.js';
 import { centrarFiltroActivo, filtrosHtml } from '../componentes/filtros.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
@@ -60,24 +61,21 @@ export function vistaCatalogo(contexto) {
     <section class="seccion seccion--catalogo contenedor">
       <h1 class="visualmente-oculto">${esc(padre ? `${padre.nombre}: ${titulo}` : titulo)}</h1>
       ${filtrosHtml(catalogo, categoria)}
-      ${tarjetas.length ? herramientasHtml() : ''}
+      ${tarjetas.length ? herramientasHtml(estado?.orden) : ''}
       <div data-grilla></div>
     </section>
   `;
 
   const grilla = contenedor.querySelector('[data-grilla]');
-  const herramientas = contenedor.querySelector('[data-herramientas]');
+  // El orden elegido la última vez que se vio esta página (al volver atrás) ya viene marcado.
+  const desplegable = contenedor.querySelector('[data-herramientas] [data-desplegable]');
   let detenerRotacion = () => {};
 
-  // Orden de la última vez que se vio esta página (al volver atrás).
-  if (herramientas && estado) {
-    herramientas.elements.orden.value = estado.orden ?? ORDENES[0].id;
-  }
   centrarFiltroActivo(contenedor);
 
   /** Aplica el orden y redibuja la grilla. */
   function pintar() {
-    const orden = ORDENES.find((o) => o.id === herramientas?.elements.orden.value) ?? ORDENES[0];
+    const orden = ORDENES.find((o) => o.id === desplegable?.dataset.valor) ?? ORDENES[0];
     const visibles = [...tarjetas];
     if (orden.comparar) visibles.sort(orden.comparar);
 
@@ -88,26 +86,23 @@ export function vistaCatalogo(contexto) {
     detenerRotacion = activarRotacionDeFotos(grilla);
   }
 
-  herramientas?.addEventListener('input', pintar);
-  herramientas?.addEventListener('submit', (e) => e.preventDefault());
+  const quitarDesplegable = desplegable ? activarDesplegable(desplegable, pintar) : () => {};
   pintar();
 
   return {
     titulo: `${titulo} · Munay`,
     seccion: 'productos',
-    limpiar: () => detenerRotacion(),
+    limpiar: () => {
+      detenerRotacion();
+      quitarDesplegable();
+    },
   };
 }
 
 /** Barra de ordenar. */
-function herramientasHtml() {
+function herramientasHtml(orden) {
   return `
-    <form class="herramientas" data-herramientas aria-label="Ordenar">
-      <label class="herramientas__orden">
-        <span>Ordenar por</span>
-        <select name="orden">
-          ${ORDENES.map((o) => `<option value="${o.id}">${o.texto}</option>`).join('')}
-        </select>
-      </label>
-    </form>`;
+    <div class="herramientas" data-herramientas>
+      ${desplegableHtml({ opciones: ORDENES, valor: orden, etiqueta: 'Ordenar por' })}
+    </div>`;
 }
