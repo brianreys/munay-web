@@ -49,7 +49,6 @@ export function vistaConsulta({ contenedor, catalogo }) {
         <header class="seccion__encabezado">
           <p class="sobretitulo">Mi consulta</p>
           <h1 class="seccion__titulo">${piezas.length} ${piezas.length === 1 ? 'pieza' : 'piezas'}</h1>
-          <p class="seccion__conteo">Mandanos un solo mensaje con todas y te respondemos por ahí.</p>
         </header>
 
         <ul class="consulta__lista">
@@ -57,7 +56,7 @@ export function vistaConsulta({ contenedor, catalogo }) {
         </ul>
 
         <div class="consulta__envio">
-          <p class="consulta__total">Total estimado: <strong>${formatearPrecio(total)}</strong></p>
+          <p class="consulta__total">Total: <strong>${formatearPrecio(total)}</strong></p>
           <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar>
             ${ICONOS.whatsapp}<span>Enviar consulta por WhatsApp</span>
           </a>
