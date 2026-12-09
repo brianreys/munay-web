@@ -43,11 +43,11 @@ export function vistaInicio({ contenedor, catalogo }) {
 
     <section class="seccion contenedor seccion--coleccion" aria-labelledby="titulo-piezas">
       <header class="seccion__encabezado">
-        <h2 id="titulo-piezas" class="sobretitulo sobretitulo--grande">Colección</h2>
+        <h2 id="titulo-piezas" class="sobretitulo sobretitulo--grande">Productos destacados</h2>
       </header>
       ${filtrosHtml(catalogo)}
       ${grillaHtml(tarjetasDeProductos(productos))}
-      ${hayMas ? '<p class="seccion__accion"><a class="boton boton--contorno" href="#/productos">Ver todo el catálogo</a></p>' : ''}
+      ${hayMas ? '<p class="seccion__accion"><a class="boton boton--contorno" href="#/productos">Ver más</a></p>' : ''}
     </section>
 
     ${seccionesHtml(catalogo.secciones)}

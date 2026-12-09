@@ -114,6 +114,12 @@ h3 {
   line-height: 1.15;
 }
 
+/* Sin el recuadro azul que pone el celular al tocar un botón o enlace
+   (se hereda, así alcanza con ponerlo en html). */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 :focus-visible {
   outline: 2px solid var(--color-terracota);
   outline-offset: 3px;

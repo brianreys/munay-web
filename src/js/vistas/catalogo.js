@@ -60,11 +60,7 @@ export function vistaCatalogo(contexto) {
 
   contenedor.innerHTML = `
     <section class="seccion contenedor">
-      <header class="seccion__encabezado">
-        ${padre ? `<p class="sobretitulo">${esc(padre.nombre)}</p>` : '<p class="sobretitulo">Catálogo</p>'}
-        <h1 class="seccion__titulo">${esc(titulo)}</h1>
-        <p class="seccion__conteo" data-conteo></p>
-      </header>
+      <h1 class="visualmente-oculto">${esc(padre ? `${padre.nombre}: ${titulo}` : titulo)}</h1>
       ${filtrosHtml(catalogo, categoria)}
       ${tarjetas.length ? herramientasHtml() : ''}
       <div data-grilla></div>
@@ -72,7 +68,6 @@ export function vistaCatalogo(contexto) {
   `;
 
   const grilla = contenedor.querySelector('[data-grilla]');
-  const conteo = contenedor.querySelector('[data-conteo]');
   const herramientas = contenedor.querySelector('[data-herramientas]');
   let detenerRotacion = () => {};
 
@@ -105,7 +100,6 @@ export function vistaCatalogo(contexto) {
       maximo: controles?.maximo.value ?? '',
     });
 
-    conteo.textContent = `${visibles.length} ${visibles.length === 1 ? 'pieza' : 'piezas'}`;
     detenerRotacion();
     grilla.innerHTML = visibles.length || !tarjetas.length
       ? grillaHtml(visibles)
