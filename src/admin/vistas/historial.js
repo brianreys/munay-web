@@ -76,6 +76,8 @@ const AJUSTES = {
   paleta: 'Paleta de colores',
   secciones_inferiores: 'Secciones de la página de inicio',
   sobre_munay: 'Sobre Munay',
+  orden_productos: 'Orden de los productos',
+  orden_destacados: 'Orden de los destacados',
 };
 
 /** Campos que no aportan al leer el historial. */

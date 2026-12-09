@@ -37,6 +37,8 @@ export const SOBRE_PREDETERMINADO = {
   ruta: null,
   rutaMovil: null,
   posicion: 'izquierda',
+  /** Título y sobretítulo con foto al costado: 'izquierda' o 'centro' (sin foto o de fondo, siempre centrados). */
+  alineacionTitulo: 'izquierda',
   /** Para qué ubicación se recortó la foto ('costado' o 'fondo'), para avisar si no coincide. */
   fotoPara: null,
 };
@@ -44,7 +46,7 @@ export const SOBRE_PREDETERMINADO = {
 /**
  * Lee la sección guardada en `ajustes` ({ clave, valor }).
  * @returns {{ sobretitulo: string, titulo: string, texto: string, ruta: string|null,
- *   rutaMovil: string|null, posicion: string, fotoPara: string|null }}
+ *   rutaMovil: string|null, posicion: string, alineacionTitulo: string, fotoPara: string|null }}
  */
 export function sobreDesdeFilas(filas = []) {
   const fila = filas.find((f) => f.clave === CLAVE_SOBRE);
@@ -64,6 +66,7 @@ export function sobreDesdeFilas(filas = []) {
     ruta: typeof valor.ruta === 'string' && valor.ruta ? valor.ruta : null,
     rutaMovil: typeof valor.rutaMovil === 'string' && valor.rutaMovil ? valor.rutaMovil : null,
     posicion: POSICIONES_SOBRE.includes(valor.posicion) ? valor.posicion : 'izquierda',
+    alineacionTitulo: valor.alineacionTitulo === 'centro' ? 'centro' : 'izquierda',
     fotoPara: ['costado', 'fondo'].includes(valor.fotoPara) ? valor.fotoPara : null,
   };
 }

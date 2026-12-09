@@ -14,7 +14,8 @@
  *   pedirRecuperacion(email)              → manda el email para elegir otra contraseña
  *   cambiarClave(clave)                   → contraseña nueva (después del link del email)
  *   listarCategorias()                    → Categoria[]
- *   listarProductos()                     → Producto[] (incluye ocultos; con `actualizadoEn`)
+ *   listarProductos()                     → Producto[] (incluye ocultos; con `actualizadoEn` y
+ *                                           `codigo`, el ID de producto 1, 2, 3…)
  *   guardarProducto(producto)             → crea o actualiza todo el producto "todo o nada"
  *                                           → { actualizadoEn }. Si `producto.actualizadoEn`
  *                                           ya no coincide (otro lo cambió), falla sin pisar.
@@ -32,11 +33,14 @@
  *   obtenerColores()                      → { colorFondo, colorEncabezado, colorTexto, tipografia }
  *   guardarColores(colores)
  *   obtenerPaleta() / guardarPaleta(lista) → colores propios (#rrggbb) de la paleta
+ *   obtenerOrden()                        → { productos, destacados }: ids en el orden elegido
+ *   guardarOrden({ productos?, destacados? }) → guarda solo la lista que venga
  *   listarSecciones()                     → secciones inferiores { id, url, titulo, enlace, activa }
  *   guardarSecciones(lista)               → reemplaza todas (sube fotos nuevas: `archivo`)
  *   obtenerSobre()                        → sección "Sobre Munay" { sobretitulo, titulo, texto, posicion,
  *                                           fotoPara, ruta, url, rutaMovil, urlMovil }
- *   guardarSobre({ sobretitulo, titulo, texto, posicion, fotoPara, ruta, archivo, rutaMovil, archivoMovil })
+ *   guardarSobre({ sobretitulo, titulo, texto, posicion, alineacionTitulo, fotoPara, ruta, archivo,
+ *                  rutaMovil, archivoMovil })
  *                                         → `archivo`/`archivoMovil` = foto nueva; ruta null sin
  *                                           archivo = sin foto (la de celular, solo con foto de fondo)
  *   listarVentas({ desde, hasta })        → Venta[] del período (las más nuevas primero)

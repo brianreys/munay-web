@@ -8,10 +8,15 @@
  *
  * Dos vistas: "Tarjetas" (la de siempre, con interruptores) y "Lista" (solo
  * nombre y stock de cada variante). Las dos arrancan filtradas "Con stock".
+ * Se puede filtrar por categoría. Los productos se ven en el mismo orden que
+ * en la web ("Ordenar productos"), y cada uno muestra su ID.
  */
 
 import { mostrarAviso } from '../componentes/avisos.js';
+import { opcionesCategoriasHtml } from '../utilidades/categorias.js';
 import { LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
+import { productosDeCategoria } from '../utilidades/precios.js';
+import { ordenarProductos } from '../../js/servicios/orden-productos.js';
 import { esc } from '../../js/utilidades/html.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 
@@ -39,8 +44,14 @@ export async function vistaLista({ contenedor, repositorio }) {
   contenedor.innerHTML = '<p class="cargando" role="status">Cargando productos…</p>';
 
   let productos;
+  let categorias;
+  let orden;
   try {
-    productos = await repositorio.listarProductos();
+    [productos, categorias, orden] = await Promise.all([
+      repositorio.listarProductos(),
+      repositorio.listarCategorias(),
+      repositorio.obtenerOrden(),
+    ]);
   } catch (error) {
     contenedor.innerHTML = `<p class="vacio">No se pudieron cargar los productos: ${esc(error.message)}</p>`;
     return {};
@@ -50,21 +61,32 @@ export async function vistaLista({ contenedor, repositorio }) {
   let filtroStock = FILTROS_STOCK[0].id;
   let vista = VISTAS[0].id;
   let busqueda = '';
+  let categoriaId = '';
 
   contenedor.innerHTML = `
     <div class="admin-titulo">
       <h1>Productos</h1>
       <div class="admin-titulo__acciones">
+        <a class="boton boton--contorno" href="#/ordenar" data-enlace-ordenar>Ordenar</a>
         <a class="boton boton--contorno" href="#/precios">Precios en lote</a>
+        <a class="boton boton--contorno" href="#/planilla">Planilla (Excel)</a>
         <a class="boton" href="#/nuevo">+ Nuevo producto</a>
       </div>
     </div>
     <div data-miniaturas></div>
 
-    <label class="campo">
-      <span class="visualmente-oculto">Buscar</span>
-      <input class="campo__control" type="search" placeholder="Buscar por nombre…" data-buscar />
-    </label>
+    <div class="lista-busqueda">
+      <label class="campo">
+        <span class="visualmente-oculto">Buscar</span>
+        <input class="campo__control" type="search" placeholder="Buscar por nombre o ID…" data-buscar />
+      </label>
+      <label class="campo">
+        <span class="visualmente-oculto">Categoría</span>
+        <select class="campo__control" data-categoria>
+          ${opcionesCategoriasHtml(categorias, { todos: 'Todas las categorías' })}
+        </select>
+      </label>
+    </div>
 
     <div class="admin-controles">
       <div class="admin-filtros" role="group" aria-label="Stock" data-filtros-stock></div>
@@ -81,15 +103,17 @@ export async function vistaLista({ contenedor, repositorio }) {
   const filtrosStock = contenedor.querySelector('[data-filtros-stock]');
   const vistas = contenedor.querySelector('[data-vistas]');
 
-  /** Productos que pasan el filtro de stock (base de los contadores de abajo). */
-  const conFiltroStock = () => productos.filter(FILTROS_STOCK.find((f) => f.id === filtroStock).cumple);
+  /** Productos de la categoría elegida (o todos). */
+  const deCategoria = () => productosDeCategoria(productos, categorias, categoriaId || null);
+  /** Productos que pasan el filtro de stock y de categoría (base de los contadores de abajo). */
+  const conFiltroStock = () => deCategoria().filter(FILTROS_STOCK.find((f) => f.id === filtroStock).cumple);
 
   const chip = (atributo, id, texto, activo) => `
     <button type="button" class="chip chip--secundario" ${atributo}="${id}" aria-pressed="${activo}">${texto}</button>`;
 
   function pintar() {
     filtrosStock.innerHTML = FILTROS_STOCK.map((f) =>
-      chip('data-filtro-stock', f.id, `${f.texto} (${productos.filter(f.cumple).length})`, f.id === filtroStock)).join('');
+      chip('data-filtro-stock', f.id, `${f.texto} (${deCategoria().filter(f.cumple).length})`, f.id === filtroStock)).join('');
     vistas.innerHTML = VISTAS.map((v) => chip('data-vista', v.id, v.texto, v.id === vista)).join('');
 
     const base = conFiltroStock();
@@ -101,10 +125,12 @@ export async function vistaLista({ contenedor, repositorio }) {
 
     const filtro = FILTROS.find((f) => f.id === filtroActivo);
     const texto = busqueda.toLowerCase();
-    const visibles = base
-      .filter(filtro.cumple)
-      .filter((p) => p.nombre.toLowerCase().includes(texto))
-      .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
+    const visibles = ordenarProductos(
+      base
+        .filter(filtro.cumple)
+        .filter((p) => p.nombre.toLowerCase().includes(texto) || String(p.codigo ?? '') === texto),
+      orden.productos,
+    );
 
     lista.hidden = vista !== 'tarjetas';
     tabla.hidden = vista !== 'lista';
@@ -127,6 +153,13 @@ export async function vistaLista({ contenedor, repositorio }) {
 
   contenedor.querySelector('[data-buscar]').addEventListener('input', (e) => {
     busqueda = e.target.value.trim();
+    pintar();
+  }, { signal });
+
+  contenedor.querySelector('[data-categoria]').addEventListener('change', (e) => {
+    categoriaId = e.target.value;
+    // "Ordenar" abre directamente la categoría elegida.
+    contenedor.querySelector('[data-enlace-ordenar]').href = categoriaId ? `#/ordenar/${categoriaId}` : '#/ordenar';
     pintar();
   }, { signal });
 
@@ -177,7 +210,7 @@ export async function vistaLista({ contenedor, repositorio }) {
       });
       filtrosStock.querySelectorAll('[data-filtro-stock]').forEach((boton) => {
         const f = FILTROS_STOCK.find((x) => x.id === boton.dataset.filtroStock);
-        boton.textContent = `${f.texto} (${productos.filter(f.cumple).length})`;
+        boton.textContent = `${f.texto} (${deCategoria().filter(f.cumple).length})`;
       });
       actualizarFila(casilla.closest('[data-producto]'), producto);
     } catch (error) {
@@ -250,6 +283,7 @@ function filaHtml(producto) {
           : '<span class="fila-producto__foto fila-producto__foto--vacia">sin foto</span>'}
         <span class="fila-producto__texto">
           <strong>${esc(producto.nombre)}</strong>
+          ${producto.codigo ? `<small class="fila-producto__id">ID ${producto.codigo}</small>` : ''}
           <small>
             ${producto.variantes.length} ${producto.variantes.length === 1 ? 'variante' : 'variantes'}
             ${precios.length ? ` · desde ${formatearPrecio(Math.min(...precios))}` : ''}
@@ -300,6 +334,7 @@ function tablaStockHtml(productos) {
           <tr${p.estado === 'oculto' ? ' class="tabla-stock__oculto"' : ''}>
             <th scope="row">
               <a href="#/editar/${esc(p.id)}">${esc(p.nombre)}</a>
+              ${p.codigo ? `<small>ID ${p.codigo}</small>` : ''}
               ${p.estado === 'oculto' ? '<small>Oculto en la web</small>' : ''}
             </th>
             <td>

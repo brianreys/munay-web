@@ -900,6 +900,26 @@ a.seccion-tile:hover .seccion-tile__imagen {
   margin-top: 8px;
 }
 
+/* ----- Productos similares, debajo del detalle de un producto ----- */
+.similares {
+  padding-bottom: var(--espacio-seccion);
+}
+
+.similares__titulo {
+  margin-bottom: 28px;
+  padding-top: 40px;
+  border-top: 1px solid var(--color-beige-oscuro);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  text-align: center;
+}
+
+/* Con 3 columnas, el cuarto quedaría solo en una fila: se muestran 3. */
+@media (min-width: 681px) and (max-width: 1000px) {
+  .similares .tarjeta:nth-child(4) {
+    display: none;
+  }
+}
+
 /* ----- Visor de fotos a pantalla completa (componentes/visor-fotos.js) ----- */
 .sin-desplazamiento {
   overflow: hidden;

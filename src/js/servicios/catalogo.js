@@ -10,10 +10,13 @@
  *  - Las categorías se asignan a las FOTOS: una foto etiquetada
  *    'collares-escallas' aparece en "Escallas" y también en "Collares".
  *  - Sin diapositivas activas en la portada, se usan las predeterminadas.
+ *  - Orden de los listados: primero los que tienen stock y, dentro de cada
+ *    grupo, el orden elegido en el panel ("Ordenar productos").
  */
 
 import { PORTADA_PREDETERMINADA } from '../../datos/portada-predeterminada.js';
 import { normalizarColores } from './apariencia.js';
+import { posicionEn } from './orden-productos.js';
 import { SOBRE_PREDETERMINADO } from './sobre-munay.js';
 
 /**
@@ -24,6 +27,8 @@ import { SOBRE_PREDETERMINADO } from './sobre-munay.js';
  * @property {{ colorFondo?: string, colorEncabezado?: string }} [ajustes]
  * @property {Array} [secciones]  Secciones inferiores de la página de inicio
  * @property {Object} [sobre]  Sección "Sobre Munay" (ver servicios/sobre-munay.js)
+ * @property {{ productos: string[], destacados: string[] }} [ordenManual]
+ *   Orden elegido en el panel (ver servicios/orden-productos.js)
  */
 
 /** @type {Promise<Object> | null} */
@@ -59,7 +64,7 @@ export function obtenerCatalogo() {
 
 const porOrden = (a, b) => a.orden - b.orden;
 
-function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre }) {
+function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre, ordenManual }) {
   const categoriasOrdenadas = [...categorias].sort(porOrden);
   const categoriasPorId = new Map(categoriasOrdenadas.map((c) => [c.id, c]));
 
@@ -76,11 +81,12 @@ function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, 
       .filter((producto) => producto.estado === 'publicado')
       .map(prepararProducto)
       .filter((producto) => producto.variantes.length > 0)
-      .sort(compararProductos),
+      .sort(compararProductos(posicionEn(ordenManual?.productos))),
     portada: diapositivasActivas(portada),
     ajustes: normalizarColores(ajustes),
     secciones: (secciones ?? []).filter((s) => s.activa !== false),
     sobre: sobre ?? { ...SOBRE_PREDETERMINADO, url: null },
+    ordenDestacados: ordenManual?.destacados ?? [],
   };
 }
 
@@ -108,13 +114,15 @@ function prepararProducto(producto) {
   };
 }
 
-/** Orden de listado: con stock primero, luego destacados, luego `orden`. */
-function compararProductos(a, b) {
-  return (
+/**
+ * Orden de listado: con stock primero; después, el orden elegido en el panel
+ * (`posicion`) y, para los que no se ordenaron, el orden de carga.
+ */
+function compararProductos(posicion) {
+  return (a, b) =>
     Number(a.sinStock) - Number(b.sinStock) ||
-    Number(b.destacado) - Number(a.destacado) ||
-    a.orden - b.orden
-  );
+    posicion(a.id) - posicion(b.id) ||
+    a.orden - b.orden;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -214,6 +222,34 @@ export function tarjetasDeCategoria(catalogo, categoria) {
   }
 
   return tarjetas;
+}
+
+/** Cantidad de "Productos similares" debajo del detalle de un producto. */
+const CANTIDAD_SIMILARES = 4;
+
+/**
+ * "Productos similares": otros productos de la misma categoría que se
+ * muestra en las migas (la subcategoría, si tiene). Si no alcanzan, se
+ * completa con los de la categoría principal. Una tarjeta por producto, en
+ * el orden de los listados (con stock primero).
+ * @returns {Tarjeta[]}
+ */
+export function productosSimilares(catalogo, producto, anterior = null) {
+  const categoria = categoriaDeProducto(catalogo, producto, anterior);
+  if (!categoria) return [];
+  const padre = categoria.padreId ? catalogo.categoriasPorId.get(categoria.padreId) : null;
+
+  const elegidas = [];
+  const vistos = new Set([producto.id]);
+  for (const fuente of [categoria, padre].filter(Boolean)) {
+    for (const tarjeta of tarjetasDeCategoria(catalogo, fuente)) {
+      if (elegidas.length === CANTIDAD_SIMILARES) return elegidas;
+      if (vistos.has(tarjeta.producto.id)) continue;
+      vistos.add(tarjeta.producto.id);
+      elegidas.push(tarjeta);
+    }
+  }
+  return elegidas;
 }
 
 /** Fotos para la galería de una variante: primero las propias, luego las generales. */

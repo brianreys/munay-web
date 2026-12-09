@@ -5,12 +5,13 @@
  *  - todos los productos,
  *  - una categoría (con sus subcategorías), o
  *  - una subcategoría.
- * En porcentaje o en un monto fijo, con redondeo opcional. Antes de aplicar
- * se ve una vista previa con cada precio actual y el nuevo.
+ * En porcentaje o en un monto fijo, con redondeo opcional, o poniendo un
+ * precio exacto a todas. Antes de aplicar se ve una vista previa con cada
+ * precio actual y el nuevo.
  */
 
 import { mostrarAviso } from '../componentes/avisos.js';
-import { hijasDe } from '../utilidades/categorias.js';
+import { opcionesCategoriasHtml } from '../utilidades/categorias.js';
 import { calcularPrecio, productosDeCategoria } from '../utilidades/precios.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 import { esc } from '../../js/utilidades/html.js';
@@ -58,17 +59,19 @@ export async function vistaPrecios({ contenedor, repositorio }) {
           <div class="segmentado">
             <label><input type="radio" name="sentido" value="1" checked /><span>Aumentar</span></label>
             <label><input type="radio" name="sentido" value="-1" /><span>Bajar</span></label>
+            <label><input type="radio" name="sentido" value="exacto" /><span>Precio exacto</span></label>
           </div>
+          <span class="precios__signo" data-signo hidden>$</span>
           <input class="campo__control precios__valor" type="number" name="valor" min="0" step="any" inputmode="decimal"
                  placeholder="10" aria-label="Cuánto" />
-          <div class="segmentado">
+          <div class="segmentado" data-tipo>
             <label><input type="radio" name="tipo" value="porcentaje" checked /><span>%</span></label>
             <label><input type="radio" name="tipo" value="monto" /><span>$</span></label>
           </div>
         </div>
       </fieldset>
 
-      <label class="campo">
+      <label class="campo" data-campo-redondeo>
         <span class="campo__etiqueta">Redondear el precio nuevo</span>
         <select class="campo__control" name="redondeo">
           ${REDONDEOS.map((r) => `<option value="${r.valor}" ${r.valor === 100 ? 'selected' : ''}>${r.texto}</option>`).join('')}
@@ -91,6 +94,9 @@ export async function vistaPrecios({ contenedor, repositorio }) {
     const datos = formulario.elements;
     const valor = Number(datos.valor.value);
     if (!datos.valor.value || !(valor > 0)) return null;
+    if (datos.sentido.value === 'exacto') {
+      return { categoriaId: datos.categoria.value || null, tipo: 'exacto', valor, redondeo: 1 };
+    }
     return {
       categoriaId: datos.categoria.value || null,
       tipo: datos.tipo.value,
@@ -99,7 +105,18 @@ export async function vistaPrecios({ contenedor, repositorio }) {
     };
   }
 
+  /** Con "Precio exacto" no van el % / $ ni el redondeo. */
+  function pintarControles() {
+    const exacto = formulario.elements.sentido.value === 'exacto';
+    formulario.querySelector('[data-tipo]').hidden = exacto;
+    formulario.querySelector('[data-signo]').hidden = !exacto;
+    formulario.querySelector('[data-campo-redondeo]').hidden = exacto;
+    formulario.elements.valor.placeholder = exacto ? '18000' : '10';
+    formulario.elements.valor.setAttribute('aria-label', exacto ? 'Precio nuevo' : 'Cuánto');
+  }
+
   function pintar() {
+    pintarControles();
     const ajuste = ajusteElegido();
     const alcanzados = productosDeCategoria(productos, categorias, formulario.elements.categoria.value || null);
     const variantes = alcanzados.flatMap((p) => p.variantes.map((v) => ({ producto: p, variante: v })));
@@ -113,7 +130,9 @@ export async function vistaPrecios({ contenedor, repositorio }) {
 
     const textoAlcance = `${alcanzados.length} ${alcanzados.length === 1 ? 'producto' : 'productos'} · ${variantes.length} ${variantes.length === 1 ? 'precio' : 'precios'}`;
     if (!ajuste) {
-      resumen.textContent = `${textoAlcance}. Escribí cuánto querés aumentar o bajar.`;
+      resumen.textContent = formulario.elements.sentido.value === 'exacto'
+        ? `${textoAlcance}. Escribí el precio nuevo para todos.`
+        : `${textoAlcance}. Escribí cuánto querés aumentar o bajar.`;
       vistaPrevia.innerHTML = '';
       botonAplicar.disabled = true;
       return;
@@ -148,9 +167,11 @@ export async function vistaPrecios({ contenedor, repositorio }) {
     const ajuste = ajusteElegido();
     if (!ajuste || aplicando) return;
     const datos = formulario.elements;
-    const descripcion = `${Number(datos.sentido.value) > 0 ? 'Aumentar' : 'Bajar'} ${ajuste.tipo === 'porcentaje' ? `${Math.abs(ajuste.valor)} %` : formatearPrecio(Math.abs(ajuste.valor))}`;
     const destino = datos.categoria.selectedOptions[0].textContent.trim();
-    if (!confirm(`${descripcion} a "${destino}"?\n\nSe cambian todos los precios de la vista previa. Queda anotado en el Historial.`)) return;
+    const descripcion = ajuste.tipo === 'exacto'
+      ? `Poner ${formatearPrecio(ajuste.valor)} a todos los precios de "${destino}"`
+      : `${Number(datos.sentido.value) > 0 ? 'Aumentar' : 'Bajar'} ${ajuste.tipo === 'porcentaje' ? `${Math.abs(ajuste.valor)} %` : formatearPrecio(Math.abs(ajuste.valor))} a "${destino}"`;
+    if (!confirm(`${descripcion}?\n\nSe cambian todos los precios de la vista previa. Queda anotado en el Historial.`)) return;
 
     aplicando = true;
     botonAplicar.disabled = true;
@@ -182,14 +203,3 @@ export async function vistaPrecios({ contenedor, repositorio }) {
   return { limpiar: () => control.abort() };
 }
 
-/** Todos, cada categoría y, debajo, sus subcategorías (con sangría). */
-function opcionesCategoriasHtml(categorias) {
-  return [
-    '<option value="">Todos los productos</option>',
-    ...hijasDe(categorias, null).flatMap((principal) => [
-      `<option value="${esc(principal.id)}">${esc(principal.nombre)} (con sus subcategorías)</option>`,
-      ...hijasDe(categorias, principal.id).map((hija) =>
-        `<option value="${esc(hija.id)}">&nbsp;&nbsp;&nbsp;${esc(principal.nombre)} › ${esc(hija.nombre)}</option>`),
-    ]),
-  ].join('');
-}

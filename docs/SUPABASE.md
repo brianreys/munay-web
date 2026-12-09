@@ -64,6 +64,7 @@ Cuando la web suma funciones que necesitan cambios en la base, el cambio se agre
 | `05-historial-precios-y-guardado-seguro.sql` | Guardado de productos "todo o nada" con aviso si otra persona lo cambió, historial de cambios, precios en lote, medio de pago y cliente en ventas, miniaturas de fotos, ajustes en formato JSON, reglas de acceso más rápidas y el registro de migraciones |
 | `06-enlaces-de-categorias-renombradas.sql` | Al renombrar una categoría, guarda su dirección anterior para que los links ya compartidos sigan funcionando |
 | `07-color-de-variantes-y-encuadre-de-portada.sql` | Color de cada variante (ej: gorras) y foto original + encuadre de cada portada, para poder reencuadrarla sin volver a subirla |
+| `08-id-de-producto-y-precio-exacto.sql` | Número de ID de cada producto (se asigna solo y no se reutiliza) y "precio exacto" en precios en lote |
 
 Desde la 05, cada migración queda anotada en la tabla `migraciones`. El panel la compara con la lista de archivos que necesita y, si falta alguna, muestra arriba un aviso con los nombres de los archivos a ejecutar.
 

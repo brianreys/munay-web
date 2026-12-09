@@ -12,7 +12,7 @@ import { textoEnriquecidoHtml } from '../utilidades/texto-enriquecido.js';
 
 /**
  * @param {{ sobretitulo: string, titulo: string, texto: string, url?: string|null,
- *   urlMovil?: string|null, posicion?: string }} sobre
+ *   urlMovil?: string|null, posicion?: string, alineacionTitulo?: string }} sobre
  * @param {{ vista?: 'escritorio'|'movil' }} [opciones]
  *   `vista`: fuerza la foto de un formato (para las vistas previas del panel,
  *   donde el ancho de la pantalla no dice qué foto mostrar).
@@ -46,7 +46,9 @@ export function sobreMunayHtml(sobre, { vista } = {}) {
   const foto = sobre.url
     ? `<div class="sobre__foto"><img src="${esc(sobre.url)}" alt="" loading="lazy" decoding="async" /></div>`
     : '';
-  const clases = foto ? ` sobre--con-foto${posicion === 'derecha' ? ' sobre--foto-derecha' : ''}` : '';
+  const clases = foto
+    ? ` sobre--con-foto${posicion === 'derecha' ? ' sobre--foto-derecha' : ''}${sobre.alineacionTitulo === 'centro' ? ' sobre--titulo-centrado' : ''}`
+    : '';
   return `
     <section id="sobre-munay" class="sobre${clases}" aria-labelledby="titulo-sobre">
       <div class="sobre__contenido contenedor">

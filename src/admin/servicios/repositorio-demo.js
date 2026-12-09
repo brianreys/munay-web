@@ -25,7 +25,17 @@ export const modo = 'demo';
 /** Cambios que guarda el historial del modo demo (los más viejos se descartan). */
 const MAXIMO_HISTORIAL = 500;
 
-let datos = leerCatalogoDemo();
+let datos = conCodigos(leerCatalogoDemo());
+
+/**
+ * ID de producto (1, 2, 3…), como la migración 08: los que no tienen se
+ * numeran en orden y `ultimoCodigo` evita repetir el número de uno borrado.
+ */
+function conCodigos(catalogo) {
+  let ultimo = Math.max(catalogo.ultimoCodigo ?? 0, ...catalogo.productos.map((p) => p.codigo ?? 0));
+  const productos = catalogo.productos.map((p) => (p.codigo ? p : { ...p, codigo: ++ultimo }));
+  return { ...catalogo, productos, ultimoCodigo: ultimo };
+}
 
 /** Reemplaza los datos y los guarda; si falla, deja todo como estaba. */
 function persistir(nuevosDatos) {
@@ -173,8 +183,10 @@ export async function guardarProducto(producto) {
     })),
   );
 
+  const ultimoCodigo = anterior ? datos.ultimoCodigo : datos.ultimoCodigo + 1;
   const guardado = {
     ...producto,
+    codigo: anterior?.codigo ?? ultimoCodigo,
     actualizadoEn: ahora(),
     variantes: producto.variantes.map((v, indice) => ({
       ...v,
@@ -189,7 +201,7 @@ export async function guardarProducto(producto) {
     ? datos.productos.map((p) => (p.id === producto.id ? guardado : p))
     : [...datos.productos, guardado];
 
-  persistir(conHistorial({ ...datos, productos }, cambiosDeProducto(anterior, guardado)));
+  persistir(conHistorial({ ...datos, productos, ultimoCodigo }, cambiosDeProducto(anterior, guardado)));
   return { actualizadoEn: guardado.actualizadoEn };
 }
 
@@ -364,7 +376,7 @@ export async function obtenerSobre() {
 }
 
 export async function guardarSobre({
-  sobretitulo, titulo, texto, posicion = 'izquierda', fotoPara = null,
+  sobretitulo, titulo, texto, posicion = 'izquierda', alineacionTitulo = 'izquierda', fotoPara = null,
   ruta = null, url = null, archivo = null, rutaMovil = null, urlMovil = null, archivoMovil = null,
 }) {
   // En el modo demo las fotos se guardan como texto "data:" (no hay archivos).
@@ -375,6 +387,7 @@ export async function guardarSobre({
     titulo: titulo.trim(),
     texto: limpiarHtml(texto),
     posicion,
+    alineacionTitulo,
     fotoPara: rutaFinal ? fotoPara : null,
     ruta: rutaFinal,
     url: archivo ? await blobADataUrl(archivo) : (ruta ? url : null),
@@ -382,6 +395,19 @@ export async function guardarSobre({
     urlMovil: conMovil ? (archivoMovil ? await blobADataUrl(archivoMovil) : urlMovil) : null,
   };
   persistir(conHistorial({ ...datos, sobre }, [entrada('ajustes', 'cambio', 'sobre_munay')]));
+}
+
+export async function obtenerOrden() {
+  return structuredClone(datos.ordenManual ?? { productos: [], destacados: [] });
+}
+
+export async function guardarOrden({ productos, destacados }) {
+  const anterior = datos.ordenManual ?? { productos: [], destacados: [] };
+  const ordenManual = { productos: productos ?? anterior.productos, destacados: destacados ?? anterior.destacados };
+  persistir(conHistorial({ ...datos, ordenManual }, [
+    productos && entrada('ajustes', 'cambio', 'orden_productos'),
+    destacados && entrada('ajustes', 'cambio', 'orden_destacados'),
+  ]));
 }
 
 export async function obtenerPaleta() {
@@ -484,5 +510,5 @@ export async function migracionesAplicadas() {
 /** Solo demo: descarta los cambios y vuelve a los datos de ejemplo. */
 export function restablecer() {
   restablecerCatalogoDemo();
-  datos = leerCatalogoDemo();
+  datos = conCodigos(leerCatalogoDemo());
 }

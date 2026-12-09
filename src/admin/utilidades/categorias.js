@@ -6,6 +6,7 @@
  * opcionales. El `slug` (parte de la URL) no se puede repetir entre hermanas.
  */
 
+import { esc } from '../../js/utilidades/html.js';
 import { crearSlug } from './texto.js';
 
 const porOrden = (a, b) => a.orden - b.orden;
@@ -13,6 +14,24 @@ const porOrden = (a, b) => a.orden - b.orden;
 /** Hijas directas de una categoría (o las principales si padreId es null), ordenadas. */
 export function hijasDe(categorias, padreId) {
   return categorias.filter((c) => (c.padreId ?? null) === (padreId ?? null)).sort(porOrden);
+}
+
+/**
+ * Opciones de un <select> de categorías: "todos" (valor vacío), cada
+ * categoría y, debajo, sus subcategorías (con sangría).
+ * @param {Array} categorias
+ * @param {{ todos?: string, seleccionada?: string|null }} [opciones]
+ */
+export function opcionesCategoriasHtml(categorias, { todos = 'Todos los productos', seleccionada = null } = {}) {
+  const opcion = (id, texto) => `<option value="${esc(id)}" ${id === seleccionada ? 'selected' : ''}>${texto}</option>`;
+  return [
+    `<option value="">${esc(todos)}</option>`,
+    ...hijasDe(categorias, null).flatMap((principal) => [
+      opcion(principal.id, `${esc(principal.nombre)} (con sus subcategorías)`),
+      ...hijasDe(categorias, principal.id).map((hija) =>
+        opcion(hija.id, `&nbsp;&nbsp;&nbsp;${esc(principal.nombre)} › ${esc(hija.nombre)}`)),
+    ]),
+  ].join('');
 }
 
 /**

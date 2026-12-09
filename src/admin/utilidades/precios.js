@@ -7,13 +7,15 @@
 /**
  * @typedef {Object} AjustePrecio
  * @property {string|null} categoriaId  null = todos los productos
- * @property {'porcentaje'|'monto'} tipo
- * @property {number} valor             10 = +10 % (o +$10); negativo para bajar
+ * @property {'porcentaje'|'monto'|'exacto'} tipo
+ * @property {number} valor             10 = +10 % (o +$10); negativo para bajar.
+ *                                      Con 'exacto', el precio nuevo (sin redondeo).
  * @property {number} redondeo          múltiplo del precio nuevo: 1, 10, 50, 100…
  */
 
 /** Precio nuevo de una variante según el ajuste. Nunca queda negativo. */
 export function calcularPrecio(precio, { tipo, valor, redondeo = 1 }) {
+  if (tipo === 'exacto') return Math.max(0, Math.round(valor * 100) / 100);
   const base = tipo === 'porcentaje' ? precio * (1 + valor / 100) : precio + valor;
   const paso = redondeo > 0 ? redondeo : 1;
   // Se redondea primero a centavos para evitar errores de coma flotante (1.1 * 10000 = 11000.000000000002).

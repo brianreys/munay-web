@@ -12,6 +12,7 @@ export const MIGRACIONES = [
   { numero: 5, archivo: '05-historial-precios-y-guardado-seguro.sql' },
   { numero: 6, archivo: '06-enlaces-de-categorias-renombradas.sql' },
   { numero: 7, archivo: '07-color-de-variantes-y-encuadre-de-portada.sql' },
+  { numero: 8, archivo: '08-id-de-producto-y-precio-exacto.sql' },
 ];
 
 /**

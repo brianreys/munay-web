@@ -532,6 +532,12 @@
   object-fit: cover;
 }
 
+/* Título y sobretítulo centrados sobre el texto (opción del panel). */
+.sobre--titulo-centrado .sobretitulo,
+.sobre--titulo-centrado .seccion__titulo {
+  text-align: center;
+}
+
 .sobre--foto-derecha .sobre__contenido {
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }

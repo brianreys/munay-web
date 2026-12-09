@@ -13,12 +13,16 @@
  *    para mandar todas juntas.
  *  - Agregar y seguir viendo: suma la pieza a la lista de consulta y vuelve
  *    al listado (con los filtros y la posición como estaban).
+ *
+ * Debajo, "Productos similares": otros de la misma categoría.
  */
 
 import { ICONOS } from '../componentes/iconos.js';
+import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
+import { tarjetaHtml } from '../componentes/tarjeta.js';
 import { abrirVisorDeFotos } from '../componentes/visor-fotos.js';
 import { agregarAConsulta, cantidadEnConsulta, estaEnConsulta } from '../servicios/consulta.js';
-import { categoriaDeProducto, fotosDeVariante } from '../servicios/catalogo.js';
+import { categoriaDeProducto, fotosDeVariante, productosSimilares } from '../servicios/catalogo.js';
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
@@ -46,6 +50,7 @@ export function vistaProducto(contexto) {
       <div class="detalle__info" data-info></div>
       <dialog class="dialogo-consulta" data-dialogo-consulta aria-label="Consultar"></dialog>
     </article>
+    ${similaresHtml(productosSimilares(catalogo, producto, anterior))}
   `;
 
   const galeria = contenedor.querySelector('[data-galeria]');
@@ -164,11 +169,26 @@ export function vistaProducto(contexto) {
 
   }, { signal });
 
+  const detenerRotacion = activarRotacionDeFotos(contenedor.querySelector('[data-similares]') ?? document.createElement('div'));
+
   return {
     titulo: `${producto.nombre} · Munay`,
     seccion: 'productos',
-    limpiar: () => control.abort(),
+    limpiar: () => {
+      control.abort();
+      detenerRotacion();
+    },
   };
+}
+
+/** "Productos similares" (nada si no hay otros en la categoría). */
+function similaresHtml(tarjetas) {
+  if (!tarjetas.length) return '';
+  return `
+    <section class="similares contenedor" aria-labelledby="titulo-similares" data-similares>
+      <h2 id="titulo-similares" class="similares__titulo">Productos similares</h2>
+      <div class="grilla">${tarjetas.map(tarjetaHtml).join('')}</div>
+    </section>`;
 }
 
 /* -------------------------------------------------------------------------- */

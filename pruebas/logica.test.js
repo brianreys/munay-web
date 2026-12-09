@@ -92,8 +92,8 @@ describe('migraciones', () => {
   });
 
   it('detecta las pendientes', () => {
-    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7]).archivos).toEqual([]);
-    expect(migracionesPendientes([1, 2, 4, 5, 6, 7]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8]).archivos).toEqual(['03-color-letra-portada.sql']);
     expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
   });
 });
@@ -188,7 +188,7 @@ describe('Sobre Munay', () => {
   it('lee lo guardado en ajustes (JSON o texto)', () => {
     const valor = {
       sobretitulo: '', titulo: 'Quiénes somos', texto: '<p>Hola</p>',
-      ruta: 'sobre/foto.webp', rutaMovil: 'sobre/foto-movil.webp', posicion: 'fondo', fotoPara: 'fondo',
+      ruta: 'sobre/foto.webp', rutaMovil: 'sobre/foto-movil.webp', posicion: 'fondo', alineacionTitulo: 'centro', fotoPara: 'fondo',
     };
     expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor }])).toEqual(valor);
     expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor: JSON.stringify(valor) }]).titulo).toBe('Quiénes somos');

@@ -97,6 +97,16 @@ export async function vistaSobre({ contenedor, repositorio }) {
           <input class="campo__control" data-s="titulo" value="${esc(borrador.titulo)}" maxlength="60"
                  placeholder="Sobre Munay" />
         </label>
+        <div class="campo" data-campo-alineacion>
+          <span class="campo__etiqueta">Título <small>(con la foto al costado)</small></span>
+          <div class="sobre-editor__posiciones" role="radiogroup" aria-label="Alineación del título">
+            ${[['izquierda', 'Alineado a la izquierda'], ['centro', 'Centrado']].map(([valor, texto]) => `
+              <label class="chip-check">
+                <input type="radio" name="sobre-alineacion" value="${valor}" data-alineacion
+                       ${borrador.alineacionTitulo === valor ? 'checked' : ''} /><span>${texto}</span>
+              </label>`).join('')}
+          </div>
+        </div>
         <div class="campo">
           <span class="campo__etiqueta">Texto</span>
           ${editorTextoHtml({ valor: borrador.texto, placeholder: 'Contá la historia de Munay…', etiqueta: 'Texto de Sobre Munay' })}
@@ -166,6 +176,8 @@ export async function vistaSobre({ contenedor, repositorio }) {
       ? 'La foto ocupa toda la sección, con un velo oscuro para que el texto se lea. En celular se usa la foto de celular; si no hay, la de computadora recortada al centro.'
       : 'En celular la foto va arriba del texto.';
     ayudaColor.hidden = !(fondo && borrador.url);
+    // La alineación del título solo cambia algo con la foto al costado.
+    formulario.querySelector('[data-campo-alineacion]').hidden = fondo || !borrador.url;
 
     // La foto se recortó para otra ubicación (al costado es vertical; de fondo, horizontal).
     const necesita = fondo ? 'fondo' : 'costado';
@@ -383,6 +395,10 @@ export async function vistaSobre({ contenedor, repositorio }) {
     if ('posicion' in e.target.dataset) {
       borrador.posicion = e.target.value;
       pintarFoto();
+      marcarModificado();
+    }
+    if ('alineacion' in e.target.dataset) {
+      borrador.alineacionTitulo = e.target.value;
       marcarModificado();
     }
   }, { signal });

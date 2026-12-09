@@ -1,6 +1,6 @@
 /**
- * Página de inicio: carrusel, productos, secciones inferiores, contacto y, al
- * final, "Sobre Munay" (se edita en el panel).
+ * Página de inicio: carrusel, productos, secciones inferiores, "Sobre Munay"
+ * (se edita en el panel) y contacto.
  */
 
 import { SITIO } from '../../config.js';
@@ -12,6 +12,7 @@ import { seccionesHtml } from '../componentes/secciones.js';
 import { sobreMunayHtml } from '../componentes/sobre-munay.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
 import { tarjetasDeProductos } from '../servicios/catalogo.js';
+import { ordenarProductos } from '../servicios/orden-productos.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 
 /** Cantidad máxima de productos en la Colección de la página de inicio. */
@@ -19,10 +20,11 @@ const PRODUCTOS_EN_INICIO = 8;
 
 /**
  * Productos de la Colección de inicio: los marcados como "Destacado" en el
- * panel. Si no hay ninguno, los más nuevos, para que nunca quede vacía.
+ * panel, en el orden de "Ordenar destacados". Si no hay ninguno, los más
+ * nuevos, para que nunca quede vacía.
  */
-function productosDeInicio(productos) {
-  const destacados = productos.filter((p) => p.destacado);
+function productosDeInicio(productos, ordenDestacados) {
+  const destacados = ordenarProductos(productos.filter((p) => p.destacado), ordenDestacados);
   const lista = destacados.length
     ? destacados
     : [...productos].sort((a, b) => (Date.parse(b.creadoEn ?? '') || b.orden) - (Date.parse(a.creadoEn ?? '') || a.orden));
@@ -31,7 +33,7 @@ function productosDeInicio(productos) {
 
 /** @type {import('../router.js').Vista} */
 export function vistaInicio({ contenedor, catalogo }) {
-  const productos = productosDeInicio(catalogo.productos);
+  const productos = productosDeInicio(catalogo.productos, catalogo.ordenDestacados);
   const hayMas = catalogo.productos.length > productos.length;
 
   contenedor.innerHTML = `

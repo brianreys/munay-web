@@ -18,6 +18,11 @@ import {
   normalizarColores,
   paletaDesdeFilas,
 } from '../../js/servicios/apariencia.js';
+import {
+  CLAVE_ORDEN_DESTACADOS,
+  CLAVE_ORDEN_PRODUCTOS,
+  ordenDesdeFilas,
+} from '../../js/servicios/orden-productos.js';
 import { CLAVE_SECCIONES, seccionesDesdeFilas } from '../../js/servicios/secciones.js';
 import { CLAVE_SOBRE, sobreDesdeFilas } from '../../js/servicios/sobre-munay.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
@@ -26,9 +31,9 @@ import { extensionDe } from '../utilidades/imagenes.js';
 
 export const modo = 'supabase';
 
-// `(*)`: todas las columnas, así no falla si falta correr una migración.
+// `*`: todas las columnas, así no falla si falta correr una migración.
 const CONSULTA_PRODUCTOS = `
-  id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden, actualizado_en,
+  *,
   variantes ( * ),
   fotos ( *, foto_categorias ( categoria_id ) )
 `;
@@ -97,6 +102,7 @@ function mapearProducto(fila) {
   const porOrden = (a, b) => a.orden - b.orden;
   return {
     id: fila.id,
+    codigo: fila.codigo ?? null, // ID de producto (migración 08)
     slug: fila.slug,
     nombre: fila.nombre,
     descripcion: fila.descripcion,
@@ -224,8 +230,8 @@ export async function guardarMiniatura(productoId, fotoId, archivo) {
 }
 
 /**
- * Cambia precios en lote (función `ajustar_precios` de la migración 05).
- * @param {{ categoriaId: string|null, tipo: 'porcentaje'|'monto', valor: number, redondeo: number }} ajuste
+ * Cambia precios en lote (función `ajustar_precios`; 'exacto' desde la migración 08).
+ * @param {{ categoriaId: string|null, tipo: 'porcentaje'|'monto'|'exacto', valor: number, redondeo: number }} ajuste
  * @returns {Promise<number>} cantidad de variantes que cambiaron
  */
 export async function ajustarPrecios({ categoriaId, tipo, valor, redondeo }) {
@@ -393,6 +399,25 @@ export async function guardarColores(colores) {
   );
 }
 
+/** Orden elegido con "Ordenar productos" y "Ordenar destacados" (ver orden-productos.js). */
+export async function obtenerOrden() {
+  const { data, error } = await supabase
+    .from('ajustes')
+    .select('clave, valor')
+    .in('clave', [CLAVE_ORDEN_PRODUCTOS, CLAVE_ORDEN_DESTACADOS]);
+  if (error) throw traducirError(error);
+  return ordenDesdeFilas(data);
+}
+
+/** @param {{ productos?: string[], destacados?: string[] }} orden  solo se guarda lo que venga */
+export async function guardarOrden({ productos, destacados }) {
+  const filas = [
+    productos && { clave: CLAVE_ORDEN_PRODUCTOS, valor: productos },
+    destacados && { clave: CLAVE_ORDEN_DESTACADOS, valor: destacados },
+  ].filter(Boolean).map((f) => ({ ...f, actualizado_en: new Date().toISOString() }));
+  if (filas.length) await ejecutar(supabase.from('ajustes').upsert(filas));
+}
+
 /** Colores agregados con "+" en la pestaña Colores (fila 'paleta' de ajustes). */
 export async function obtenerPaleta() {
   const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_PALETA);
@@ -492,7 +517,7 @@ async function subirFotoSobre(archivo, prefijo) {
  * si ya no se usan.
  */
 export async function guardarSobre({
-  sobretitulo, titulo, texto, posicion = 'izquierda', fotoPara = null,
+  sobretitulo, titulo, texto, posicion = 'izquierda', alineacionTitulo = 'izquierda', fotoPara = null,
   ruta = null, archivo = null, rutaMovil = null, archivoMovil = null,
 }) {
   const previa = await obtenerSobre();
@@ -507,6 +532,7 @@ export async function guardarSobre({
         titulo: titulo.trim(),
         texto: limpiarHtml(texto),
         posicion,
+        alineacionTitulo,
         ruta: rutaFinal,
         rutaMovil: rutaMovilFinal,
         fotoPara: rutaFinal ? fotoPara : null,

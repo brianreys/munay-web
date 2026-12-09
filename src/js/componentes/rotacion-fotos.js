@@ -5,11 +5,18 @@
  *  - Computadora (con mouse): al pasar el puntero se queda en la portada
  *    (con el zoom del CSS) y cada 3 segundos pasa a la foto siguiente.
  *    Al sacar el puntero vuelve a la portada.
- *  - Celular / tablet (táctil): la foto avanza a medida que la tarjeta
- *    recorre la pantalla con el scroll. Entra mostrando la portada.
+ *  - Celular / tablet (táctil): mientras la tarjeta está a la vista, cada
+ *    3 segundos pasa a la foto siguiente (lo habitual en tiendas: entre 3 y
+ *    5 s, para llegar a mirar cada foto). Las tarjetas arrancan un poco
+ *    desfasadas para que no cambien todas juntas. Al salir de la pantalla
+ *    vuelve a la portada.
+ * Si el teléfono tiene activado "reducir movimiento", en celular no rotan.
  */
 
-const INTERVALO = 3000; // ms entre foto y foto al pasar el puntero
+import { prefiereMenosMovimiento } from '../utilidades/html.js';
+
+const INTERVALO = 3000; // ms entre foto y foto (puntero en computadora, o a la vista en celular)
+const DESFASE = 700; // ms de diferencia entre tarjetas vecinas, en celular
 
 /**
  * @param {HTMLElement} raiz  Contenedor de la vista con las grillas.
@@ -20,7 +27,8 @@ export function activarRotacionDeFotos(raiz) {
   if (!tarjetas.length) return () => {};
 
   const conMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-  return conMouse ? rotarAlPasarElPuntero(tarjetas) : rotarConElScroll(tarjetas);
+  if (conMouse) return rotarAlPasarElPuntero(tarjetas);
+  return prefiereMenosMovimiento() ? () => {} : rotarAlaVista(tarjetas);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -69,54 +77,59 @@ function rotarAlPasarElPuntero(tarjetas) {
 /* Celular                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function rotarConElScroll(tarjetas) {
-  const control = new AbortController();
-  const visibles = new Set();
-  let pendiente = false;
+function rotarAlaVista(tarjetas) {
+  const temporizadores = new Map(); // tarjeta → { espera, intervalo }
 
-  // Se siguen solo las tarjetas cerca de la pantalla. El margen hace que sus
-  // fotos se descarguen un poco antes de que aparezcan.
-  const observador = new IntersectionObserver((entradas) => {
+  const empezar = (contenedor) => {
+    if (temporizadores.has(contenedor)) return;
+    let indice = 0;
+    const avanzar = () => {
+      indice = (indice + 1) % cantidadDeFotos(contenedor);
+      mostrarFoto(contenedor, indice);
+    };
+    // Primer cambio un poco desfasado según la posición en la grilla.
+    const posicion = tarjetas.indexOf(contenedor);
+    const reloj = { intervalo: null };
+    reloj.espera = setTimeout(() => {
+      avanzar();
+      reloj.intervalo = setInterval(avanzar, INTERVALO);
+    }, INTERVALO + (posicion % 4) * DESFASE);
+    temporizadores.set(contenedor, reloj);
+  };
+
+  const terminar = (contenedor) => {
+    const reloj = temporizadores.get(contenedor);
+    if (!reloj) return;
+    clearTimeout(reloj.espera);
+    clearInterval(reloj.intervalo);
+    temporizadores.delete(contenedor);
+    mostrarFoto(contenedor, 0);
+  };
+
+  // Las fotos se descargan un poco antes de que la tarjeta aparezca.
+  const precarga = new IntersectionObserver((entradas) => {
     for (const entrada of entradas) {
-      if (entrada.isIntersecting) {
-        visibles.add(entrada.target);
-        cargarFotos(entrada.target);
-      } else {
-        visibles.delete(entrada.target);
-        mostrarFoto(entrada.target, 0);
-      }
+      if (entrada.isIntersecting) cargarFotos(entrada.target);
     }
-    programar();
   }, { rootMargin: '200px 0px' });
 
-  /** Una sola actualización por cuadro, aunque el scroll dispare muchos eventos. */
-  function programar() {
-    if (pendiente) return;
-    pendiente = true;
-    requestAnimationFrame(actualizar);
-  }
-
-  function actualizar() {
-    pendiente = false;
-    const alto = window.innerHeight;
-    for (const contenedor of visibles) {
-      const { top, height } = contenedor.getBoundingClientRect();
-      // Recorrido: el centro de la foto sube del 85% al 15% del alto de la
-      // pantalla. Ese tramo se reparte en partes iguales entre las fotos.
-      const avance = (alto * 0.85 - (top + height / 2)) / (alto * 0.7);
-      const total = cantidadDeFotos(contenedor);
-      const indice = Math.min(total - 1, Math.max(0, Math.floor(avance * total)));
-      if (Number(contenedor.dataset.fotoActual ?? 0) !== indice) mostrarFoto(contenedor, indice);
+  // Rota solo mientras la foto se ve casi entera.
+  const aLaVista = new IntersectionObserver((entradas) => {
+    for (const entrada of entradas) {
+      if (entrada.isIntersecting) empezar(entrada.target);
+      else terminar(entrada.target);
     }
-  }
+  }, { threshold: 0.6 });
 
-  tarjetas.forEach((contenedor) => observador.observe(contenedor));
-  window.addEventListener('scroll', programar, { passive: true, signal: control.signal });
-  window.addEventListener('resize', programar, { signal: control.signal });
+  for (const contenedor of tarjetas) {
+    precarga.observe(contenedor);
+    aLaVista.observe(contenedor);
+  }
 
   return () => {
-    observador.disconnect();
-    control.abort();
+    precarga.disconnect();
+    aLaVista.disconnect();
+    [...temporizadores.keys()].forEach(terminar);
   };
 }
 
