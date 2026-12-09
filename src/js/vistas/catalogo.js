@@ -3,9 +3,8 @@
  * Rutas: #/productos · #/productos/collares · #/productos/collares/escallas
  *
  * Arriba de la grilla hay una barra para ordenar (relevancia, precio, nombre,
- * más nuevos / más viejos) y filtrar (solo con stock, rango de precio).
- * Al volver atrás desde un producto, el orden y los filtros quedan como
- * estaban (el router guarda el estado y la posición de cada página).
+ * más nuevos / más viejos). Al volver atrás desde un producto, el orden queda
+ * como estaba (el router guarda el estado y la posición de cada página).
  */
 
 import { centrarFiltroActivo, filtrosHtml } from '../componentes/filtros.js';
@@ -21,7 +20,6 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 
 /** Precio que muestra una tarjeta: el de su variante, o el mínimo del producto. */
 const precioDe = (t) => (t.variante ? t.variante.precio : t.producto.precioMin);
-const disponible = (t) => (t.variante ? t.variante.enStock : !t.producto.sinStock);
 /** Fecha de alta (si no se conoce, el orden de carga: más alto = más nuevo). */
 const antiguedad = (t) => Date.parse(t.producto.creadoEn ?? '') || t.producto.orden;
 
@@ -59,7 +57,7 @@ export function vistaCatalogo(contexto) {
   const titulo = categoria ? categoria.nombre : 'Todos los productos';
 
   contenedor.innerHTML = `
-    <section class="seccion contenedor">
+    <section class="seccion seccion--catalogo contenedor">
       <h1 class="visualmente-oculto">${esc(padre ? `${padre.nombre}: ${titulo}` : titulo)}</h1>
       ${filtrosHtml(catalogo, categoria)}
       ${tarjetas.length ? herramientasHtml() : ''}
@@ -71,42 +69,22 @@ export function vistaCatalogo(contexto) {
   const herramientas = contenedor.querySelector('[data-herramientas]');
   let detenerRotacion = () => {};
 
-  // Filtros y orden de la última vez que se vio esta página (al volver atrás).
+  // Orden de la última vez que se vio esta página (al volver atrás).
   if (herramientas && estado) {
-    const controles = herramientas.elements;
-    controles.orden.value = estado.orden ?? ORDENES[0].id;
-    controles.disponibles.checked = Boolean(estado.disponibles);
-    controles.minimo.value = estado.minimo ?? '';
-    controles.maximo.value = estado.maximo ?? '';
+    herramientas.elements.orden.value = estado.orden ?? ORDENES[0].id;
   }
   centrarFiltroActivo(contenedor);
 
-  /** Aplica filtros y orden, y redibuja la grilla. */
+  /** Aplica el orden y redibuja la grilla. */
   function pintar() {
-    const controles = herramientas?.elements;
-    const orden = ORDENES.find((o) => o.id === controles?.orden.value) ?? ORDENES[0];
-    const soloDisponibles = controles?.disponibles.checked ?? false;
-    const minimo = Number(controles?.minimo.value) || 0;
-    const maximo = Number(controles?.maximo.value) || Infinity;
-
-    const visibles = tarjetas.filter((t) =>
-      (!soloDisponibles || disponible(t)) && precioDe(t) >= minimo && precioDe(t) <= maximo);
+    const orden = ORDENES.find((o) => o.id === herramientas?.elements.orden.value) ?? ORDENES[0];
+    const visibles = [...tarjetas];
     if (orden.comparar) visibles.sort(orden.comparar);
 
-    guardarEstado?.({
-      orden: orden.id,
-      disponibles: soloDisponibles,
-      minimo: controles?.minimo.value ?? '',
-      maximo: controles?.maximo.value ?? '',
-    });
+    guardarEstado?.({ orden: orden.id });
 
     detenerRotacion();
-    grilla.innerHTML = visibles.length || !tarjetas.length
-      ? grillaHtml(visibles)
-      : `<div class="vacio">
-           <p class="vacio__titulo">Ninguna pieza coincide</p>
-           <p>Probá cambiar los filtros.</p>
-         </div>`;
+    grilla.innerHTML = grillaHtml(visibles);
     detenerRotacion = activarRotacionDeFotos(grilla);
   }
 
@@ -121,22 +99,10 @@ export function vistaCatalogo(contexto) {
   };
 }
 
-/** Barra de ordenar y filtrar. */
+/** Barra de ordenar. */
 function herramientasHtml() {
   return `
-    <form class="herramientas" data-herramientas aria-label="Ordenar y filtrar">
-      <div class="herramientas__filtros">
-        <label class="herramientas__casilla">
-          <input type="checkbox" name="disponibles" />
-          <span>Solo con stock</span>
-        </label>
-        <fieldset class="herramientas__precio">
-          <legend>Precio</legend>
-          <input type="number" name="minimo" min="0" step="500" inputmode="numeric" placeholder="Desde" aria-label="Precio desde" />
-          <span aria-hidden="true">–</span>
-          <input type="number" name="maximo" min="0" step="500" inputmode="numeric" placeholder="Hasta" aria-label="Precio hasta" />
-        </fieldset>
-      </div>
+    <form class="herramientas" data-herramientas aria-label="Ordenar">
       <label class="herramientas__orden">
         <span>Ordenar por</span>
         <select name="orden">

@@ -193,12 +193,30 @@
   }
 }
 
-/* ----- Barra de ordenar y filtrar (listado de productos) ----- */
+/* ----- Listado de productos: arranca directo con las categorías ----- */
+.seccion--catalogo {
+  padding-top: 12px;
+}
+
+.seccion--catalogo .filtros {
+  margin-bottom: 0;
+}
+
+.seccion--catalogo .filtros:has(.filtros__subcategorias) {
+  margin-bottom: 14px;
+}
+
+/* Sin subcategorías, la línea de las pestañas hace de borde de arriba de la barra. */
+.seccion--catalogo .filtros:not(:has(.filtros__subcategorias)) + .herramientas {
+  border-top: 0;
+}
+
+/* ----- Barra de ordenar (listado de productos) ----- */
 .herramientas {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px 24px;
   margin-bottom: 28px;
   padding-block: 12px;
@@ -206,39 +224,6 @@
   font-size: 0.85rem;
 }
 
-.herramientas__filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 28px;
-}
-
-.herramientas__casilla {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.herramientas__casilla input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--color-chocolate);
-}
-
-.herramientas__precio {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.herramientas__precio legend {
-  float: left; /* deja la leyenda en la misma línea que los campos */
-  margin-right: 4px;
-}
-
-.herramientas__precio input,
 .herramientas__orden select {
   height: 34px;
   padding: 4px 10px;
@@ -247,10 +232,6 @@
   background: var(--color-beige-claro);
   color: inherit;
   font: inherit;
-}
-
-.herramientas__precio input {
-  width: 96px;
 }
 
 .herramientas__orden {
