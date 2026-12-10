@@ -198,6 +198,49 @@ html {
   size-adjust: 75.7%;
 }
 
+/* ----- Transiciones entre páginas (ver js/router.js) ----- */
+
+/* El encabezado no participa del fundido: queda quieto. */
+.encabezado {
+  view-transition-name: encabezado;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+  animation-timing-function: var(--curva);
+}
+
+/* La foto que crece de la tarjeta al detalle (y vuelve) */
+::view-transition-group(foto-producto) {
+  animation-duration: 0.4s;
+  animation-timing-function: var(--curva);
+}
+
+/* ----- Entrada escalonada de las tarjetas -----
+   Solo al abrir la web (ver main.js): las primeras tarjetas suben apenas y
+   aparecen una tras otra. Con "reducir movimiento", no. */
+@media (prefers-reduced-motion: no-preference) {
+  .entrada-inicial .grilla > * {
+    animation: tarjeta-entra 0.5s var(--curva) both;
+  }
+
+  .entrada-inicial .grilla > :nth-child(2) { animation-delay: 60ms; }
+  .entrada-inicial .grilla > :nth-child(3) { animation-delay: 120ms; }
+  .entrada-inicial .grilla > :nth-child(4) { animation-delay: 180ms; }
+  .entrada-inicial .grilla > :nth-child(5) { animation-delay: 240ms; }
+  .entrada-inicial .grilla > :nth-child(6) { animation-delay: 300ms; }
+  .entrada-inicial .grilla > :nth-child(7) { animation-delay: 360ms; }
+  .entrada-inicial .grilla > :nth-child(n + 8) { animation-delay: 420ms; }
+}
+
+@keyframes tarjeta-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 /* Al tocar en el celular: una respuesta leve (en lugar del resaltado azul). */
 @media (hover: none) {
   :where(a, button, summary, [role='option']) {

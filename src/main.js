@@ -59,6 +59,9 @@ async function cargar() {
     recordarColores(catalogo.ajustes);
     renderEncabezado(document.getElementById('encabezado'), catalogo);
     iniciarAvisoConsulta();
+    // Entrada escalonada de las tarjetas, solo al abrir la web (ver base.css).
+    document.documentElement.classList.add('entrada-inicial');
+    setTimeout(() => document.documentElement.classList.remove('entrada-inicial'), 1500);
     iniciarRouter({ contenedor, catalogo });
     // El pie aparece junto con el contenido: si se mostrara antes, al llegar
     // los productos saltaría hacia abajo.

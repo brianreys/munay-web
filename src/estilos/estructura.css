@@ -353,15 +353,50 @@
     display: block;
   }
 
+  /* Menú lateral: se desliza desde la izquierda, debajo del encabezado,
+     con el resto de la página oscurecido detrás. */
   .navegacion {
-    display: none;
-    max-height: calc(100vh - 100px);
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: min(85vw, 340px);
+    height: calc(100dvh - 100%);
     overflow-y: auto;
+    overscroll-behavior: contain;
     border-top: 1px solid color-mix(in srgb, var(--color-encabezado-texto) 20%, transparent);
+    background: var(--color-encabezado);
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.18);
+    transform: translateX(-100%);
+    visibility: hidden;
+    /* Al cerrar: más rápido que al abrir */
+    transition: transform 0.25s var(--curva), visibility 0s 0.25s;
   }
 
   .esta-abierto .navegacion {
-    display: block;
+    transform: none;
+    visibility: visible;
+    transition: transform 0.4s var(--curva), visibility 0s;
+  }
+
+  /* Fondo oscurecido (tocarlo cierra el menú) */
+  .encabezado::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: -1;
+    width: 100%;
+    height: calc(100dvh - 100%);
+    background: rgb(0 0 0 / 0.35);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s var(--curva), visibility 0s 0.25s;
+  }
+
+  .esta-abierto::after {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.4s var(--curva), visibility 0s;
   }
 
   .navegacion__lista {

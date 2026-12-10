@@ -120,11 +120,26 @@ function itemCategoria(catalogo, categoria) {
 
 function conectarMenuCelular(encabezado) {
   const boton = encabezado.querySelector('.encabezado__boton-menu');
-  boton.addEventListener('click', () => {
-    const abierto = encabezado.classList.toggle('esta-abierto');
+  const marcar = (abierto) => {
+    encabezado.classList.toggle('esta-abierto', abierto);
     boton.setAttribute('aria-expanded', String(abierto));
     boton.setAttribute('aria-label', abierto ? 'Cerrar menú' : 'Abrir menú');
     if (!abierto) cerrarDesplegables(encabezado);
+  };
+  boton.addEventListener('click', () => marcar(!encabezado.classList.contains('esta-abierto')));
+
+  // El menú lateral se cierra al tocar el fondo oscurecido (o cualquier cosa
+  // fuera del menú) y con Escape.
+  document.addEventListener('click', (evento) => {
+    if (!encabezado.classList.contains('esta-abierto')) return;
+    if (evento.target.closest('.navegacion, .encabezado__boton-menu')) return;
+    marcar(false);
+  });
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key === 'Escape' && encabezado.classList.contains('esta-abierto')) {
+      marcar(false);
+      boton.focus();
+    }
   });
 }
 

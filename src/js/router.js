@@ -22,6 +22,7 @@ import { vistaConsulta } from './vistas/consulta.js';
 import { vistaInicio } from './vistas/inicio.js';
 import { vistaNoEncontrado } from './vistas/no-encontrado.js';
 import { vistaProducto } from './vistas/producto.js';
+import { prefiereMenosMovimiento } from './utilidades/html.js';
 
 /**
  * @typedef {Object} ContextoVista
@@ -90,28 +91,35 @@ export function iniciarRouter({ contenedor, catalogo }) {
       (r) => r.resultado,
     );
 
-    limpiarVistaAnterior?.();
-    const vista = coincidencia?.vista ?? vistaNoEncontrado;
-    const parametros = coincidencia ? coincidencia.resultado.slice(1) : [];
-    const { titulo, seccion, limpiar } = vista({
-      contenedor,
-      catalogo,
-      parametros,
-      anterior: hashAnterior,
-      estado: recordado?.estado ?? null,
-      guardarEstado: (estado) => memoria.set(entrada, { ...memoria.get(entrada), estado }),
-    });
+    const anterior = hashAnterior;
     hashAnterior = hash || '#/';
 
-    limpiarVistaAnterior = limpiar ?? null;
-    document.title = titulo;
-    actualizarEncabezado(coincidencia?.ancla ?? seccion);
-    if (recordado?.posicion != null) window.scrollTo({ top: recordado.posicion });
-    else posicionar(coincidencia?.ancla);
-    if (!memoria.has(entrada)) memoria.set(entrada, {});
+    const dibujar = () => {
+      limpiarVistaAnterior?.();
+      const vista = coincidencia?.vista ?? vistaNoEncontrado;
+      const parametros = coincidencia ? coincidencia.resultado.slice(1) : [];
+      const { titulo, seccion, limpiar } = vista({
+        contenedor,
+        catalogo,
+        parametros,
+        anterior,
+        estado: recordado?.estado ?? null,
+        guardarEstado: (estado) => memoria.set(entrada, { ...memoria.get(entrada), estado }),
+      });
 
-    // Mover el foco al contenido ayuda a lectores de pantalla tras navegar.
-    if (!esPrimeraCarga) contenedor.focus({ preventScroll: true });
+      limpiarVistaAnterior = limpiar ?? null;
+      document.title = titulo;
+      actualizarEncabezado(coincidencia?.ancla ?? seccion);
+      if (recordado?.posicion != null) window.scrollTo({ top: recordado.posicion });
+      else posicionar(coincidencia?.ancla);
+      if (!memoria.has(entrada)) memoria.set(entrada, {});
+
+      // Mover el foco al contenido ayuda a lectores de pantalla tras navegar.
+      if (!esPrimeraCarga) contenedor.focus({ preventScroll: true });
+    };
+
+    if (esPrimeraCarga) dibujar();
+    else conTransicion(dibujar, anterior);
     esPrimeraCarga = false;
   }
 
@@ -123,4 +131,68 @@ function posicionar(ancla) {
   const destino = ancla && document.getElementById(ancla);
   if (destino) destino.scrollIntoView({ behavior: 'smooth' });
   else window.scrollTo({ top: 0 });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Transiciones entre páginas                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Cambio de página con la función nativa del navegador ("View Transitions"):
+ * la página que se va se funde con la que llega. Si se entró a un producto
+ * desde su tarjeta, la foto de la tarjeta crece hasta ser la foto del
+ * detalle; al volver, hace el camino inverso. Los navegadores que no la
+ * tienen (o con "reducir movimiento") cambian de página directo, como antes.
+ * Los estilos están en estilos/base.css (::view-transition-*).
+ */
+const NOMBRE_FOTO = 'foto-producto';
+let fotoTocada = null; // foto de la tarjeta que se tocó para entrar al producto
+
+// Se anota la foto de la tarjeta tocada (antes de que cambie la dirección).
+document.addEventListener('click', (evento) => {
+  const enlace = evento.target.closest?.('a.tarjeta__enlace');
+  fotoTocada = enlace ? fotoVisible(enlace) : null;
+}, true);
+
+function conTransicion(dibujar, anterior) {
+  if (!document.startViewTransition || prefiereMenosMovimiento()) {
+    dibujar();
+    return;
+  }
+
+  // Ida: la foto de la tarjeta tocada es la que "viaja".
+  const origen = fotoTocada?.isConnected ? fotoTocada : null;
+  fotoTocada = null;
+  if (origen) origen.style.viewTransitionName = NOMBRE_FOTO;
+
+  let destino = null;
+  const transicion = document.startViewTransition(() => {
+    if (origen) origen.style.viewTransitionName = '';
+    dibujar();
+    destino = origen
+      ? document.querySelector('[data-foto-principal]')
+      : fotoDeTarjetaQueVuelve(anterior);
+    if (destino) destino.style.viewTransitionName = NOMBRE_FOTO;
+  });
+  transicion.finished.finally(() => {
+    if (destino) destino.style.viewTransitionName = '';
+  });
+}
+
+/** Vuelta desde un producto: la foto de su tarjeta en la página que llega. */
+function fotoDeTarjetaQueVuelve(anterior) {
+  if (!anterior?.startsWith('#/producto/')) return null;
+  const detalle = document.querySelector('[data-foto-principal]');
+  if (detalle) return null; // de un producto a otro: solo el fundido
+  const enlace = [...document.querySelectorAll('a.tarjeta__enlace')]
+    .find((a) => a.getAttribute('href') === anterior);
+  // Solo si la tarjeta quedó a la vista (si no, la foto volaría fuera de pantalla).
+  if (!enlace) return null;
+  const caja = enlace.getBoundingClientRect();
+  return caja.bottom > 0 && caja.top < window.innerHeight ? fotoVisible(enlace) : null;
+}
+
+/** La foto que se está viendo en una tarjeta (la portada o la que rotó). */
+function fotoVisible(enlace) {
+  return enlace.querySelector('.tarjeta__foto--activa') ?? enlace.querySelector('.tarjeta__foto:not(.tarjeta__foto--extra)');
 }
