@@ -1,0 +1,5 @@
+# Lo lee solo Cloudflare Pages (vistas previas de prueba, en modo demo).
+# GitHub Pages, que publica munaypiezas.com.ar, ignora este archivo.
+# Que Google no indexe las vistas previas.
+/*
+  X-Robots-Tag: noindex
