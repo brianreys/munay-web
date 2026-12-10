@@ -13,6 +13,7 @@ import { renderPie } from './js/componentes/pie.js';
 import { iniciarRouter } from './js/router.js';
 import { aplicarColores, aplicarColoresRecordados, recordarColores } from './js/servicios/apariencia.js';
 import { obtenerCatalogoRapido } from './js/servicios/catalogo.js';
+import { iniciarAparicionDeFotos } from './js/utilidades/aparecer-fotos.js';
 
 const contenedor = document.getElementById('contenido');
 
@@ -20,7 +21,17 @@ async function iniciar() {
   // Colores de la última visita mientras llegan los datos (evita un parpadeo).
   aplicarColoresRecordados();
   conectarAntes();
+  iniciarAparicionDeFotos();
+  compactarEncabezadoAlBajar();
   await cargar();
+}
+
+/** Encabezado con sombra y logo más chico cuando se baja por la página. */
+function compactarEncabezadoAlBajar() {
+  const encabezado = document.getElementById('encabezado');
+  const revisar = () => encabezado.classList.toggle('encabezado--compacto', window.scrollY > 8);
+  window.addEventListener('scroll', revisar, { passive: true });
+  revisar();
 }
 
 /**

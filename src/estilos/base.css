@@ -32,7 +32,9 @@
   --espacio-seccion: clamp(48px, 8vw, 96px);
   --radio: 2px;
   --sombra-suave: 0 8px 24px rgb(99 56 44 / 0.12);
-  --transicion: 0.25s ease;
+  /* Movimiento: una sola curva para todo (arranca rápido y frena suave) */
+  --curva: cubic-bezier(0.2, 0, 0, 1);
+  --transicion: 0.2s var(--curva);
 }
 
 /* ----- Reset mínimo ----- */
@@ -112,6 +114,12 @@ h3 {
   font-family: var(--fuente-texto);
   font-weight: 400;
   line-height: 1.15;
+  /* Renglones parejos: sin una palabra sola en el último */
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 /* Sin el recuadro azul que pone el celular al tocar un botón o enlace
