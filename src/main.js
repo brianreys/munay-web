@@ -23,6 +23,9 @@ async function iniciar() {
   conectarAntes();
   iniciarAparicionDeFotos();
   compactarEncabezadoAlBajar();
+  // En iPhone, Safari solo muestra el efecto "al apretar" (:active) si la
+  // página escucha los toques: este aviso vacío alcanza.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   await cargar();
 }
 

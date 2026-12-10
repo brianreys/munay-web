@@ -5,18 +5,19 @@
  *  - Computadora (con mouse): al pasar el puntero se queda en la portada
  *    (con el zoom del CSS) y cada 3 segundos pasa a la foto siguiente.
  *    Al sacar el puntero vuelve a la portada.
- *  - Celular / tablet (táctil): mientras la tarjeta está a la vista, cada
- *    3 segundos pasa a la foto siguiente (lo habitual en tiendas: entre 3 y
- *    5 s, para llegar a mirar cada foto). Las tarjetas arrancan un poco
- *    desfasadas para que no cambien todas juntas. Al salir de la pantalla
- *    vuelve a la portada.
+ *  - Celular / tablet (táctil): de las tarjetas a la vista, cambia una por
+ *    vez, en orden de lectura (arriba a la izquierda, arriba a la derecha,
+ *    la de abajo…), como las vistas previas de Instagram: la pantalla queda
+ *    tranquila y el ojo sigue el cambio. Cada 1,5 s le toca a la siguiente;
+ *    al hacer scroll, la ronda sigue con las que quedan a la vista. Al salir
+ *    de la pantalla, la tarjeta vuelve a la portada.
  * Si el teléfono tiene activado "reducir movimiento", en celular no rotan.
  */
 
 import { prefiereMenosMovimiento } from '../utilidades/html.js';
 
-const INTERVALO = 3000; // ms entre foto y foto (puntero en computadora, o a la vista en celular)
-const DESFASE = 700; // ms de diferencia entre tarjetas vecinas, en celular
+const INTERVALO = 3000; // ms entre foto y foto con el puntero encima (computadora)
+const TURNO = 1500; // ms entre el cambio de una tarjeta y el de la siguiente (celular)
 
 /**
  * @param {HTMLElement} raiz  Contenedor de la vista con las grillas.
@@ -78,33 +79,21 @@ function rotarAlPasarElPuntero(tarjetas) {
 /* -------------------------------------------------------------------------- */
 
 function rotarAlaVista(tarjetas) {
-  const temporizadores = new Map(); // tarjeta → { espera, intervalo }
+  const visibles = new Set();
+  const indices = new Map(); // tarjeta → foto que muestra
+  let ultima = -1; // posición (en `tarjetas`) de la última que cambió
 
-  const empezar = (contenedor) => {
-    if (temporizadores.has(contenedor)) return;
-    let indice = 0;
-    const avanzar = () => {
-      indice = (indice + 1) % cantidadDeFotos(contenedor);
-      mostrarFoto(contenedor, indice);
-    };
-    // Primer cambio un poco desfasado según la posición en la grilla.
-    const posicion = tarjetas.indexOf(contenedor);
-    const reloj = { intervalo: null };
-    reloj.espera = setTimeout(() => {
-      avanzar();
-      reloj.intervalo = setInterval(avanzar, INTERVALO);
-    }, INTERVALO + (posicion % 4) * DESFASE);
-    temporizadores.set(contenedor, reloj);
+  // Un solo reloj: en cada turno cambia la siguiente tarjeta visible.
+  const turno = () => {
+    if (!visibles.size) return;
+    const enOrden = tarjetas.filter((t) => visibles.has(t));
+    const siguiente = enOrden.find((t) => tarjetas.indexOf(t) > ultima) ?? enOrden[0];
+    ultima = tarjetas.indexOf(siguiente);
+    const indice = ((indices.get(siguiente) ?? 0) + 1) % cantidadDeFotos(siguiente);
+    indices.set(siguiente, indice);
+    mostrarFoto(siguiente, indice);
   };
-
-  const terminar = (contenedor) => {
-    const reloj = temporizadores.get(contenedor);
-    if (!reloj) return;
-    clearTimeout(reloj.espera);
-    clearInterval(reloj.intervalo);
-    temporizadores.delete(contenedor);
-    mostrarFoto(contenedor, 0);
-  };
+  const reloj = setInterval(turno, TURNO);
 
   // Las fotos se descargan un poco antes de que la tarjeta aparezca.
   const precarga = new IntersectionObserver((entradas) => {
@@ -113,11 +102,15 @@ function rotarAlaVista(tarjetas) {
     }
   }, { rootMargin: '200px 0px' });
 
-  // Rota solo mientras la foto se ve casi entera.
+  // Participa de la ronda solo mientras la foto se ve casi entera.
   const aLaVista = new IntersectionObserver((entradas) => {
-    for (const entrada of entradas) {
-      if (entrada.isIntersecting) empezar(entrada.target);
-      else terminar(entrada.target);
+    for (const { target, isIntersecting } of entradas) {
+      if (isIntersecting) {
+        visibles.add(target);
+      } else if (visibles.delete(target)) {
+        indices.delete(target);
+        mostrarFoto(target, 0);
+      }
     }
   }, { threshold: 0.6 });
 
@@ -127,9 +120,10 @@ function rotarAlaVista(tarjetas) {
   }
 
   return () => {
+    clearInterval(reloj);
     precarga.disconnect();
     aLaVista.disconnect();
-    [...temporizadores.keys()].forEach(terminar);
+    for (const contenedor of visibles) mostrarFoto(contenedor, 0);
   };
 }
 
