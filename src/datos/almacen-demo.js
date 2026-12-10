@@ -8,9 +8,19 @@
 
 import { CATALOGO_DEMO } from './catalogo-demo.js';
 
-const CLAVE = 'munay-demo-catalogo-v1';
+// En las vistas previas (compiladas en modo demo) existe una copia de lo
+// publicado en la web real (ver scripts/datos-publicados.mjs): se arranca
+// desde ahí. En la compu y en las pruebas automáticas no existe, y se usan
+// los datos de ejemplo.
+const copias = import.meta.glob('./catalogo-publicado.json', { eager: true, import: 'default' });
+const PUBLICADO = Object.values(copias)[0] ?? null;
+const INICIAL = PUBLICADO ?? CATALOGO_DEMO;
 
-/** Devuelve el catálogo guardado, o los datos de ejemplo si no hay nada. */
+// Clave distinta para cada punto de partida: si alguien abrió antes la vista
+// previa con los datos de ejemplo, no le quedan mezclados.
+const CLAVE = PUBLICADO ? 'munay-demo-publicado-v1' : 'munay-demo-catalogo-v1';
+
+/** Devuelve el catálogo guardado, o el inicial si no hay nada. */
 export function leerCatalogoDemo() {
   try {
     const guardado = localStorage.getItem(CLAVE);
@@ -18,7 +28,7 @@ export function leerCatalogoDemo() {
   } catch {
     // localStorage bloqueado o datos corruptos: se usan los de ejemplo.
   }
-  return structuredClone(CATALOGO_DEMO);
+  return structuredClone(INICIAL);
 }
 
 /**
@@ -35,7 +45,7 @@ export function guardarCatalogoDemo(catalogo) {
   }
 }
 
-/** Borra los cambios y vuelve a los datos de ejemplo originales. */
+/** Borra los cambios y vuelve al punto de partida (ejemplo o copia de lo publicado). */
 export function restablecerCatalogoDemo() {
   try {
     localStorage.removeItem(CLAVE);

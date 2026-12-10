@@ -1,6 +1,8 @@
 # Dependencias y build
 node_modules/
 dist/
+# Copia de lo publicado para las vistas previas (se genera al compilar en modo demo)
+src/datos/catalogo-publicado.json
 
 # Variables de entorno locales (contienen claves)
 .env

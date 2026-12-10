@@ -1,5 +1,31 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { copiarDatosPublicados } from './scripts/datos-publicados.mjs';
+
+/**
+ * Al compilar en modo demo (vistas previas de Cloudflare Pages), primero copia
+ * lo publicado en la web real, para que la prueba arranque igual que
+ * munaypiezas.com.ar (ver scripts/datos-publicados.mjs).
+ */
+function datosPublicadosEnDemo() {
+  let activo = false;
+  return {
+    name: 'munay:datos-publicados',
+    apply: 'build',
+    configResolved(config) {
+      activo = config.mode === 'demo';
+    },
+    async buildStart() {
+      if (!activo) return;
+      try {
+        const { productos } = await copiarDatosPublicados(fileURLToPath(new URL('.', import.meta.url)));
+        this.info(`Datos publicados copiados (${productos} productos).`);
+      } catch (error) {
+        this.warn(`No se pudieron copiar los datos publicados; se usan los de ejemplo. ${error.message}`);
+      }
+    },
+  };
+}
 
 /**
  * Configuración de Vite.
@@ -13,6 +39,7 @@ import { defineConfig } from 'vite';
  */
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
+  plugins: [datosPublicadosEnDemo()],
   server: {
     port: 5173,
     open: false,
