@@ -68,8 +68,14 @@ export function obtenerCatalogo() {
  * detrás, se consultan los datos al día: si algo cambió, se avisa con
  * `alActualizar` para volver a dibujar. Solo con Supabase (en el modo demo
  * los datos ya están en el navegador).
+ *
+ * La copia se usa solo si tiene menos de 24 horas: quien vuelve después de
+ * más tiempo espera los datos al día (como en la primera visita) y no ve
+ * nada viejo. La copia se renueva en cada visita.
  */
 const CLAVE_COPIA = 'munay-catalogo-v1';
+const CLAVE_FECHA = 'munay-catalogo-v1-fecha';
+const VIGENCIA_COPIA = 24 * 60 * 60 * 1000; // ms
 
 /**
  * @param {(catalogo: Object) => void} alActualizar  Recibe el catálogo al día
@@ -86,6 +92,7 @@ export async function obtenerCatalogoRapido(alActualizar) {
     const texto = JSON.stringify(crudo);
     try {
       localStorage.setItem(CLAVE_COPIA, texto);
+      localStorage.setItem(CLAVE_FECHA, String(Date.now()));
     } catch {
       // Sin espacio o navegación privada: se sigue sin copia.
     }
@@ -106,6 +113,8 @@ export async function obtenerCatalogoRapido(alActualizar) {
 
 function leerCopia() {
   try {
+    const fecha = Number(localStorage.getItem(CLAVE_FECHA));
+    if (!fecha || Date.now() - fecha > VIGENCIA_COPIA) return null;
     const texto = localStorage.getItem(CLAVE_COPIA);
     return texto ? { texto, crudo: JSON.parse(texto) } : null;
   } catch {
