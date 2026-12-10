@@ -17,6 +17,7 @@ import { opcionesCategoriasHtml } from '../utilidades/categorias.js';
 import { esWebp, LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
 import { productosDeCategoria } from '../utilidades/precios.js';
 import { ordenarProductos } from '../../js/servicios/orden-productos.js';
+import { supabaseConfigurado } from '../../js/servicios/supabase-cliente.js';
 import { esc } from '../../js/utilidades/html.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 
@@ -233,8 +234,11 @@ export async function vistaLista({ contenedor, repositorio }) {
  * (descarga cada foto, la achica y sube la miniatura en WebP).
  */
 function ofrecerMiniaturas(caja, productos, repositorio) {
+  // En el modo demo las fotos se guardan en el navegador, que tiene poco
+  // lugar: ahí solo se generan las que faltan, sin pasar las demás a WebP.
+  const pasarAWebp = supabaseConfigurado;
   const pendientes = productos.flatMap((p) => p.fotos
-    .filter((f) => f.url && (!f.urlMini || !esWebp(f.urlMini)))
+    .filter((f) => f.url && (!f.urlMini || (pasarAWebp && !esWebp(f.urlMini))))
     .map((f) => ({ producto: p, foto: f })));
   if (!pendientes.length) return;
 
