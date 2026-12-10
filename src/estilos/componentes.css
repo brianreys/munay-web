@@ -21,9 +21,11 @@
   transition: background var(--transicion), color var(--transicion), border-color var(--transicion);
 }
 
-.boton:hover {
-  border-color: var(--color-terracota);
-  background: var(--color-terracota);
+@media (hover: hover) {
+  .boton:hover {
+    border-color: var(--color-terracota);
+    background: var(--color-terracota);
+  }
 }
 
 .boton--contorno {
@@ -31,10 +33,12 @@
   color: var(--color-chocolate);
 }
 
-.boton--contorno:hover {
-  border-color: var(--color-chocolate);
-  background: var(--color-chocolate);
-  color: var(--color-beige);
+@media (hover: hover) {
+  .boton--contorno:hover {
+    border-color: var(--color-chocolate);
+    background: var(--color-chocolate);
+    color: var(--color-beige);
+  }
 }
 
 /* Sobre fotos (carrusel) */
@@ -44,10 +48,12 @@
   color: var(--color-chocolate);
 }
 
-.boton--claro:hover {
-  border-color: var(--color-beige);
-  background: transparent;
-  color: var(--color-beige);
+@media (hover: hover) {
+  .boton--claro:hover {
+    border-color: var(--color-beige);
+    background: transparent;
+    color: var(--color-beige);
+  }
 }
 
 .boton--ancho {
@@ -68,8 +74,10 @@
   transition: border-color var(--transicion), background var(--transicion), color var(--transicion);
 }
 
-.chip:hover {
-  border-color: var(--color-chocolate);
+@media (hover: hover) {
+  .chip:hover {
+    border-color: var(--color-chocolate);
+  }
 }
 
 .chip[aria-current='page'],
@@ -142,8 +150,10 @@
   transition: color var(--transicion), border-color var(--transicion);
 }
 
-.filtros__pestana:hover {
-  color: var(--color-texto);
+@media (hover: hover) {
+  .filtros__pestana:hover {
+    color: var(--color-texto);
+  }
 }
 
 .filtros__pestana[aria-current='page'] {
@@ -249,9 +259,14 @@
   transition: border-color var(--transicion);
 }
 
-.desplegable__boton:hover,
 .desplegable--abierto .desplegable__boton {
   border-color: var(--color-texto-suave);
+}
+
+@media (hover: hover) {
+  .desplegable__boton:hover {
+    border-color: var(--color-texto-suave);
+  }
 }
 
 .desplegable__boton svg {
@@ -399,8 +414,10 @@
 }
 
 /* Zoom suave al pasar el puntero, sobre la foto que se esté viendo */
-.tarjeta__enlace:hover .tarjeta__foto {
-  transform: scale(1.04);
+@media (hover: hover) {
+  .tarjeta__enlace:hover .tarjeta__foto {
+    transform: scale(1.04);
+  }
 }
 
 .tarjeta__sin-foto {
@@ -468,8 +485,10 @@
   transition: transform 0.6s ease;
 }
 
-a.seccion-tile:hover .seccion-tile__imagen {
-  transform: scale(1.04);
+@media (hover: hover) {
+  a.seccion-tile:hover .seccion-tile__imagen {
+    transform: scale(1.04);
+  }
 }
 
 .seccion-tile__texto {
@@ -558,8 +577,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
   color: var(--boton-letra);
 }
 
-.boton--portada:hover {
-  background: var(--boton-fondo-hover);
+@media (hover: hover) {
+  .boton--portada:hover {
+    background: var(--boton-fondo-hover);
+  }
 }
 
 .boton--portada:active {
@@ -587,8 +608,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
   transition: background var(--transicion);
 }
 
-.carrusel__flecha:hover {
-  background: rgb(99 56 44 / 0.6);
+@media (hover: hover) {
+  .carrusel__flecha:hover {
+    background: rgb(99 56 44 / 0.6);
+  }
 }
 
 .carrusel__flecha--anterior {
@@ -619,8 +642,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
   color: var(--color-texto-suave);
 }
 
-.migas a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  .migas a:hover {
+    text-decoration: underline;
+  }
 }
 
 /* En escritorio la galería se limita para que la foto entre completa en la
@@ -677,10 +702,16 @@ a.seccion-tile:hover .seccion-tile__imagen {
   object-fit: cover;
 }
 
-.galeria__miniatura:hover,
 .galeria__miniatura[aria-current='true'] {
   border-color: var(--color-chocolate);
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .galeria__miniatura:hover {
+    border-color: var(--color-chocolate);
+    opacity: 1;
+  }
 }
 
 .detalle__info {
@@ -776,8 +807,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
   transition: background var(--transicion);
 }
 
-.galeria__flecha:hover {
-  background: rgb(99 56 44 / 0.65);
+@media (hover: hover) {
+  .galeria__flecha:hover {
+    background: rgb(99 56 44 / 0.65);
+  }
 }
 
 .galeria__flecha--anterior {
@@ -812,8 +845,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
   cursor: pointer;
 }
 
-.boton-enlace:hover {
-  color: var(--color-terracota);
+@media (hover: hover) {
+  .boton-enlace:hover {
+    color: var(--color-terracota);
+  }
 }
 
 /* ----- Diálogo "¿Cómo querés consultar?" ----- */
@@ -1165,8 +1200,10 @@ a.seccion-tile:hover .seccion-tile__imagen {
   transition: box-shadow var(--transicion);
 }
 
-.muestra-color:hover {
-  box-shadow: 0 0 0 2px var(--color-fondo), 0 0 0 3px var(--color-beige-oscuro);
+@media (hover: hover) {
+  .muestra-color:hover {
+    box-shadow: 0 0 0 2px var(--color-fondo), 0 0 0 3px var(--color-beige-oscuro);
+  }
 }
 
 .muestra-color[aria-pressed='true'] {

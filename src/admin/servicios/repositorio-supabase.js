@@ -219,14 +219,22 @@ export async function guardarProducto(producto) {
   }
 }
 
-/** Agrega la miniatura a una foto ya guardada (fotos subidas antes de las miniaturas). */
+/**
+ * Agrega o reemplaza la miniatura de una foto ya guardada (fotos subidas
+ * antes de las miniaturas, o miniaturas en JPEG que se pasan a WebP). Si la
+ * anterior tenía otro nombre, se borra para no ocupar espacio.
+ */
 export async function guardarMiniatura(productoId, fotoId, archivo) {
   const ruta = `${productoId}/${fotoId}-mini.${extensionDe(archivo)}`;
+  const { data: anterior } = await supabase.from('fotos').select('ruta_mini').eq('id', fotoId).maybeSingle();
   const { error } = await supabase.storage
     .from(BUCKETS.productos)
     .upload(ruta, archivo, { contentType: archivo.type, cacheControl: '31536000', upsert: true });
   if (error) throw new Error(`No se pudo subir una miniatura: ${error.message}`);
   await ejecutar(supabase.from('fotos').update({ ruta_mini: ruta }).eq('id', fotoId));
+  if (anterior?.ruta_mini && anterior.ruta_mini !== ruta) {
+    await supabase.storage.from(BUCKETS.productos).remove([anterior.ruta_mini]);
+  }
 }
 
 /**

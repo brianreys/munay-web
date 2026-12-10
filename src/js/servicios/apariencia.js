@@ -186,7 +186,9 @@ export function aplicarColores(valores, raiz = document.documentElement) {
   else raiz.style.setProperty('--color-texto-suave', `color-mix(in srgb, ${colorTexto} 80%, ${colorFondo})`);
 
   cargarTipografia(tipografia);
-  raiz.style.setProperty('--fuente-texto', `'${tipografia}', system-ui, -apple-system, 'Segoe UI', sans-serif`);
+  // Jost tiene una letra de respaldo ajustada (ver base.css) para que el texto no salte al cargar.
+  const respaldo = tipografia === 'Jost' ? "'Jost respaldo', " : '';
+  raiz.style.setProperty('--fuente-texto', `'${tipografia}', ${respaldo}system-ui, -apple-system, 'Segoe UI', sans-serif`);
 
   // Fondo de cada sección. La letra de la sección sigue siendo la elegida,
   // salvo que no se lea sobre ese fondo: ahí se usa beige o chocolate.

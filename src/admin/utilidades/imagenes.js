@@ -2,9 +2,10 @@
  * Procesamiento de fotos en el navegador ANTES de subirlas.
  *
  * Las fotos del celular pesan 3–5 MB. Reducirlas a ~1400px y comprimirlas
- * (WebP, o JPEG si el navegador no sabe generar WebP, como Safari) deja
- * cada foto en ~100–200 KB: la web carga rápido y se cuida el espacio
- * gratuito de Supabase.
+ * en WebP deja cada foto en ~100–200 KB: la web carga rápido y se cuida el
+ * espacio gratuito de Supabase. Los navegadores que no saben generar WebP
+ * (Safari, en iPhone y Mac) usan un codificador propio que se descarga solo
+ * en ese caso; si fallara, queda JPEG.
  */
 
 const LADO_MAXIMO = 1400; // px del lado más largo
@@ -35,14 +36,33 @@ export async function optimizarImagen(archivo, ladoMaximo = LADO_MAXIMO) {
 }
 
 /**
- * Comprime lo dibujado en un canvas como WebP (o JPEG si el navegador no
- * sabe generar WebP: en ese caso devuelve PNG, que pesa mucho).
+ * Comprime lo dibujado en un canvas como WebP. El navegador lo hace solo si
+ * sabe (si no, devuelve PNG, que pesa mucho): en ese caso se usa el
+ * codificador propio y, si tampoco se puede, JPEG.
  * @param {HTMLCanvasElement} lienzo
  * @returns {Promise<Blob>}
  */
 export async function comprimirLienzo(lienzo) {
   const webp = await lienzoABlob(lienzo, 'image/webp');
-  return webp.type === 'image/webp' ? webp : lienzoABlob(lienzo, 'image/jpeg');
+  if (webp.type === 'image/webp') return webp;
+  try {
+    return await codificarWebp(lienzo);
+  } catch (error) {
+    console.warn('No se pudo generar WebP; se usa JPEG.', error);
+    return lienzoABlob(lienzo, 'image/jpeg');
+  }
+}
+
+async function codificarWebp(lienzo) {
+  const { default: encode } = await import('@jsquash/webp/encode.js');
+  const pixeles = lienzo.getContext('2d').getImageData(0, 0, lienzo.width, lienzo.height);
+  const datos = await encode(pixeles, { quality: CALIDAD * 100 });
+  return new Blob([datos], { type: 'image/webp' });
+}
+
+/** Indica si una foto guardada está en WebP (por su dirección). */
+export function esWebp(url) {
+  return /\.webp(\?|$)/i.test(url ?? '') || (url ?? '').startsWith('data:image/webp');
 }
 
 /** Extensión de archivo según el tipo de imagen. */

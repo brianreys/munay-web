@@ -59,6 +59,61 @@ export function obtenerCatalogo() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Copia en el navegador                                                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Para que las visitas que vuelven vean la web al instante, el último
+ * catálogo se guarda en el navegador. Al entrar se muestra esa copia y, por
+ * detrás, se consultan los datos al día: si algo cambió, se avisa con
+ * `alActualizar` para volver a dibujar. Solo con Supabase (en el modo demo
+ * los datos ya están en el navegador).
+ */
+const CLAVE_COPIA = 'munay-catalogo-v1';
+
+/**
+ * @param {(catalogo: Object) => void} alActualizar  Recibe el catálogo al día
+ *   cuando difiere de la copia que se mostró.
+ * @returns {Promise<Object>} El catálogo: la copia guardada si hay, si no el al día.
+ */
+export async function obtenerCatalogoRapido(alActualizar) {
+  if (!usarSupabase) return obtenerCatalogo();
+
+  const copia = leerCopia();
+  const alDia = (async () => {
+    const { cargarCatalogo } = await import('./proveedores/supabase.js');
+    const crudo = await cargarCatalogo();
+    const texto = JSON.stringify(crudo);
+    try {
+      localStorage.setItem(CLAVE_COPIA, texto);
+    } catch {
+      // Sin espacio o navegación privada: se sigue sin copia.
+    }
+    return { crudo, texto };
+  })();
+
+  if (!copia) return prepararCatalogo((await alDia).crudo);
+
+  alDia
+    .then(({ crudo, texto }) => {
+      if (texto !== copia.texto) alActualizar(prepararCatalogo(crudo));
+    })
+    .catch(() => {
+      // Sin conexión: queda la copia que ya se ve.
+    });
+  return prepararCatalogo(copia.crudo);
+}
+
+function leerCopia() {
+  try {
+    const texto = localStorage.getItem(CLAVE_COPIA);
+    return texto ? { texto, crudo: JSON.parse(texto) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Preparación de datos                                                       */
 /* -------------------------------------------------------------------------- */
 

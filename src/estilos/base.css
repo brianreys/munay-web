@@ -23,8 +23,8 @@
   --color-texto-suave: #7d5446;
 
   /* Tipografía */
-  --fuente-marca: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --fuente-texto: 'Jost', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fuente-marca: 'Cormorant Garamond', 'Cormorant respaldo', Georgia, 'Times New Roman', serif;
+  --fuente-texto: 'Jost', 'Jost respaldo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Espaciado y medidas */
   --ancho-maximo: 1200px;
@@ -166,6 +166,40 @@ html {
   padding: var(--espacio-seccion) var(--margen-lateral);
   text-align: center;
   color: var(--color-texto-suave);
+}
+
+/* Mientras cargan los datos, el encabezado guarda su lugar: si no, al
+   aparecer empujaría el contenido hacia abajo. */
+.encabezado:empty {
+  min-height: 64px;
+}
+
+/* Letras de respaldo con el mismo ancho que las de la marca: mientras se
+   descargan Jost y Cormorant, el texto ocupa casi lo mismo y no salta al
+   cambiar. Medido: Arial es un 5% más ancha que Jost; Georgia, un 32% más
+   ancha que Cormorant. */
+@font-face {
+  font-family: 'Jost respaldo';
+  src: local('Arial'), local('Helvetica');
+  size-adjust: 95%;
+}
+
+@font-face {
+  font-family: 'Cormorant respaldo';
+  src: local('Georgia'), local('Times New Roman');
+  size-adjust: 75.7%;
+}
+
+/* Al tocar en el celular: una respuesta leve (en lugar del resaltado azul). */
+@media (hover: none) {
+  :where(a, button, summary, [role='option']) {
+    transition: opacity 0.15s ease-out;
+  }
+
+  :where(a, button, summary, [role='option']):active {
+    opacity: 0.7;
+    transition-duration: 0s;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

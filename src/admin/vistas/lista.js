@@ -14,7 +14,7 @@
 
 import { mostrarAviso } from '../componentes/avisos.js';
 import { opcionesCategoriasHtml } from '../utilidades/categorias.js';
-import { LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
+import { esWebp, LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
 import { productosDeCategoria } from '../utilidades/precios.js';
 import { ordenarProductos } from '../../js/servicios/orden-productos.js';
 import { esc } from '../../js/utilidades/html.js';
@@ -228,18 +228,27 @@ export async function vistaLista({ contenedor, repositorio }) {
 
 /**
  * Las fotos subidas antes de que existieran las miniaturas no tienen versión
- * chica: las tarjetas de la web cargan la foto grande. Este aviso las genera
- * (descarga cada foto, la achica y sube la miniatura).
+ * chica: las tarjetas de la web cargan la foto grande. Y las miniaturas en
+ * JPEG pesan unas 3 veces más que en WebP. Este aviso las genera de nuevo
+ * (descarga cada foto, la achica y sube la miniatura en WebP).
  */
 function ofrecerMiniaturas(caja, productos, repositorio) {
-  const pendientes = productos.flatMap((p) => p.fotos.filter((f) => !f.urlMini && f.url).map((f) => ({ producto: p, foto: f })));
+  const pendientes = productos.flatMap((p) => p.fotos
+    .filter((f) => f.url && (!f.urlMini || !esWebp(f.urlMini)))
+    .map((f) => ({ producto: p, foto: f })));
   if (!pendientes.length) return;
+
+  const sinMiniatura = pendientes.filter(({ foto }) => !foto.urlMini).length;
+  const mensaje = sinMiniatura
+    ? `<strong>${sinMiniatura} ${sinMiniatura === 1 ? 'foto no tiene' : 'fotos no tienen'} miniatura.</strong>
+       Con miniatura, el catálogo carga mucho más rápido en el celular. Se hace una sola vez.`
+    : `<strong>${pendientes.length} ${pendientes.length === 1 ? 'miniatura está' : 'miniaturas están'} en JPEG.</strong>
+       Pasarlas a WebP las hace bastante más livianas y el catálogo carga más rápido en el celular. Se hace una sola vez.`;
 
   caja.innerHTML = `
     <div class="panel panel--aviso">
-      <p><strong>${pendientes.length} ${pendientes.length === 1 ? 'foto no tiene' : 'fotos no tienen'} miniatura.</strong>
-        Con miniatura, el catálogo carga mucho más rápido en el celular. Se hace una sola vez.</p>
-      <button type="button" class="boton boton--chico" data-generar>Generar miniaturas</button>
+      <p>${mensaje}</p>
+      <button type="button" class="boton boton--chico" data-generar>${sinMiniatura ? 'Generar miniaturas' : 'Pasar a WebP'}</button>
       <p class="panel__ayuda" data-progreso role="status"></p>
     </div>`;
 
@@ -262,7 +271,7 @@ function ofrecerMiniaturas(caja, productos, repositorio) {
     }
     if (!fallidas) {
       caja.innerHTML = '';
-      mostrarAviso(`Listo: ${hechas} miniaturas generadas.`);
+      mostrarAviso(`Listo: ${hechas} miniaturas ${sinMiniatura ? 'generadas' : 'pasadas a WebP'}.`);
     } else {
       progreso.textContent = `Se generaron ${hechas}. ${fallidas} no se pudieron: probá de nuevo más tarde.`;
       boton.disabled = false;

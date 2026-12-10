@@ -12,31 +12,46 @@ import { renderEncabezado } from './js/componentes/encabezado.js';
 import { renderPie } from './js/componentes/pie.js';
 import { iniciarRouter } from './js/router.js';
 import { aplicarColores, aplicarColoresRecordados, recordarColores } from './js/servicios/apariencia.js';
-import { obtenerCatalogo } from './js/servicios/catalogo.js';
+import { obtenerCatalogoRapido } from './js/servicios/catalogo.js';
 
 const contenedor = document.getElementById('contenido');
 
 async function iniciar() {
   // Colores de la última visita mientras llegan los datos (evita un parpadeo).
   aplicarColoresRecordados();
-
-  // El pie no depende de los datos: se muestra enseguida.
-  renderPie(document.getElementById('pie'));
-
+  conectarAntes();
   await cargar();
+}
+
+/**
+ * Abre la conexión con Supabase mientras se descarga el resto del código:
+ * los datos y las fotos llegan antes.
+ */
+function conectarAntes() {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  if (!url) return;
+  const enlace = document.createElement('link');
+  enlace.rel = 'preconnect';
+  enlace.href = new URL(url).origin;
+  enlace.crossOrigin = '';
+  document.head.append(enlace);
 }
 
 /** Carga el catálogo y arranca la web. Si falla, ofrece reintentar. */
 async function cargar() {
   try {
-    const catalogo = await obtenerCatalogo();
+    const catalogo = await obtenerCatalogoRapido((alDia) => actualizar(catalogo, alDia));
     aplicarColores(catalogo.ajustes);
     recordarColores(catalogo.ajustes);
     renderEncabezado(document.getElementById('encabezado'), catalogo);
     iniciarAvisoConsulta();
     iniciarRouter({ contenedor, catalogo });
+    // El pie aparece junto con el contenido: si se mostrara antes, al llegar
+    // los productos saltaría hacia abajo.
+    renderPie(document.getElementById('pie'));
   } catch (error) {
     console.error('No se pudo cargar el catálogo:', error);
+    renderPie(document.getElementById('pie'));
     contenedor.innerHTML = `
       <section class="seccion contenedor vacio">
         <h1 class="seccion__titulo">No pudimos cargar el catálogo</h1>
@@ -50,6 +65,22 @@ async function cargar() {
       cargar();
     });
   }
+}
+
+/**
+ * Llegaron datos más nuevos que la copia guardada que se está mostrando:
+ * se vuelve a dibujar la página actual (en la misma posición). Si cambió el
+ * menú de categorías, se recarga la web entera.
+ */
+function actualizar(catalogo, alDia) {
+  aplicarColores(alDia.ajustes);
+  recordarColores(alDia.ajustes);
+  if (JSON.stringify(alDia.categorias) !== JSON.stringify(catalogo.categorias)) {
+    window.location.reload();
+    return;
+  }
+  Object.assign(catalogo, alDia);
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 iniciar();

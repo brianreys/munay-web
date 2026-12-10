@@ -40,6 +40,9 @@ function datosPublicadosEnDemo() {
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [datosPublicadosEnDemo()],
+  // El codificador WebP (solo lo usa el panel, ver admin/utilidades/imagenes.js)
+  // trae su propio archivo .wasm: Vite no lo tiene que preparar de antemano.
+  optimizeDeps: { exclude: ['@jsquash/webp'] },
   server: {
     port: 5173,
     open: false,

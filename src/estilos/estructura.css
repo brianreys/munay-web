@@ -61,8 +61,10 @@
   line-height: 1;
 }
 
-.encabezado__social:hover {
-  opacity: 0.7;
+@media (hover: hover) {
+  .encabezado__social:hover {
+    opacity: 0.7;
+  }
 }
 
 .encabezado__boton-menu {
@@ -142,11 +144,16 @@
   transition: border-color var(--transicion);
 }
 
-.navegacion__lista > li > a:hover,
 .navegacion__lista > li > a[aria-current='page'],
-.navegacion__desplegar:hover,
 .navegacion__desplegar[aria-current='page'] {
   border-color: currentColor;
+}
+
+@media (hover: hover) {
+  .navegacion__lista > li > a:hover,
+  .navegacion__desplegar:hover {
+    border-color: currentColor;
+  }
 }
 
 /* Flechita de los desplegables: gira al abrir */
@@ -228,9 +235,11 @@
   color: var(--color-texto-suave);
 }
 
-.submenu a:hover,
-.submenu__categoria:hover {
-  color: var(--color-terracota);
+@media (hover: hover) {
+  .submenu a:hover,
+  .submenu__categoria:hover {
+    color: var(--color-terracota);
+  }
 }
 
 /* ----- Encabezado en una fila (escritorio) -----
@@ -667,9 +676,11 @@
   font-size: 0.95rem;
 }
 
-.pie__lista a:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+@media (hover: hover) {
+  .pie__lista a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 
 .pie__contacto {
