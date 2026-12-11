@@ -58,6 +58,7 @@ export function iniciarRouter({ contenedor, catalogo }) {
   let esPrimeraCarga = true;
   let entradaActual = null; // número de la entrada del historial que se está mostrando
   let hashAnterior = null;
+  let vistaMostrada = null; // para no hacer el fundido dentro de una misma página
   /** Por entrada del historial: { posicion, estado }. */
   const memoria = new Map();
 
@@ -93,6 +94,11 @@ export function iniciarRouter({ contenedor, catalogo }) {
 
     const anterior = hashAnterior;
     hashAnterior = hash || '#/';
+    const vistaNueva = coincidencia?.vista ?? vistaNoEncontrado;
+    // Cambiar de categoría (o redibujar la misma página) no es cambiar de
+    // página: la grilla cambia directo, sin fundir toda la pantalla.
+    const mismaPagina = vistaNueva === vistaMostrada && vistaNueva !== vistaProducto;
+    vistaMostrada = vistaNueva;
 
     const dibujar = () => {
       limpiarVistaAnterior?.();
@@ -118,7 +124,7 @@ export function iniciarRouter({ contenedor, catalogo }) {
       if (!esPrimeraCarga) contenedor.focus({ preventScroll: true });
     };
 
-    if (esPrimeraCarga) dibujar();
+    if (esPrimeraCarga || mismaPagina) dibujar();
     else conTransicion(dibujar, anterior);
     esPrimeraCarga = false;
   }
