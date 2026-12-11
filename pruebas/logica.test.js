@@ -193,7 +193,7 @@ describe('Sobre Munay', () => {
 
   it('lee lo guardado en ajustes (JSON o texto)', () => {
     const valor = {
-      sobretitulo: '', titulo: 'Quiénes somos', texto: '<p>Hola</p>',
+      activa: false, sobretitulo: '', titulo: 'Quiénes somos', texto: '<p>Hola</p>',
       ruta: 'sobre/foto.webp', rutaMovil: 'sobre/foto-movil.webp', posicion: 'fondo', alineacionTitulo: 'centro', fotoPara: 'fondo',
     };
     expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor }])).toEqual(valor);
@@ -203,7 +203,7 @@ describe('Sobre Munay', () => {
   it('lo guardado antes de poder elegir la ubicación queda con la foto a la izquierda', () => {
     const viejo = { sobretitulo: '', titulo: 'Sobre Munay', texto: '', ruta: 'sobre/foto.webp' };
     expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor: viejo }])).toMatchObject({
-      posicion: 'izquierda', rutaMovil: null, fotoPara: null,
+      activa: true, posicion: 'izquierda', rutaMovil: null, fotoPara: null,
     });
     expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor: { ...viejo, posicion: 'arriba' } }]).posicion).toBe('izquierda');
   });

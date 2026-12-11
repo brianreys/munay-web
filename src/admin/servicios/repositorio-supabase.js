@@ -550,7 +550,7 @@ async function subirFotoSobre(archivo, prefijo) {
  * si ya no se usan.
  */
 export async function guardarSobre({
-  sobretitulo, titulo, texto, posicion = 'izquierda', alineacionTitulo = 'izquierda', fotoPara = null,
+  activa = true, sobretitulo, titulo, texto, posicion = 'izquierda', alineacionTitulo = 'izquierda', fotoPara = null,
   ruta = null, archivo = null, rutaMovil = null, archivoMovil = null,
 }) {
   const previa = await obtenerSobre();
@@ -561,6 +561,7 @@ export async function guardarSobre({
     supabase.from('ajustes').upsert({
       clave: CLAVE_SOBRE,
       valor: {
+        activa: activa !== false,
         sobretitulo: sobretitulo.trim(),
         titulo: titulo.trim(),
         texto: limpiarHtml(texto),

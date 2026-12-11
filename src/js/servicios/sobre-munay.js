@@ -31,6 +31,8 @@ export const POSICIONES_SOBRE = ['izquierda', 'derecha', 'fondo'];
 
 /** Contenido inicial, con los textos de config.js. */
 export const SOBRE_PREDETERMINADO = {
+  /** false = la sección no se muestra en la web (ni foto ni texto). */
+  activa: true,
   sobretitulo: 'Nuestra historia',
   titulo: SOBRE_MUNAY.titulo,
   texto: SOBRE_MUNAY.parrafos.map((p) => `<p style="text-align: center">${esc(p)}</p>`).join(''),
@@ -45,7 +47,7 @@ export const SOBRE_PREDETERMINADO = {
 
 /**
  * Lee la sección guardada en `ajustes` ({ clave, valor }).
- * @returns {{ sobretitulo: string, titulo: string, texto: string, ruta: string|null,
+ * @returns {{ activa: boolean, sobretitulo: string, titulo: string, texto: string, ruta: string|null,
  *   rutaMovil: string|null, posicion: string, alineacionTitulo: string, fotoPara: string|null }}
  */
 export function sobreDesdeFilas(filas = []) {
@@ -60,6 +62,7 @@ export function sobreDesdeFilas(filas = []) {
   }
   if (!valor || typeof valor !== 'object') return { ...SOBRE_PREDETERMINADO };
   return {
+    activa: valor.activa !== false,
     sobretitulo: typeof valor.sobretitulo === 'string' ? valor.sobretitulo : SOBRE_PREDETERMINADO.sobretitulo,
     titulo: typeof valor.titulo === 'string' ? valor.titulo : SOBRE_PREDETERMINADO.titulo,
     texto: typeof valor.texto === 'string' ? valor.texto : SOBRE_PREDETERMINADO.texto,

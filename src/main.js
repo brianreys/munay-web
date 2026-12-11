@@ -65,7 +65,7 @@ async function cargar() {
     iniciarRouter({ contenedor, catalogo });
     // El pie aparece junto con el contenido: si se mostrara antes, al llegar
     // los productos saltaría hacia abajo.
-    renderPie(document.getElementById('pie'));
+    renderPie(document.getElementById('pie'), { conSobre: catalogo.sobre?.activa !== false });
   } catch (error) {
     console.error('No se pudo cargar el catálogo:', error);
     renderPie(document.getElementById('pie'));

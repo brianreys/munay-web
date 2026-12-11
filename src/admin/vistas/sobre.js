@@ -85,6 +85,14 @@ export async function vistaSobre({ contenedor, repositorio }) {
 
       <div class="editor__errores" role="alert" tabindex="-1" hidden data-errores></div>
 
+      <section class="panel" aria-label="Mostrar la sección">
+        <label class="interruptor">
+          <input type="checkbox" data-activa ${borrador.activa !== false ? 'checked' : ''} />
+          <span class="interruptor__texto">Activa (se muestra en la web)</span>
+        </label>
+        <p class="panel__ayuda">Desactivada no se ve ni la foto ni el texto: después de los productos destacados sigue directo "¿Te gustó alguna pieza?".</p>
+      </section>
+
       <section class="panel" aria-labelledby="titulo-sobre-texto">
         <h2 class="panel__titulo" id="titulo-sobre-texto">Texto</h2>
         <label class="campo">
@@ -386,6 +394,11 @@ export async function vistaSobre({ contenedor, repositorio }) {
   }, { signal });
 
   formulario.addEventListener('change', (e) => {
+    if ('activa' in e.target.dataset) {
+      borrador.activa = e.target.checked;
+      marcarModificado();
+      return;
+    }
     if ('subir' in e.target.dataset) {
       const [archivo] = e.target.files;
       e.target.value = '';

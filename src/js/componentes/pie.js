@@ -6,8 +6,11 @@ import { SITIO } from '../../config.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { ICONOS } from './iconos.js';
 
-/** @param {HTMLElement} elemento */
-export function renderPie(elemento) {
+/**
+ * @param {HTMLElement} elemento
+ * @param {{ conSobre?: boolean }} [opciones]  conSobre: false si "Sobre Munay" está desactivada
+ */
+export function renderPie(elemento, { conSobre = true } = {}) {
   const anio = new Date().getFullYear();
 
   elemento.innerHTML = `
@@ -22,7 +25,7 @@ export function renderPie(elemento) {
         <ul class="pie__lista">
           <li><a href="#/">Inicio</a></li>
           <li><a href="#/productos">Productos</a></li>
-          <li><a href="#/sobre-munay">Sobre Munay</a></li>
+          ${conSobre ? '<li><a href="#/sobre-munay">Sobre Munay</a></li>' : ''}
         </ul>
       </nav>
 

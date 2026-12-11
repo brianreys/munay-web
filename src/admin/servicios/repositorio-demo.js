@@ -376,13 +376,14 @@ export async function obtenerSobre() {
 }
 
 export async function guardarSobre({
-  sobretitulo, titulo, texto, posicion = 'izquierda', alineacionTitulo = 'izquierda', fotoPara = null,
+  activa = true, sobretitulo, titulo, texto, posicion = 'izquierda', alineacionTitulo = 'izquierda', fotoPara = null,
   ruta = null, url = null, archivo = null, rutaMovil = null, urlMovil = null, archivoMovil = null,
 }) {
   // En el modo demo las fotos se guardan como texto "data:" (no hay archivos).
   const rutaFinal = archivo ? 'sobre-demo' : ruta;
   const conMovil = Boolean(rutaFinal) && Boolean(archivoMovil || rutaMovil);
   const sobre = {
+    activa: activa !== false,
     sobretitulo: sobretitulo.trim(),
     titulo: titulo.trim(),
     texto: limpiarHtml(texto),
