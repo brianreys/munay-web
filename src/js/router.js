@@ -21,7 +21,7 @@ import { vistaCatalogo } from './vistas/catalogo.js';
 import { vistaConsulta } from './vistas/consulta.js';
 import { vistaInicio } from './vistas/inicio.js';
 import { vistaNoEncontrado } from './vistas/no-encontrado.js';
-import { vistaProducto } from './vistas/producto.js';
+import { fotoPrincipalVisible, vistaProducto } from './vistas/producto.js';
 import { prefiereMenosMovimiento } from './utilidades/html.js';
 
 /**
@@ -180,7 +180,7 @@ function conTransicion(dibujar, anterior) {
     if (origen) origen.style.viewTransitionName = '';
     dibujar();
     destino = origen
-      ? document.querySelector('[data-foto-principal]')
+      ? fotoPrincipalVisible()
       : fotoDeTarjetaQueVuelve(anterior);
     if (destino) destino.style.viewTransitionName = NOMBRE_FOTO;
   });

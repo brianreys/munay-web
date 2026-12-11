@@ -64,6 +64,10 @@ export function vistaProducto(contexto) {
   const info = contenedor.querySelector('[data-info]');
   const barra = contenedor.querySelector('[data-barra-producto]');
 
+  // Interacciones (se desconectan al salir de la página con `control.abort()`).
+  const control = new AbortController();
+  const { signal } = control;
+
   // En celular, mientras los botones de consulta todavía están más abajo (fuera
   // de la pantalla), aparece una barra fija abajo con el precio y el botón de
   // WhatsApp. Una vez que se los pasó bajando, no vuelve (abajo queda la barra
@@ -93,8 +97,26 @@ export function vistaProducto(contexto) {
     info.innerHTML = infoHtml(producto, variante);
     barra.innerHTML = barraProductoHtml(producto, variante);
     requestAnimationFrame(vigilarBotones);
-    const principal = galeria.querySelector('[data-foto-principal]');
+    const principal = fotoPrincipalVisible(galeria);
     if (principal) ponerFoto(principal, fotos[0]);
+    conectarCarrusel();
+  }
+
+  // Celular: carrusel que se desliza con el dedo; el "1 / 3" de abajo sigue
+  // a la foto que quedó a la vista.
+  function conectarCarrusel() {
+    const carrusel = galeria.querySelector('[data-carrusel]');
+    if (!carrusel) return;
+    const contador = galeria.querySelector('[data-contador]');
+    carrusel.addEventListener('scroll', () => {
+      const diapositivas = [...carrusel.children];
+      const cerca = diapositivas.reduce((mejor, d, i) =>
+        (Math.abs(d.offsetLeft - carrusel.scrollLeft) < Math.abs(diapositivas[mejor].offsetLeft - carrusel.scrollLeft) ? i : mejor), 0);
+      if (cerca !== fotoActual) {
+        fotoActual = cerca;
+        contador.textContent = `${cerca + 1} / ${fotos.length}`;
+      }
+    }, { signal, passive: true });
   }
   pintar();
 
@@ -103,6 +125,12 @@ export function vistaProducto(contexto) {
     if (fotos.length < 2) return;
     fotoActual = (indice + fotos.length) % fotos.length;
     const foto = fotos[fotoActual];
+    const carrusel = galeria.querySelector('[data-carrusel]');
+    if (carrusel?.getClientRects().length) {
+      carrusel.scrollTo({ left: carrusel.children[fotoActual].offsetLeft });
+      galeria.querySelector('[data-contador]').textContent = `${fotoActual + 1} / ${fotos.length}`;
+      return;
+    }
     ponerFoto(galeria.querySelector('[data-foto-principal]'), foto);
     galeria.querySelector('[data-posicion]').textContent = `${fotoActual + 1} / ${fotos.length}`;
     galeria.querySelectorAll('[data-miniatura]').forEach((boton, i) => {
@@ -113,9 +141,6 @@ export function vistaProducto(contexto) {
     });
   }
 
-  // Interacciones (se desconectan al salir de la página con `control.abort()`).
-  const control = new AbortController();
-  const { signal } = control;
   window.addEventListener('scroll', vigilarBotones, { signal, passive: true });
   window.addEventListener('resize', vigilarBotones, { signal, passive: true });
 
@@ -146,6 +171,11 @@ export function vistaProducto(contexto) {
     const flecha = evento.target.closest('[data-foto-ir]');
     if (flecha) {
       mostrarFoto(fotoActual + Number(flecha.dataset.fotoIr));
+      return;
+    }
+    const diapositiva = evento.target.closest('[data-diapositiva]');
+    if (diapositiva) {
+      abrirVisorDeFotos(fotos, Number(diapositiva.dataset.diapositiva), mostrarFoto);
       return;
     }
     if (evento.target.closest('[data-foto-principal]')) {
@@ -245,7 +275,22 @@ function galeriaHtml(fotos) {
        <span class="galeria__posicion" data-posicion aria-live="polite">1 / ${fotos.length}</span>`
     : '';
 
+  // Celular: todas las fotos en fila, se pasan deslizando (la siguiente se
+  // asoma a la derecha), sin flechas ni miniaturas. En la compu no se muestra.
+  const carrusel = fotos.length > 1
+    ? `<div class="galeria__carrusel" data-carrusel>
+        ${fotos.map((foto, i) => `
+          <button type="button" class="galeria__diapositiva" data-diapositiva="${i}" aria-label="Ver foto ${i + 1} más grande">
+            ${i === 0
+              ? `<img src="${esc(foto.urlMini ?? foto.url)}" alt="${esc(foto.alt)}" data-foto-principal />`
+              : `<img src="${esc(foto.url)}" alt="${esc(foto.alt)}" loading="lazy" decoding="async" />`}
+          </button>`).join('')}
+      </div>
+      <p class="galeria__contador" data-contador aria-live="polite">1 / ${fotos.length}</p>`
+    : '';
+
   return `
+    ${carrusel}
     <div class="galeria__principal" ${fotos.length > 1 ? 'tabindex="0" aria-label="Fotos del producto: usá las flechas para cambiar"' : ''}>
       <img src="${esc(fotos[0].urlMini ?? fotos[0].url)}" alt="${esc(fotos[0].alt)}" data-foto-principal title="Ver más grande" />
       ${controles}
@@ -344,6 +389,11 @@ function infoHtml(producto, variante) {
  * primero la miniatura (ya bajada en el catálogo, aparece al instante) y,
  * cuando la grande terminó de bajar, la reemplaza.
  */
+/** La foto principal que se ve: la del carrusel (celular) o la grande (compu). */
+export function fotoPrincipalVisible(raiz = document) {
+  return [...raiz.querySelectorAll('[data-foto-principal]')].find((img) => img.getClientRects().length) ?? null;
+}
+
 function ponerFoto(img, foto) {
   img.alt = foto.alt;
   img.dataset.grande = foto.url;
