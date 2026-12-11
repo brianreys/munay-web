@@ -69,7 +69,7 @@ export function vistaProducto(contexto) {
   const { signal } = control;
 
   // En celular, mientras los botones de consulta todavía están más abajo (fuera
-  // de la pantalla), aparece una barra fija abajo con el precio y el botón de
+  // de la pantalla o cortados por el borde), aparece una barra fija abajo con el precio y el botón de
   // WhatsApp. Una vez que se los pasó bajando, no vuelve (abajo queda la barra
   // de "Tu consulta", si hay piezas).
   // Al entrar a la página la barra llega junto con todo lo demás; solo se
@@ -79,7 +79,8 @@ export function vistaProducto(contexto) {
   let primeraVez = true;
   function vigilarBotones(evento) {
     const botones = info.querySelector('[data-acciones]');
-    const todaviaAbajo = Boolean(botones) && botones.getBoundingClientRect().top > window.innerHeight;
+    // Mientras los botones no se vean completos (aunque se asomen), va la barra.
+    const todaviaAbajo = Boolean(botones) && botones.getBoundingClientRect().bottom > window.innerHeight;
     if (barra.hidden !== !todaviaAbajo) {
       barra.classList.toggle('barra-producto--desliza', evento?.type === 'scroll' && !primeraVez);
       barra.hidden = !todaviaAbajo;
