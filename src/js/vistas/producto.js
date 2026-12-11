@@ -68,10 +68,19 @@ export function vistaProducto(contexto) {
   // de la pantalla), aparece una barra fija abajo con el precio y el botón de
   // WhatsApp. Una vez que se los pasó bajando, no vuelve (abajo queda la barra
   // de "Tu consulta", si hay piezas).
-  function vigilarBotones() {
+  // Al entrar a la página la barra llega junto con todo lo demás; solo se
+  // desliza desde abajo cuando aparece al hacer scroll.
+  // La primera vez se calcula después de que la página subió al principio
+  // (antes, la posición todavía es la de la página anterior).
+  let primeraVez = true;
+  function vigilarBotones(evento) {
     const botones = info.querySelector('[data-acciones]');
     const todaviaAbajo = Boolean(botones) && botones.getBoundingClientRect().top > window.innerHeight;
-    if (barra.hidden !== !todaviaAbajo) barra.hidden = !todaviaAbajo;
+    if (barra.hidden !== !todaviaAbajo) {
+      barra.classList.toggle('barra-producto--desliza', evento?.type === 'scroll' && !primeraVez);
+      barra.hidden = !todaviaAbajo;
+    }
+    primeraVez = false;
     document.body.classList.toggle('con-barra-producto', todaviaAbajo);
   }
   let fotos = [];
@@ -83,8 +92,7 @@ export function vistaProducto(contexto) {
     galeria.innerHTML = galeriaHtml(fotos);
     info.innerHTML = infoHtml(producto, variante);
     barra.innerHTML = barraProductoHtml(producto, variante);
-    vigilarBotones();
-    requestAnimationFrame(vigilarBotones); // por si la página se acomoda después de dibujarse
+    requestAnimationFrame(vigilarBotones);
     const principal = galeria.querySelector('[data-foto-principal]');
     if (principal) ponerFoto(principal, fotos[0]);
   }

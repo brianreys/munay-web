@@ -811,7 +811,7 @@
 @media (max-width: 760px) {
   .detalle {
     grid-template-columns: 1fr;
-    padding-top: 20px;
+    padding-top: 12px;
   }
 
   /* En celular el nombre va arriba de la foto: los datos del producto pasan
@@ -826,17 +826,27 @@
 
   .migas {
     order: -2;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
   }
 
   .detalle__nombre {
     order: -1;
-    margin-bottom: 16px;
+    margin-bottom: 12px;
     font-size: 1.5625rem; /* 25px */
   }
 
   .detalle__galeria {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
+  }
+
+  /* Menos aire entre precio, variantes y botones: así, en la mayoría de los
+     productos, los botones se ven sin bajar. */
+  .variantes {
+    margin-top: 20px;
+  }
+
+  .detalle__acciones {
+    margin-top: 20px;
   }
 }
 
@@ -932,6 +942,9 @@
     padding: 10px var(--margen-lateral) calc(10px + env(safe-area-inset-bottom));
     background: var(--color-fondo);
     box-shadow: 0 -2px 16px rgb(40 20 14 / 0.12);
+  }
+
+  .barra-producto--desliza:not([hidden]) {
     animation: barra-producto-entra 0.25s var(--curva);
   }
 
