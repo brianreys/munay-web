@@ -103,8 +103,7 @@ export function vistaProducto(contexto) {
     conectarCarrusel();
   }
 
-  // Celular: carrusel que se desliza con el dedo; el "1 / 3" de abajo sigue
-  // a la foto que quedó a la vista.
+  // Carrusel: el "1 / 3" de abajo sigue a la foto que quedó a la vista.
   function conectarCarrusel() {
     const carrusel = galeria.querySelector('[data-carrusel]');
     if (!carrusel) return;
@@ -117,6 +116,10 @@ export function vistaProducto(contexto) {
         fotoActual = cerca;
         contador.textContent = `${cerca + 1} / ${fotos.length}`;
       }
+      // Flechas de abajo (compu): se apagan en la primera y en la última foto.
+      const fin = carrusel.scrollWidth - carrusel.clientWidth - 2;
+      galeria.querySelector('[data-carrusel-ir="-1"]').disabled = carrusel.scrollLeft <= 2;
+      galeria.querySelector('[data-carrusel-ir="1"]').disabled = carrusel.scrollLeft >= fin;
     }, { signal, passive: true });
   }
   pintar();
@@ -128,7 +131,7 @@ export function vistaProducto(contexto) {
     const foto = fotos[fotoActual];
     const carrusel = galeria.querySelector('[data-carrusel]');
     if (carrusel?.getClientRects().length) {
-      carrusel.scrollTo({ left: carrusel.children[fotoActual].offsetLeft });
+      carrusel.scrollTo({ left: carrusel.children[fotoActual].offsetLeft, behavior: prefiereMenosMovimiento() ? 'auto' : 'smooth' });
       galeria.querySelector('[data-contador]').textContent = `${fotoActual + 1} / ${fotos.length}`;
       return;
     }
@@ -172,6 +175,12 @@ export function vistaProducto(contexto) {
     const flecha = evento.target.closest('[data-foto-ir]');
     if (flecha) {
       mostrarFoto(fotoActual + Number(flecha.dataset.fotoIr));
+      return;
+    }
+    const irCarrusel = evento.target.closest('[data-carrusel-ir]');
+    if (irCarrusel) {
+      const destino = Math.min(Math.max(fotoActual + Number(irCarrusel.dataset.carruselIr), 0), fotos.length - 1);
+      mostrarFoto(destino);
       return;
     }
     const diapositiva = evento.target.closest('[data-diapositiva]');
@@ -276,8 +285,9 @@ function galeriaHtml(fotos) {
        <span class="galeria__posicion" data-posicion aria-live="polite">1 / ${fotos.length}</span>`
     : '';
 
-  // Celular: todas las fotos en fila, se pasan deslizando (la siguiente se
-  // asoma a la derecha), sin flechas ni miniaturas. En la compu no se muestra.
+  // Todas las fotos en fila; la siguiente se asoma a la derecha. En celular se
+  // pasan deslizando; en la compu también con el trackpad o con las flechas de
+  // abajo (fuera de la foto). Sin miniaturas.
   const carrusel = fotos.length > 1
     ? `<div class="galeria__carrusel" data-carrusel>
         ${fotos.map((foto, i) => `
@@ -287,7 +297,13 @@ function galeriaHtml(fotos) {
               : `<img src="${esc(foto.url)}" alt="${esc(foto.alt)}" loading="lazy" decoding="async" />`}
           </button>`).join('')}
       </div>
-      <p class="galeria__contador" data-contador aria-live="polite">1 / ${fotos.length}</p>`
+      <div class="galeria__pie">
+        <p class="galeria__contador" data-contador aria-live="polite">1 / ${fotos.length}</p>
+        <div class="galeria__flechas">
+          <button type="button" class="galeria__flecha-pie" data-carrusel-ir="-1" aria-label="Foto anterior" disabled>${ICONOS.flechaIzquierda}</button>
+          <button type="button" class="galeria__flecha-pie" data-carrusel-ir="1" aria-label="Foto siguiente">${ICONOS.flechaDerecha}</button>
+        </div>
+      </div>`
     : '';
 
   return `
