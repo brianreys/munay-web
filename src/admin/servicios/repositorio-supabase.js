@@ -28,6 +28,7 @@ import { CLAVE_SOBRE, sobreDesdeFilas } from '../../js/servicios/sobre-munay.js'
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { BUCKETS, supabase, urlPublica } from '../../js/servicios/supabase-cliente.js';
 import { extensionDe } from '../utilidades/imagenes.js';
+import { CLAVE_ENLACES_ANTERIORES, enlacesDesdeFilas } from '../../js/servicios/enlaces-anteriores.js';
 
 export const modo = 'supabase';
 
@@ -424,6 +425,30 @@ export async function guardarOrden({ productos, destacados }) {
     destacados && { clave: CLAVE_ORDEN_DESTACADOS, valor: destacados },
   ].filter(Boolean).map((f) => ({ ...f, actualizado_en: new Date().toISOString() }));
   if (filas.length) await ejecutar(supabase.from('ajustes').upsert(filas));
+}
+
+/**
+ * Cambia el enlace (slug) de varios productos. Primero anota los enlaces
+ * viejos (así, aunque algo falle a mitad de camino, ningún link compartido
+ * deja de funcionar) y después cambia los productos uno por uno.
+ * @param {{ id: string, slugViejo: string, slugNuevo: string }[]} cambios
+ */
+export async function cambiarEnlaces(cambios) {
+  const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_ENLACES_ANTERIORES);
+  if (error) throw traducirError(error);
+  const anteriores = enlacesDesdeFilas(data);
+  for (const { id, slugViejo, slugNuevo } of cambios) {
+    anteriores[slugViejo] = id;
+    delete anteriores[slugNuevo];
+  }
+  await ejecutar(supabase.from('ajustes').upsert({
+    clave: CLAVE_ENLACES_ANTERIORES,
+    valor: anteriores,
+    actualizado_en: new Date().toISOString(),
+  }));
+  for (const { id, slugNuevo } of cambios) {
+    await ejecutar(supabase.from('productos').update({ slug: slugNuevo }).eq('id', id));
+  }
 }
 
 /** Colores agregados con "+" en la pestaña Colores (fila 'paleta' de ajustes). */

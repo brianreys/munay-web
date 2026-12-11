@@ -51,3 +51,16 @@ Lo que cambia en el modelo:
 - Búsqueda por nombre.
 - Feed de Instagram en la home.
 - Página de preguntas frecuentes (envíos, cuidados de las piezas).
+
+## 📌 Para más adelante (revisión de diciembre 2026)
+
+Propuestas de la revisión de la web que quedaron en espera:
+
+- **Información de compra en cada producto:** desplegables "Envíos", "Medios de pago" y "Cuidados de la pieza", cargados una vez desde el panel y visibles en todos los productos.
+- **Pie de página más completo:** envíos, medios de pago, desde dónde se envía y cuidados.
+- **Cada producto con su propia página real (Google y vista previa al compartir):** direcciones sin `#` (`/producto/collar-cordon-agata-negra`), una página generada por producto con su foto, nombre y precio, mapa del sitio y datos de producto para Google. Implica que la web se vuelva a publicar sola al cambiar algo en el panel. Es el cambio más grande: se deja para cuando se quiera apostar a aparecer en Google.
+
+Para revisar (fotografía, no es código):
+
+- **Fondos de foto mezclados:** madera, mármol y busto se ven desparejos juntos en la grilla. Idea: un mismo fondo por categoría.
+- **Portada:** la foto principal corta la parte de arriba del collar en la compu. Una foto con más aire arriba, o reencuadrarla con el recorte del panel.

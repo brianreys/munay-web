@@ -410,6 +410,20 @@ export async function guardarOrden({ productos, destacados }) {
   ]));
 }
 
+export async function cambiarEnlaces(cambios) {
+  const enlacesAnteriores = { ...(datos.enlacesAnteriores ?? {}) };
+  for (const { id, slugViejo, slugNuevo } of cambios) {
+    enlacesAnteriores[slugViejo] = id;
+    delete enlacesAnteriores[slugNuevo];
+  }
+  const nuevos = new Map(cambios.map((c) => [c.id, c.slugNuevo]));
+  persistir(conHistorial({
+    ...datos,
+    enlacesAnteriores,
+    productos: datos.productos.map((p) => (nuevos.has(p.id) ? { ...p, slug: nuevos.get(p.id) } : p)),
+  }, [entrada('ajustes', 'cambio', 'enlaces_anteriores')]));
+}
+
 export async function obtenerPaleta() {
   return [...(datos.paleta ?? [])];
 }

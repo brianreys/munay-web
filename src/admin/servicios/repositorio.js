@@ -35,6 +35,9 @@
  *   obtenerPaleta() / guardarPaleta(lista) → colores propios (#rrggbb) de la paleta
  *   obtenerOrden()                        → { productos, destacados }: ids en el orden elegido
  *   guardarOrden({ productos?, destacados? }) → guarda solo la lista que venga
+ *   cambiarEnlaces(cambios)               → [{ id, slugViejo, slugNuevo }]: cambia el enlace
+ *                                           de esos productos y anota los viejos para que
+ *                                           sigan funcionando (ver servicios/enlaces-anteriores.js)
  *   listarSecciones()                     → secciones inferiores { id, url, titulo, enlace, activa }
  *   guardarSecciones(lista)               → reemplaza todas (sube fotos nuevas: `archivo`)
  *   obtenerSobre()                        → sección "Sobre Munay" { sobretitulo, titulo, texto, posicion,

@@ -34,7 +34,11 @@ export function vistaProducto(contexto) {
   const { contenedor, catalogo, parametros, anterior } = contexto;
   const [slug, idVariante] = parametros;
 
-  const producto = catalogo.productos.find((p) => p.slug === slug);
+  // Un enlace viejo (de antes de regenerar los enlaces) lleva al producto y
+  // la dirección se corrige sola.
+  const idAnterior = catalogo.enlacesAnteriores?.[slug];
+  const producto = catalogo.productos.find((p) => p.slug === slug)
+    ?? (idAnterior ? catalogo.productos.find((p) => p.id === idAnterior) : undefined);
   if (!producto) return vistaNoEncontrado(contexto);
 
   // Variante inicial: la de la URL, si no la primera con stock, si no la primera.
@@ -42,20 +46,35 @@ export function vistaProducto(contexto) {
     producto.variantes.find((v) => v.id === idVariante) ??
     producto.variantes.find((v) => v.enStock) ??
     producto.variantes[0];
+  if (producto.slug !== slug) {
+    history.replaceState(history.state, '', rutaProducto(producto, idVariante ? variante : null));
+  }
 
   contenedor.innerHTML = `
     <article class="detalle contenedor">
       ${migasHtml(catalogo, producto, anterior)}
       <div class="detalle__galeria" data-galeria></div>
       <div class="detalle__info" data-info></div>
-      <dialog class="dialogo-consulta" data-dialogo-consulta aria-label="Consultar"></dialog>
     </article>
+    <div class="barra-producto" data-barra-producto hidden></div>
     ${similaresHtml(productosSimilares(catalogo, producto, anterior))}
   `;
 
   const galeria = contenedor.querySelector('[data-galeria]');
   const info = contenedor.querySelector('[data-info]');
-  const dialogo = contenedor.querySelector('[data-dialogo-consulta]');
+  const barra = contenedor.querySelector('[data-barra-producto]');
+
+  // En celular, si los botones de consulta quedan fuera de la pantalla, aparece
+  // una barra fija abajo con el precio y el botón de WhatsApp.
+  const observador = new IntersectionObserver(([entrada]) => {
+    barra.hidden = entrada.isIntersecting;
+    document.body.classList.toggle('con-barra-producto', !entrada.isIntersecting);
+  });
+  function vigilarBotones() {
+    observador.disconnect();
+    const botones = info.querySelector('[data-acciones]');
+    if (botones) observador.observe(botones);
+  }
   let fotos = [];
   let fotoActual = 0;
 
@@ -64,6 +83,8 @@ export function vistaProducto(contexto) {
     fotoActual = 0;
     galeria.innerHTML = galeriaHtml(fotos);
     info.innerHTML = infoHtml(producto, variante);
+    barra.innerHTML = barraProductoHtml(producto, variante);
+    vigilarBotones();
     const principal = galeria.querySelector('[data-foto-principal]');
     if (principal) ponerFoto(principal, fotos[0]);
   }
@@ -110,10 +131,6 @@ export function vistaProducto(contexto) {
     if (e.key === 'Enter' && e.target.matches('.galeria__principal') && fotos.length) abrirVisorDeFotos(fotos, fotoActual, mostrarFoto);
   }, { signal });
 
-  // Tocar fuera de la tarjeta del diálogo lo cierra.
-  dialogo.addEventListener('click', (evento) => {
-    if (evento.target === dialogo) dialogo.close();
-  }, { signal });
 
   contenedor.addEventListener('click', (evento) => {
     const flecha = evento.target.closest('[data-foto-ir]');
@@ -126,19 +143,8 @@ export function vistaProducto(contexto) {
       return;
     }
 
-    if (evento.target.closest('[data-abrir-consulta]')) {
-      dialogo.innerHTML = dialogoConsultaHtml(producto, variante);
-      dialogo.showModal();
-      return;
-    }
-    if (evento.target.closest('[data-cerrar-dialogo]')) {
-      dialogo.close();
-      return;
-    }
-    const opcion = evento.target.closest('[data-opcion-consulta]')?.dataset.opcionConsulta;
-    if (opcion === 'seguir') {
+    if (evento.target.closest('[data-agregar-consulta]')) {
       agregarAConsulta(producto, variante);
-      dialogo.close();
       // Vuelve al listado del que se vino (el router restaura filtros y posición).
       if (anterior && !anterior.startsWith('#/producto/') && !anterior.startsWith('#/consulta')) history.back();
       else window.location.hash = '#/productos';
@@ -149,7 +155,6 @@ export function vistaProducto(contexto) {
     if (evento.target.closest('[data-whatsapp-pieza]') && cantidadEnConsulta() > 0) {
       evento.preventDefault();
       agregarAConsulta(producto, variante);
-      dialogo.close();
       window.location.hash = '#/consulta';
       return;
     }
@@ -177,6 +182,8 @@ export function vistaProducto(contexto) {
     limpiar: () => {
       control.abort();
       detenerRotacion();
+      observador.disconnect();
+      document.body.classList.remove('con-barra-producto');
     },
   };
 }
@@ -237,25 +244,19 @@ function galeriaHtml(fotos) {
     ${miniaturas}`;
 }
 
-/** Opciones del botón "Consultar". */
-function dialogoConsultaHtml(producto, variante) {
-  const mensaje = mensajeConsulta(producto, variante);
+/** Botón principal: consultar esta pieza por WhatsApp (o sumarla a la lista, ver arriba). */
+function botonWhatsappHtml(producto, variante, clases = 'boton boton--ancho', texto = null) {
   return `
-    <div class="dialogo-consulta__tarjeta">
-      <button type="button" class="dialogo-consulta__cerrar" data-cerrar-dialogo aria-label="Cerrar">×</button>
-      <h2 class="dialogo-consulta__titulo">¿Cómo querés consultar?</h2>
+    <a class="${clases}" href="${enlaceWhatsapp(mensajeConsulta(producto, variante))}" target="_blank" rel="noopener" data-whatsapp-pieza>
+      ${ICONOS.whatsapp}<span>${texto ?? (variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad')}</span>
+    </a>`;
+}
 
-      <div class="dialogo-consulta__opciones" data-opciones>
-        <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-whatsapp-pieza>
-          ${ICONOS.whatsapp}<span>Consultar por WhatsApp</span>
-        </a>
-        <button type="button" class="boton boton--contorno boton--ancho" data-opcion-consulta="seguir">
-          ${ICONOS.carrito}<span>Agregar y seguir viendo</span>
-        </button>
-      </div>
-
-      <p class="dialogo-consulta__ayuda dialogo-consulta__pie">*Podés juntar varias piezas en la misma consulta</p>
-    </div>`;
+/** Barra fija abajo (celular), cuando los botones quedan fuera de la pantalla. */
+function barraProductoHtml(producto, variante) {
+  return `
+    <p class="barra-producto__precio">${formatearPrecio(variante.precio)}</p>
+    ${botonWhatsappHtml(producto, variante, 'boton barra-producto__boton', 'Consultar')}`;
 }
 
 /**
@@ -314,11 +315,14 @@ function infoHtml(producto, variante) {
 
     ${selector}
 
-    <div class="detalle__acciones">
-      <button type="button" class="boton boton--ancho" data-abrir-consulta>
-        ${ICONOS.mensaje}<span>${variante.enStock ? 'Consultar' : 'Consultar disponibilidad'}</span>
-      </button>
-      ${enLista ? '<p class="detalle__nota">Esta pieza ya está en <a href="#/consulta">tu consulta</a>.</p>' : ''}
+    <div class="detalle__acciones" data-acciones>
+      ${enLista
+        ? '<a class="boton boton--ancho" href="#/consulta">Ver mi consulta</a>'
+        : `<button type="button" class="boton boton--ancho" data-agregar-consulta>
+             ${ICONOS.carrito}<span>Agregar a mi consulta</span>
+           </button>`}
+      ${botonWhatsappHtml(producto, variante, 'boton boton--contorno boton--ancho',
+        variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad')}
     </div>
 
     <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>

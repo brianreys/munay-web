@@ -78,6 +78,7 @@ const AJUSTES = {
   sobre_munay: 'Sobre Munay',
   orden_productos: 'Orden de los productos',
   orden_destacados: 'Orden de los destacados',
+  enlaces_anteriores: 'Enlaces de productos',
 };
 
 /** Campos que no aportan al leer el historial. */

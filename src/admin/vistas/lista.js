@@ -15,6 +15,7 @@
 import { mostrarAviso } from '../componentes/avisos.js';
 import { opcionesCategoriasHtml } from '../utilidades/categorias.js';
 import { esWebp, LADO_MINIATURA, optimizarImagen } from '../utilidades/imagenes.js';
+import { crearSlug } from '../utilidades/texto.js';
 import { productosDeCategoria } from '../utilidades/precios.js';
 import { ordenarProductos } from '../../js/servicios/orden-productos.js';
 import { supabaseConfigurado } from '../../js/servicios/supabase-cliente.js';
@@ -75,6 +76,7 @@ export async function vistaLista({ contenedor, repositorio }) {
       </div>
     </div>
     <div data-miniaturas></div>
+    <div data-enlaces></div>
 
     <div class="lista-busqueda">
       <label class="campo">
@@ -147,6 +149,7 @@ export async function vistaLista({ contenedor, repositorio }) {
   }
   pintar();
   ofrecerMiniaturas(contenedor.querySelector('[data-miniaturas]'), productos, repositorio);
+  ofrecerEnlaces(contenedor.querySelector('[data-enlaces]'), productos, repositorio);
 
   // ----- Eventos -----
   const control = new AbortController();
@@ -278,6 +281,62 @@ function ofrecerMiniaturas(caja, productos, repositorio) {
       mostrarAviso(`Listo: ${hechas} miniaturas ${sinMiniatura ? 'generadas' : 'pasadas a WebP'}.`);
     } else {
       progreso.textContent = `Se generaron ${hechas}. ${fallidas} no se pudieron: probá de nuevo más tarde.`;
+      boton.disabled = false;
+    }
+  });
+}
+
+/**
+ * Productos cuyo enlace no coincide con el nombre (ej: /producto/iii, de
+ * cuando se crearon con otro nombre). El enlace viaja en los mensajes de
+ * WhatsApp: este aviso los regenera desde el nombre. Los enlaces viejos se
+ * anotan y siguen funcionando (ver js/servicios/enlaces-anteriores.js).
+ */
+export function enlacesARegenerar(productos) {
+  const usados = new Set(productos.map((p) => p.slug));
+  const cambios = [];
+  for (const producto of productos) {
+    const base = crearSlug(producto.nombre);
+    if (!base || producto.slug === base || producto.slug.startsWith(`${base}-`)) continue;
+    let slugNuevo = base;
+    for (let n = 2; usados.has(slugNuevo); n += 1) slugNuevo = `${base}-${n}`;
+    usados.add(slugNuevo);
+    cambios.push({ id: producto.id, nombre: producto.nombre, slugViejo: producto.slug, slugNuevo });
+  }
+  return cambios;
+}
+
+function ofrecerEnlaces(caja, productos, repositorio) {
+  const cambios = enlacesARegenerar(productos);
+  if (!cambios.length) return;
+
+  const ejemplos = cambios.slice(0, 3)
+    .map((c) => `<li><code>/producto/${esc(c.slugViejo)}</code> → <code>/producto/${esc(c.slugNuevo)}</code></li>`)
+    .join('');
+  caja.innerHTML = `
+    <div class="panel panel--aviso">
+      <p><strong>${cambios.length} ${cambios.length === 1 ? 'producto tiene' : 'productos tienen'} un enlace que no coincide con su nombre.</strong>
+        Es el enlace que se manda por WhatsApp. Regenerarlos los hace claros; los enlaces viejos siguen funcionando.</p>
+      <ul class="panel__ayuda">${ejemplos}${cambios.length > 3 ? `<li>y ${cambios.length - 3} más</li>` : ''}</ul>
+      <button type="button" class="boton boton--chico" data-regenerar>Regenerar enlaces</button>
+      <p class="panel__ayuda" data-progreso role="status"></p>
+    </div>`;
+
+  caja.querySelector('[data-regenerar]').addEventListener('click', async (evento) => {
+    const boton = evento.currentTarget;
+    const progreso = caja.querySelector('[data-progreso]');
+    boton.disabled = true;
+    progreso.textContent = 'Regenerando…';
+    try {
+      await repositorio.cambiarEnlaces(cambios.map(({ id, slugViejo, slugNuevo }) => ({ id, slugViejo, slugNuevo })));
+      for (const { id, slugNuevo } of cambios) {
+        const producto = productos.find((p) => p.id === id);
+        if (producto) producto.slug = slugNuevo;
+      }
+      caja.innerHTML = '';
+      mostrarAviso(`Listo: ${cambios.length} enlaces regenerados.`);
+    } catch (error) {
+      progreso.textContent = `No se pudieron regenerar: ${error.message}`;
       boton.disabled = false;
     }
   });

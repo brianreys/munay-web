@@ -58,6 +58,13 @@
   transition: opacity var(--transicion);
 }
 
+.encabezado__buscar {
+  display: grid;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
 /* Cantidad de piezas en la lista de consulta */
 .encabezado__contador {
   position: absolute;
@@ -300,6 +307,12 @@
     grid-column: 4;
     grid-row: 1;
   }
+
+  /* La lupa y el buscador del menú lateral son solo del celular */
+  .encabezado__buscar,
+  .navegacion .buscador--menu {
+    display: none;
+  }
 }
 
 /* Buscador de productos */
@@ -340,9 +353,20 @@
 
 /* ----- Navegación (celular) ----- */
 @media (max-width: 760px) {
-  /* En celular el encabezado queda como siempre: sin buscador */
-  .buscador {
+  /* En celular el buscador va arriba del menú lateral (se abre con la lupa) */
+  .encabezado__barra > .buscador {
     display: none;
+  }
+
+  .buscador--menu {
+    margin: 16px var(--margen-lateral) 4px;
+  }
+
+  .buscador--menu .buscador__campo {
+    flex: 1;
+    width: auto;
+    padding-block: 10px;
+    font-size: 1rem; /* 16px: así el iPhone no agranda la página al escribir */
   }
 
   .encabezado__barra {
@@ -687,6 +711,11 @@
   justify-content: center;
   gap: 12px;
   margin-top: 28px;
+}
+
+/* Los dos botones del mismo ancho */
+.contacto__botones .boton {
+  flex: 0 1 220px;
 }
 
 /* ----- Pie ----- */

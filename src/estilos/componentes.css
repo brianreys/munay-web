@@ -884,64 +884,54 @@
   }
 }
 
-/* ----- Diálogo "¿Cómo querés consultar?" ----- */
-.dialogo-consulta {
-  width: min(420px, calc(100% - 32px));
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-texto);
-}
-
-.dialogo-consulta::backdrop {
-  background: rgb(40 20 14 / 0.55);
-}
-
-.dialogo-consulta__tarjeta {
-  position: relative;
-  padding: 32px 24px 24px;
-  background: var(--color-fondo);
-  text-align: center;
-}
-
-.dialogo-consulta__cerrar {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font-size: 1.6rem;
-  line-height: 1;
-}
-
-.dialogo-consulta__titulo {
-  font-size: 1.6rem;
-}
-
-.dialogo-consulta__ayuda {
-  margin: 6px 0 20px;
-  color: var(--color-texto-suave);
-  font-size: 0.9rem;
-}
-
-.dialogo-consulta__opciones {
-  display: grid;
-  gap: 10px;
-}
-
-.dialogo-consulta__opciones[hidden] {
+/* ----- Barra fija del producto (celular) ----- */
+/* Aparece cuando los botones de consulta quedan fuera de la pantalla. */
+.barra-producto {
   display: none;
 }
 
-.dialogo-consulta__titulo + .dialogo-consulta__opciones {
-  margin-top: 20px;
+@media (max-width: 760px) {
+  .barra-producto:not([hidden]) {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px var(--margen-lateral) calc(10px + env(safe-area-inset-bottom));
+    background: var(--color-fondo);
+    box-shadow: 0 -2px 16px rgb(40 20 14 / 0.12);
+    animation: barra-producto-entra 0.25s var(--curva);
+  }
+
+  .barra-producto__precio {
+    font-size: 1.1rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .barra-producto__boton {
+    min-height: 44px;
+    padding-inline: 18px;
+  }
+
+  /* Con la barra del producto, la de "Tu consulta" no (el ícono del
+     encabezado sigue mostrando cuántas piezas hay). */
+  .con-barra-producto .barra-consulta {
+    display: none;
+  }
+
+  .con-barra-producto {
+    padding-bottom: 72px;
+  }
 }
 
-.dialogo-consulta__pie {
-  margin: 16px 0 0;
+@keyframes barra-producto-entra {
+  from {
+    transform: translateY(100%);
+  }
 }
 
 /* ----- Barra fija "Tu consulta · N piezas" ----- */

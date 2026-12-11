@@ -48,6 +48,8 @@ export function mensajeConsulta(producto, variante) {
   const pregunta = variante && !variante.enStock
     ? '¿Va a volver a ingresar?'
     : '¿Está disponible?';
-  const url = `${window.location.origin}${window.location.pathname}${rutaProducto(producto, variante)}`;
+  // El enlace va sin la variante (queda corto y limpio): la variante elegida
+  // ya figura en el texto del mensaje.
+  const url = `${window.location.origin}${window.location.pathname}${rutaProducto(producto)}`;
   return `¡Hola! Me interesa ${pieza}. ${pregunta}\n${url}`;
 }

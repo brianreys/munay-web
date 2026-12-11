@@ -128,7 +128,7 @@ function leerCopia() {
 
 const porOrden = (a, b) => a.orden - b.orden;
 
-function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre, ordenManual }) {
+function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre, ordenManual, enlacesAnteriores }) {
   const categoriasOrdenadas = [...categorias].sort(porOrden);
   const categoriasPorId = new Map(categoriasOrdenadas.map((c) => [c.id, c]));
 
@@ -151,6 +151,7 @@ function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, 
     secciones: (secciones ?? []).filter((s) => s.activa !== false),
     sobre: sobre ?? { ...SOBRE_PREDETERMINADO, url: null },
     ordenDestacados: ordenManual?.destacados ?? [],
+    enlacesAnteriores: enlacesAnteriores ?? {},
   };
 }
 
@@ -165,7 +166,10 @@ function prepararProducto(producto) {
   const idsVisibles = new Set(variantes.map((v) => v.id));
   const fotos = producto.fotos
     .filter((foto) => !foto.varianteId || idsVisibles.has(foto.varianteId))
-    .sort(porOrden);
+    .sort(porOrden)
+    // Sin descripción cargada, la foto se describe con el nombre del producto
+    // (lo leen Google y los lectores de pantalla).
+    .map((foto, i) => (foto.alt ? foto : { ...foto, alt: i ? `${producto.nombre}, foto ${i + 1}` : producto.nombre }));
   const precios = variantes.map((v) => v.precio);
 
   return {

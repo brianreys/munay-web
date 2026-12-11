@@ -97,7 +97,7 @@ export function nombrePieza(producto, variante) {
 export function mensajeDeConsulta(piezas, base) {
   const lineas = piezas.map(({ producto, variante }) => {
     const stock = variante.enStock ? '' : ' (sin stock: ¿va a volver a ingresar?)';
-    return `• ${nombrePieza(producto, variante)} — ${formatearPrecio(variante.precio)}${stock}\n  ${base}${rutaProducto(producto, variante)}`;
+    return `• ${nombrePieza(producto, variante)} — ${formatearPrecio(variante.precio)}${stock}\n  ${base}${rutaProducto(producto)}`;
   });
   const pregunta = piezas.some((p) => p.variante.enStock) ? '¿Están disponibles?' : '';
   return [`¡Hola! Me interesan estas piezas:`, '', ...lineas, '', pregunta].join('\n').trim();

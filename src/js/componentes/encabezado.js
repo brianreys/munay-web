@@ -44,6 +44,7 @@ export function renderEncabezado(elemento, catalogo) {
       </form>
 
       <div class="encabezado__iconos">
+        <button type="button" class="encabezado__social encabezado__buscar" data-abrir-busqueda aria-label="Buscar productos">${ICONOS.lupa}</button>
         <a href="#/consulta" class="encabezado__social encabezado__consulta" data-enlace-consulta hidden>
           ${ICONOS.bolsa}<span class="encabezado__contador" data-contador-consulta>0</span>
         </a>
@@ -53,6 +54,12 @@ export function renderEncabezado(elemento, catalogo) {
     </div>
 
     <nav id="navegacion" class="navegacion" aria-label="Principal">
+      <form class="buscador buscador--menu" role="search" data-buscador>
+        <label class="visualmente-oculto" for="buscador-menu">Buscar productos</label>
+        <input class="buscador__campo" id="buscador-menu" type="search" name="q"
+               placeholder="Buscar productos" autocomplete="off" enterkeyhint="search" />
+        <button class="buscador__boton" type="submit" aria-label="Buscar">${ICONOS.lupa}</button>
+      </form>
       <ul class="navegacion__lista">
         <li><a href="#/" data-seccion="inicio">Inicio</a></li>
         <li class="navegacion__item-submenu">
@@ -72,13 +79,27 @@ export function renderEncabezado(elemento, catalogo) {
   conectarBuscador(elemento);
 }
 
-/** Buscador de productos (solo escritorio): lleva a #/buscar/<texto>. */
+/**
+ * Buscadores de productos: el del encabezado (escritorio) y el de arriba del
+ * menú lateral (celular, que también se abre con la lupa). Llevan a #/buscar/<texto>.
+ */
 function conectarBuscador(encabezado) {
-  const formulario = encabezado.querySelector('[data-buscador]');
-  formulario.addEventListener('submit', (evento) => {
-    evento.preventDefault();
-    const texto = formulario.elements.q.value.trim();
-    if (texto) window.location.hash = `#/buscar/${encodeURIComponent(texto)}`;
+  for (const formulario of encabezado.querySelectorAll('[data-buscador]')) {
+    formulario.addEventListener('submit', (evento) => {
+      evento.preventDefault();
+      const campo = formulario.elements.q;
+      const texto = campo.value.trim();
+      if (!texto) return;
+      campo.blur(); // en el celular baja el teclado
+      encabezado.dispatchEvent(new CustomEvent('cerrar-menu'));
+      window.location.hash = `#/buscar/${encodeURIComponent(texto)}`;
+    });
+  }
+
+  // Lupa del celular: abre el menú con el cursor en el buscador.
+  encabezado.querySelector('[data-abrir-busqueda]').addEventListener('click', () => {
+    encabezado.dispatchEvent(new CustomEvent('abrir-menu'));
+    encabezado.querySelector('#buscador-menu').focus();
   });
 }
 
@@ -127,12 +148,14 @@ function conectarMenuCelular(encabezado) {
     if (!abierto) cerrarDesplegables(encabezado);
   };
   boton.addEventListener('click', () => marcar(!encabezado.classList.contains('esta-abierto')));
+  encabezado.addEventListener('abrir-menu', () => marcar(true));
+  encabezado.addEventListener('cerrar-menu', () => marcar(false));
 
   // El menú lateral se cierra al tocar el fondo oscurecido (o cualquier cosa
   // fuera del menú) y con Escape.
   document.addEventListener('click', (evento) => {
     if (!encabezado.classList.contains('esta-abierto')) return;
-    if (evento.target.closest('.navegacion, .encabezado__boton-menu')) return;
+    if (evento.target.closest('.navegacion, .encabezado__boton-menu, [data-abrir-busqueda]')) return;
     marcar(false);
   });
   document.addEventListener('keydown', (evento) => {

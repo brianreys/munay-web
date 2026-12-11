@@ -11,6 +11,7 @@ import { seccionesDesdeFilas } from '../secciones.js';
 import { ordenDesdeFilas } from '../orden-productos.js';
 import { sobreDesdeFilas } from '../sobre-munay.js';
 import { supabase, BUCKETS, urlPublica } from '../supabase-cliente.js';
+import { enlacesDesdeFilas } from '../enlaces-anteriores.js';
 
 const CONSULTA_PRODUCTOS = `
   id, slug, nombre, descripcion, etiqueta_variante, estado, destacado, orden, creado_en,
@@ -48,6 +49,7 @@ export async function cargarCatalogo() {
     ajustes: coloresDesdeFilas(ajustes.data ?? []),
     sobre: conUrlSobre(sobreDesdeFilas(ajustes.data ?? [])),
     ordenManual: ordenDesdeFilas(ajustes.data ?? []),
+    enlacesAnteriores: enlacesDesdeFilas(ajustes.data ?? []),
     secciones: seccionesDesdeFilas(ajustes.data ?? []).map((s) => ({
       ...s,
       url: urlPublica(BUCKETS.portada, s.ruta),
