@@ -832,7 +832,7 @@
   .detalle__nombre {
     order: -1;
     margin-bottom: 16px;
-    font-size: 1.9rem;
+    font-size: 1.5625rem; /* 25px */
   }
 
   .detalle__galeria {
