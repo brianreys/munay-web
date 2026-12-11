@@ -795,12 +795,12 @@
   gap: 8px;
 }
 
-/* Del precio a los botones y de los botones a la descripción: más o menos un
-   renglón de la descripción (28px) */
+/* Del precio a los botones (22px) y de los botones a la descripción (28px):
+   alrededor de un renglón de la descripción */
 .detalle__acciones {
   display: grid;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: 22px;
 }
 
 /* En la compu los dos botones van en el mismo renglón, mitad y mitad (en
