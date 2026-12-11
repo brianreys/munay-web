@@ -116,10 +116,6 @@ export function vistaProducto(contexto) {
         fotoActual = cerca;
         contador.textContent = `${cerca + 1} / ${fotos.length}`;
       }
-      // Flechas de abajo (compu): se apagan en la primera y en la última foto.
-      const fin = carrusel.scrollWidth - carrusel.clientWidth - 2;
-      galeria.querySelector('[data-carrusel-ir="-1"]').disabled = carrusel.scrollLeft <= 2;
-      galeria.querySelector('[data-carrusel-ir="1"]').disabled = carrusel.scrollLeft >= fin;
     }, { signal, passive: true });
   }
   pintar();
@@ -135,7 +131,9 @@ export function vistaProducto(contexto) {
       galeria.querySelector('[data-contador]').textContent = `${fotoActual + 1} / ${fotos.length}`;
       return;
     }
-    ponerFoto(galeria.querySelector('[data-foto-principal]'), foto);
+    const principal = galeria.querySelector('.galeria__principal [data-foto-principal]');
+    fundirFotoAnterior(principal);
+    ponerFoto(principal, foto);
     galeria.querySelector('[data-posicion]').textContent = `${fotoActual + 1} / ${fotos.length}`;
     galeria.querySelectorAll('[data-miniatura]').forEach((boton, i) => {
       boton.setAttribute('aria-current', String(i === fotoActual));
@@ -175,12 +173,6 @@ export function vistaProducto(contexto) {
     const flecha = evento.target.closest('[data-foto-ir]');
     if (flecha) {
       mostrarFoto(fotoActual + Number(flecha.dataset.fotoIr));
-      return;
-    }
-    const irCarrusel = evento.target.closest('[data-carrusel-ir]');
-    if (irCarrusel) {
-      const destino = Math.min(Math.max(fotoActual + Number(irCarrusel.dataset.carruselIr), 0), fotos.length - 1);
-      mostrarFoto(destino);
       return;
     }
     const diapositiva = evento.target.closest('[data-diapositiva]');
@@ -285,9 +277,9 @@ function galeriaHtml(fotos) {
        <span class="galeria__posicion" data-posicion aria-live="polite">1 / ${fotos.length}</span>`
     : '';
 
-  // Todas las fotos en fila; la siguiente se asoma a la derecha. En celular se
-  // pasan deslizando; en la compu también con el trackpad o con las flechas de
-  // abajo (fuera de la foto). Sin miniaturas.
+  // Celular: todas las fotos en fila, se pasan deslizando (la siguiente se
+  // asoma a la derecha), sin flechas ni miniaturas. En la compu no se muestra:
+  // va la foto grande con las miniaturas a la izquierda.
   const carrusel = fotos.length > 1
     ? `<div class="galeria__carrusel" data-carrusel>
         ${fotos.map((foto, i) => `
@@ -297,13 +289,7 @@ function galeriaHtml(fotos) {
               : `<img src="${esc(foto.url)}" alt="${esc(foto.alt)}" loading="lazy" decoding="async" />`}
           </button>`).join('')}
       </div>
-      <div class="galeria__pie">
-        <p class="galeria__contador" data-contador aria-live="polite">1 / ${fotos.length}</p>
-        <div class="galeria__flechas">
-          <button type="button" class="galeria__flecha-pie" data-carrusel-ir="-1" aria-label="Foto anterior" disabled>${ICONOS.flechaIzquierda}</button>
-          <button type="button" class="galeria__flecha-pie" data-carrusel-ir="1" aria-label="Foto siguiente">${ICONOS.flechaDerecha}</button>
-        </div>
-      </div>`
+      <p class="galeria__contador" data-contador aria-live="polite">1 / ${fotos.length}</p>`
     : '';
 
   return `
@@ -406,6 +392,21 @@ function infoHtml(producto, variante) {
  * primero la miniatura (ya bajada en el catálogo, aparece al instante) y,
  * cuando la grande terminó de bajar, la reemplaza.
  */
+/**
+ * Fundido suave al cambiar de foto (compu): una copia de la foto que se va
+ * queda encima y se desvanece mientras abajo ya está la nueva.
+ */
+function fundirFotoAnterior(img) {
+  if (prefiereMenosMovimiento() || !img.currentSrc) return;
+  const copia = img.cloneNode();
+  copia.removeAttribute('data-foto-principal');
+  copia.alt = '';
+  copia.classList.add('galeria__foto-saliente');
+  img.after(copia);
+  copia.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, easing: 'ease-out' })
+    .finished.finally(() => copia.remove());
+}
+
 /** La foto principal que se ve: la del carrusel (celular) o la grande (compu). */
 export function fotoPrincipalVisible(raiz = document) {
   return [...raiz.querySelectorAll('[data-foto-principal]')].find((img) => img.getClientRects().length) ?? null;
