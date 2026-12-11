@@ -381,7 +381,7 @@ function infoHtml(producto, variante) {
     <h1 class="detalle__nombre">${esc(producto.nombre)}</h1>
     <p class="detalle__precio">${formatearPrecio(variante.precio)}</p>
     ${variante.enStock
-      ? '<p class="detalle__stock">Disponible</p>'
+      ? '' // Disponible se sobreentiende: solo se avisa cuando no hay stock
       : '<p class="detalle__stock detalle__stock--agotado"><span class="etiqueta etiqueta--en-linea">Sin stock</span></p>'}
 
     ${selector}

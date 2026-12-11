@@ -795,10 +795,12 @@
   gap: 8px;
 }
 
+/* Del precio a los botones y de los botones a la descripción: más o menos un
+   renglón de la descripción (28px) */
 .detalle__acciones {
   display: grid;
   gap: 10px;
-  margin-top: 32px;
+  margin-top: 28px;
 }
 
 /* En la compu los dos botones van en el mismo renglón, mitad y mitad (en
@@ -829,8 +831,8 @@
   display: grid;
   gap: 12px;
   line-height: 1.6;
-  margin-top: 20px;
-  padding-top: 24px;
+  margin-top: 14px;
+  padding-top: 14px;
   border-top: 1px solid var(--color-beige-oscuro);
 }
 
@@ -871,9 +873,6 @@
     margin-top: 20px;
   }
 
-  .detalle__acciones {
-    margin-top: 20px;
-  }
 }
 
 /* ----- Galería del producto: carrusel ----- */
