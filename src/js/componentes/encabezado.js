@@ -141,6 +141,50 @@ function conectarMenuCelular(encabezado) {
       boton.focus();
     }
   });
+
+  deslizarParaCerrar(encabezado.querySelector('.navegacion'), () => marcar(false));
+}
+
+/**
+ * Menú lateral: deslizándolo con el dedo hacia la izquierda, sigue al dedo y
+ * se cierra (si se lo suelta antes de la mitad del recorrido mínimo, vuelve).
+ * Si el gesto es más vertical que horizontal, es scroll del menú: no se toca.
+ */
+function deslizarParaCerrar(menu, cerrar) {
+  const DISTANCIA = 70; // px hacia la izquierda para cerrar
+  let inicio = null; // { x, y, horizontal }
+
+  menu.addEventListener('touchstart', (e) => {
+    const toque = e.touches[0];
+    inicio = { x: toque.clientX, y: toque.clientY, horizontal: null };
+  }, { passive: true });
+
+  menu.addEventListener('touchmove', (e) => {
+    if (!inicio) return;
+    const toque = e.touches[0];
+    const dx = toque.clientX - inicio.x;
+    const dy = toque.clientY - inicio.y;
+    // Se decide la dirección del gesto con los primeros píxeles.
+    if (inicio.horizontal === null && Math.abs(dx) + Math.abs(dy) > 8) {
+      inicio.horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (!inicio.horizontal) return;
+    menu.style.transition = 'none';
+    menu.style.transform = `translateX(${Math.min(0, dx)}px)`;
+  }, { passive: true });
+
+  const soltar = (e) => {
+    if (!inicio) return;
+    const dx = (e.changedTouches[0]?.clientX ?? inicio.x) - inicio.x;
+    const horizontal = inicio.horizontal;
+    inicio = null;
+    // Vuelve a manejarlo el CSS: se cierra deslizándose o vuelve a su lugar.
+    menu.style.transition = '';
+    menu.style.transform = '';
+    if (horizontal && dx < -DISTANCIA) cerrar();
+  };
+  menu.addEventListener('touchend', soltar);
+  menu.addEventListener('touchcancel', soltar);
 }
 
 function conectarDesplegables(encabezado) {
