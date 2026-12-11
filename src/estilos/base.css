@@ -143,7 +143,8 @@ html {
   width: 100%;
   max-width: var(--ancho-maximo);
   margin-inline: auto;
-  padding-inline: var(--margen-lateral);
+  /* En iPhone acostado, el contenido no queda debajo de la cámara */
+  padding-inline: max(var(--margen-lateral), env(safe-area-inset-left)) max(var(--margen-lateral), env(safe-area-inset-right));
 }
 
 /* Oculto a la vista pero leído por lectores de pantalla */

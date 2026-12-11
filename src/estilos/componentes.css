@@ -665,7 +665,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
   gap: 24px 56px;
-  padding-block: 32px var(--espacio-seccion);
+  padding-block: 32px clamp(16px, 3vw, 40px);
 }
 
 .migas {
@@ -801,6 +801,24 @@
   margin-top: 32px;
 }
 
+/* En la compu los dos botones van en el mismo renglón, mitad y mitad (en
+   pantallas más angostas no entran: quedan uno debajo del otro) */
+@media (min-width: 1180px) {
+  .detalle__acciones {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* La letra se ajusta apenas en pantallas chicas para que el texto entre en
+     un renglón */
+  .detalle__acciones .boton {
+    gap: 8px;
+    padding-inline: 10px;
+    font-size: clamp(0.7rem, 0.75vw, 0.8rem);
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+}
+
 .detalle__nota {
   font-size: 0.8rem;
   color: var(--color-texto-suave);
@@ -811,7 +829,7 @@
   display: grid;
   gap: 12px;
   line-height: 1.6;
-  margin-top: 32px;
+  margin-top: 20px;
   padding-top: 24px;
   border-top: 1px solid var(--color-beige-oscuro);
 }
@@ -1053,7 +1071,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 10px var(--margen-lateral) calc(10px + env(safe-area-inset-bottom));
+    /* Abajo y a los costados respeta los bordes redondeados del iPhone */
+    padding: 10px max(var(--margen-lateral), env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+      max(var(--margen-lateral), env(safe-area-inset-left));
     background: var(--color-fondo);
     box-shadow: 0 -2px 16px rgb(40 20 14 / 0.12);
   }
@@ -1120,7 +1140,7 @@
   .barra-consulta {
     right: 12px;
     left: 12px;
-    bottom: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
     justify-content: space-between;
   }
 
