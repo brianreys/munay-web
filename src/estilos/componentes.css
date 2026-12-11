@@ -689,10 +689,10 @@
     max-width: calc((100vh - 190px) * 4 / 5);
   }
 
-  /* Las miniaturas van a la izquierda: se suma su columna (64px + 12px) para
-     que la foto mantenga su alto. */
-  .detalle__galeria:has(.galeria__miniaturas) {
-    max-width: calc((100vh - 190px) * 4 / 5 + 76px);
+  /* Con carrusel la foto ocupa el 85% del ancho (la siguiente se asoma) y abajo
+     van el contador y las flechas: se ensancha para que la foto mantenga su alto. */
+  .detalle__galeria:has(.galeria__carrusel) {
+    max-width: calc((100vh - 240px) * 4 / 5 / 0.85);
   }
 }
 
@@ -856,139 +856,105 @@
   }
 }
 
-/* ----- Galería del producto en celular: carrusel deslizable ----- */
-/* Todas las fotos en fila; la siguiente se asoma a la derecha. Sin flechas ni
-   miniaturas: se pasan con el dedo y abajo se lee "1 / 3". En la compu no. */
-.galeria__carrusel,
+/* ----- Galería del producto: carrusel ----- */
+/* Todas las fotos en fila; la siguiente se asoma a la derecha. Sin miniaturas:
+   se pasan deslizando (celular), con el trackpad o con las flechas de abajo
+   (compu), y abajo se lee "1 / 3". */
+.galeria__carrusel {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.galeria__carrusel::-webkit-scrollbar {
+  display: none;
+}
+
+.galeria__diapositiva {
+  position: relative;
+  flex: 0 0 85%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: var(--color-beige-claro);
+  cursor: zoom-in;
+  scroll-snap-align: start;
+}
+
+.galeria__diapositiva img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.galeria__pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
 .galeria__contador {
+  color: var(--color-texto-suave);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.galeria__flechas {
+  display: flex;
+  gap: 8px;
+}
+
+.galeria__flecha-pie {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-beige-oscuro);
+  border-radius: 50%;
+  background: none;
+  color: var(--color-texto);
+  transition: background var(--transicion), opacity var(--transicion);
+}
+
+.galeria__flecha-pie:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .galeria__flecha-pie:not(:disabled):hover {
+    background: var(--color-beige-claro);
+  }
+}
+
+/* Con carrusel, la foto única con flechas y las miniaturas no van */
+.galeria__carrusel ~ .galeria__principal,
+.galeria__carrusel ~ .galeria__miniaturas {
   display: none;
 }
 
 @media (max-width: 760px) {
+  /* Llega hasta el borde derecho de la pantalla */
   .galeria__carrusel {
-    position: relative;
-    display: flex;
-    gap: 8px;
-    /* Llega hasta el borde derecho de la pantalla */
     margin-right: calc(-1 * var(--margen-lateral));
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-  }
-
-  .galeria__carrusel::-webkit-scrollbar {
-    display: none;
-  }
-
-  .galeria__diapositiva {
-    position: relative;
-    flex: 0 0 85%;
-    aspect-ratio: 4 / 5;
-    overflow: hidden;
-    padding: 0;
-    border: 0;
-    background: var(--color-beige-claro);
-    scroll-snap-align: start;
   }
 
   .galeria__diapositiva:last-child {
     margin-right: var(--margen-lateral);
   }
 
-  .galeria__diapositiva img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .galeria__contador {
-    display: block;
-    margin-top: 8px;
-    color: var(--color-texto-suave);
-    font-size: 0.75rem;
-    letter-spacing: 0.06em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Con carrusel, la foto única con flechas y las miniaturas no van */
-  .galeria__carrusel ~ .galeria__principal,
-  .galeria__carrusel ~ .galeria__miniaturas {
+  /* En celular se pasa con el dedo: sin flechas */
+  .galeria__flechas {
     display: none;
   }
-}
-
-/* ----- Galería del producto en la compu: miniaturas a la izquierda ----- */
-@media (min-width: 761px) {
-  .detalle__galeria {
-    display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
-    gap: 12px;
-    align-items: start;
-  }
-
-  .galeria__principal {
-    grid-column: 2;
-    grid-row: 1;
-  }
-
-  .galeria__miniaturas {
-    grid-column: 1;
-    grid-row: 1;
-    flex-direction: column;
-    gap: 8px;
-    /* Mismo alto que la foto (si hay muchas, se desplazan) */
-    align-self: stretch;
-    height: 0;
-    min-height: 100%;
-    margin-top: 0;
-    overflow: auto;
-    scrollbar-width: none;
-  }
-
-  /* Miniaturas finas: las no elegidas, apagadas; la elegida, nítida y con una
-     línea debajo. */
-  .galeria__miniatura {
-    flex: 0 0 auto;
-    width: 100%;
-    border: 0;
-    opacity: 0.5;
-    box-shadow: 0 2px 0 transparent;
-    transition: opacity var(--transicion), box-shadow var(--transicion);
-  }
-
-  .galeria__miniatura[aria-current='true'] {
-    opacity: 1;
-    box-shadow: 0 2px 0 var(--color-chocolate);
-  }
-
-  .galeria__miniaturas {
-    padding-bottom: 2px;
-  }
-}
-
-@media (min-width: 761px) and (hover: hover) {
-  .galeria__miniatura:hover {
-    opacity: 1;
-  }
-
-  /* Flechas solo al pasar el mouse por la foto (o al recorrerla con el teclado) */
-  .galeria__flecha {
-    opacity: 0;
-  }
-
-  .galeria__principal:hover .galeria__flecha,
-  .galeria__principal:focus-within .galeria__flecha {
-    opacity: 1;
-  }
-}
-
-/* Copia de la foto anterior que se desvanece encima de la nueva */
-.galeria__foto-saliente {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 
 /* ----- Galería del producto: flechas y posición sobre la foto ----- */
