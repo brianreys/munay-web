@@ -19,9 +19,13 @@
 }
 
 .encabezado .logo {
-  /* Se achica desde el centro de las letras (no de su caja: la "y" baja hace
-     que las letras queden más abajo), así se achica igual arriba y abajo. */
-  transform-origin: 50% 75%;
+  /* La "y" baja hace que las letras queden más abajo que los íconos y el menú:
+     se sube un poco para que queden centradas con ellos. */
+  position: relative;
+  top: -0.11em;
+  /* Se achica desde el centro de las letras (no de su caja), así se achica
+     igual arriba y abajo. */
+  transform-origin: 50% 61%;
   transition: transform 0.3s var(--curva);
 }
 
@@ -288,13 +292,6 @@
     grid-column: 1;
     grid-row: 1;
     justify-self: start;
-    /* La "y" baja de la letra lo hace ver más abajo que el menú: se sube apenas */
-    transform: translateY(-4px);
-  }
-
-  /* Al achicarse mantiene ese ajuste (si no, bajaría 4px) */
-  .encabezado--compacto .logo {
-    transform: translateY(-4px) scale(0.85);
   }
 
   .navegacion {
