@@ -38,7 +38,7 @@ export const PALETA_MARCA = [
  * descargan: 300 texto, 400 títulos, 500 botones y destacados.
  */
 export const TIPOGRAFIAS = [
-  { nombre: 'Jost', pesos: '300;400;500;600' }, // 600: nombre y precio del producto
+  { nombre: 'Jost', pesos: '300;400;500' },
   { nombre: 'Montserrat', pesos: '300;400;500' },
   { nombre: 'Lato', pesos: '300;400;700' },
   { nombre: 'Poppins', pesos: '300;400;500' },
