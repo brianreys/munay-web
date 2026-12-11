@@ -64,6 +64,8 @@ export function vistaProducto(contexto) {
     fotoActual = 0;
     galeria.innerHTML = galeriaHtml(fotos);
     info.innerHTML = infoHtml(producto, variante);
+    const principal = galeria.querySelector('[data-foto-principal]');
+    if (principal) ponerFoto(principal, fotos[0]);
   }
   pintar();
 
@@ -72,9 +74,7 @@ export function vistaProducto(contexto) {
     if (fotos.length < 2) return;
     fotoActual = (indice + fotos.length) % fotos.length;
     const foto = fotos[fotoActual];
-    const principal = galeria.querySelector('[data-foto-principal]');
-    principal.src = foto.url;
-    principal.alt = foto.alt;
+    ponerFoto(galeria.querySelector('[data-foto-principal]'), foto);
     galeria.querySelector('[data-posicion]').textContent = `${fotoActual + 1} / ${fotos.length}`;
     galeria.querySelectorAll('[data-miniatura]').forEach((boton, i) => {
       boton.setAttribute('aria-current', String(i === fotoActual));
@@ -231,7 +231,7 @@ function galeriaHtml(fotos) {
 
   return `
     <div class="galeria__principal" ${fotos.length > 1 ? 'tabindex="0" aria-label="Fotos del producto: usá las flechas para cambiar"' : ''}>
-      <img src="${esc(fotos[0].url)}" alt="${esc(fotos[0].alt)}" data-foto-principal title="Ver más grande" />
+      <img src="${esc(fotos[0].urlMini ?? fotos[0].url)}" alt="${esc(fotos[0].alt)}" data-foto-principal title="Ver más grande" />
       ${controles}
     </div>
     ${miniaturas}`;
@@ -324,4 +324,25 @@ function infoHtml(producto, variante) {
     <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>
 
   `;
+}
+
+/**
+ * Pone una foto en la foto grande del detalle sin dejar el hueco vacío:
+ * primero la miniatura (ya bajada en el catálogo, aparece al instante) y,
+ * cuando la grande terminó de bajar, la reemplaza.
+ */
+function ponerFoto(img, foto) {
+  img.alt = foto.alt;
+  img.dataset.grande = foto.url;
+  const grande = new Image();
+  grande.src = foto.url;
+  if (!foto.urlMini || grande.complete) {
+    img.src = foto.url;
+    return;
+  }
+  img.src = foto.urlMini;
+  const cambiar = () => {
+    if (img.dataset.grande === foto.url) img.src = foto.url;
+  };
+  grande.decode().then(cambiar, cambiar);
 }
