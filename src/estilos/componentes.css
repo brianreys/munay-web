@@ -1397,11 +1397,15 @@
 
 /* Modelos de un mismo color (ej: dos gorras verdes distintas): miniaturas
    debajo de los colores */
+/* "MODELO:" con el mismo estilo que "COLOR:" */
+.variantes__titulo--modelo {
+  margin-top: 18px;
+}
+
 .modelos {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 16px;
 }
 
 .modelo {

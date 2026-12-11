@@ -353,6 +353,7 @@ function gruposDeColor(variantes) {
 function modelosHtml(producto, grupo, variante) {
   if (grupo.variantes.length < 2) return '';
   return `
+    <p class="variantes__titulo variantes__titulo--modelo" aria-hidden="true">Modelo:</p>
     <div class="modelos" role="group" aria-label="Modelos en ${esc(grupo.nombre)}">
       ${grupo.variantes.map((v, i) => {
         const foto = producto.fotos.find((f) => f.varianteId === v.id);
