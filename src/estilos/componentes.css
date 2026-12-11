@@ -689,10 +689,12 @@
     max-width: calc((100vh - 190px) * 4 / 5);
   }
 
-  /* Con carrusel la foto ocupa el 85% del ancho (la siguiente se asoma) y abajo
-     van el contador y las flechas: se ensancha para que la foto mantenga su alto. */
+  /* Con carrusel la foto ocupa el 85% del ancho (la siguiente se asoma). El
+     ancho se calcula para que foto + "1 / 3" y flechas ocupen todo el alto de
+     la pantalla debajo del encabezado y la ruta (196px: lo que hay arriba de
+     la foto, la fila de abajo y un margen). */
   .detalle__galeria:has(.galeria__carrusel) {
-    max-width: calc((100vh - 240px) * 4 / 5 / 0.85);
+    max-width: calc((100vh - 196px) * 4 / 5 / 0.85);
   }
 }
 
@@ -915,13 +917,18 @@
 .galeria__flecha-pie {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border: 1px solid var(--color-beige-oscuro);
   border-radius: 50%;
   background: none;
   color: var(--color-texto);
   transition: background var(--transicion), opacity var(--transicion);
+}
+
+.galeria__flecha-pie svg {
+  width: 14px;
+  height: 14px;
 }
 
 .galeria__flecha-pie:disabled {
