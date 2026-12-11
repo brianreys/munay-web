@@ -99,6 +99,12 @@ export function mensajeDeConsulta(piezas, base) {
     const stock = variante.enStock ? '' : ' (sin stock: ¿va a volver a ingresar?)';
     return `• ${nombrePieza(producto, variante)} — ${formatearPrecio(variante.precio)}${stock}\n  ${base}${rutaProducto(producto)}`;
   });
-  const pregunta = piezas.some((p) => p.variante.enStock) ? '¿Están disponibles?' : '';
-  return [`¡Hola! Me interesan estas piezas:`, '', ...lineas, '', pregunta].join('\n').trim();
+  // Total de las piezas con stock (las que no tienen no se pueden comprar
+  // ahora). Con una sola pieza no hace falta: ya figura su precio.
+  const conStock = piezas.filter((p) => p.variante.enStock);
+  const total = conStock.length > 1
+    ? [`Total: ${formatearPrecio(conStock.reduce((suma, p) => suma + p.variante.precio, 0))}${conStock.length < piezas.length ? ' (sin las piezas sin stock)' : ''}`, '']
+    : [];
+  const pregunta = conStock.length ? '¿Están disponibles?' : '';
+  return [`¡Hola! Me interesan estas piezas:`, '', ...lineas, '', ...total, pregunta].join('\n').trim();
 }

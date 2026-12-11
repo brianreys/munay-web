@@ -51,6 +51,7 @@ Lo que cambia en el modelo:
 - Búsqueda por nombre.
 - Feed de Instagram en la home.
 - Página de preguntas frecuentes (envíos, cuidados de las piezas).
+- **Opiniones de clientes:** pedir una calificación y un comentario a quienes compraron, y mostrar algunos en la web (por ejemplo, una sección en el inicio o en cada producto).
 
 ## 📌 Para más adelante (revisión de diciembre 2026)
 

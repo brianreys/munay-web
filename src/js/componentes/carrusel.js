@@ -2,17 +2,17 @@
  * Carrusel de portada con transición de fundido.
  *
  * - Avanza solo cada `intervalo` ms, salvo que el usuario prefiera menos
- *   movimiento o esté interactuando (mouse encima / foco dentro).
- * - Se puede manejar con flechas, teclado y deslizando en el celular.
+ *   movimiento o tenga el foco dentro (teclado).
+ * - Sin flechas: se pasa deslizando (dedo en el celular; arrastrando con el
+ *   mouse o deslizando con el trackpad en la compu) y con el teclado.
  * - Las diapositivas ocultas llevan `inert` para que no reciban foco.
  * - Cada diapositiva puede tener una foto horizontal (escritorio) y otra
  *   vertical (celular). Título, subtítulo y botón son opcionales.
  */
 
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
-import { ICONOS } from './iconos.js';
-
 const DISTANCIA_MINIMA_DESLIZAR = 40; // px
+const PAUSA_TRACKPAD = 700; // ms: un gesto del trackpad pasa una sola foto
 
 /**
  * Formato de las fotos de portada. El recortador del panel usa estos mismos
@@ -42,8 +42,8 @@ export function crearCarrusel(raiz, diapositivas, { intervalo = 6000 } = {}) {
     <div class="carrusel__pista">
       ${diapositivas.map((d, i) => diapositivaHtml(d, i, total)).join('')}
     </div>
-    ${total > 1 ? controlesHtml() : ''}
   `;
+  if (total > 1) raiz.classList.add('carrusel--deslizable');
 
   const elementos = [...raiz.querySelectorAll('.carrusel__diapositiva')];
   let actual = 0;
@@ -73,21 +73,18 @@ export function crearCarrusel(raiz, diapositivas, { intervalo = 6000 } = {}) {
   const control = new AbortController();
   const { signal } = control;
 
-  raiz.addEventListener('click', (evento) => {
-    const boton = evento.target.closest('[data-ir]');
-    if (!boton) return;
-    const destino = boton.dataset.ir;
-    irA(destino === 'anterior' ? actual - 1 : destino === 'siguiente' ? actual + 1 : Number(destino));
-  }, { signal });
+  // Al pasar a mano, el tiempo para la próxima vuelve a empezar
+  const pasarAMano = (paso) => {
+    irA(actual + paso);
+    if (temporizador) iniciar();
+  };
 
   raiz.addEventListener('keydown', (evento) => {
-    if (evento.key === 'ArrowLeft') irA(actual - 1);
-    if (evento.key === 'ArrowRight') irA(actual + 1);
+    if (evento.key === 'ArrowLeft') pasarAMano(-1);
+    if (evento.key === 'ArrowRight') pasarAMano(1);
   }, { signal });
 
-  // Pausa mientras el usuario interactúa
-  raiz.addEventListener('mouseenter', detener, { signal });
-  raiz.addEventListener('mouseleave', iniciar, { signal });
+  // Pausa mientras se maneja con el teclado
   raiz.addEventListener('focusin', detener, { signal });
   raiz.addEventListener('focusout', iniciar, { signal });
 
@@ -97,9 +94,50 @@ export function crearCarrusel(raiz, diapositivas, { intervalo = 6000 } = {}) {
   raiz.addEventListener('touchend', (e) => {
     if (inicioX === null) return;
     const diferencia = e.changedTouches[0].clientX - inicioX;
-    if (Math.abs(diferencia) > DISTANCIA_MINIMA_DESLIZAR) irA(actual + (diferencia < 0 ? 1 : -1));
+    if (Math.abs(diferencia) > DISTANCIA_MINIMA_DESLIZAR) pasarAMano(diferencia < 0 ? 1 : -1);
     inicioX = null;
   }, { signal });
+
+  // Arrastrar con el mouse (compu). Si se arrastró, el clic que sigue no abre
+  // el botón de la diapositiva.
+  let inicioMouse = null;
+  let arrastro = false;
+  raiz.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    inicioMouse = e.clientX;
+    arrastro = false;
+  }, { signal });
+  window.addEventListener('pointerup', (e) => {
+    if (inicioMouse === null) return;
+    const diferencia = e.clientX - inicioMouse;
+    inicioMouse = null;
+    if (Math.abs(diferencia) > DISTANCIA_MINIMA_DESLIZAR) {
+      arrastro = true;
+      pasarAMano(diferencia < 0 ? 1 : -1);
+    }
+  }, { signal });
+  raiz.addEventListener('click', (e) => {
+    if (!arrastro) return;
+    arrastro = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, { signal, capture: true });
+
+  // Deslizar con dos dedos en el trackpad (compu): una foto por gesto
+  let acumulado = 0;
+  let bloqueadoHasta = 0;
+  raiz.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // scroll vertical: la página sigue bajando
+    e.preventDefault();
+    const ahora = performance.now();
+    if (ahora < bloqueadoHasta) return;
+    acumulado += e.deltaX;
+    if (Math.abs(acumulado) > DISTANCIA_MINIMA_DESLIZAR) {
+      pasarAMano(acumulado > 0 ? 1 : -1);
+      acumulado = 0;
+      bloqueadoHasta = ahora + PAUSA_TRACKPAD;
+    }
+  }, { signal, passive: false });
 
   irA(0);
   iniciar();
@@ -205,10 +243,4 @@ function estiloDePortada({ colorTexto, estilo }) {
   }
 
   return { variables: variables.join('; '), botonPropio };
-}
-
-function controlesHtml() {
-  return `
-    <button class="carrusel__flecha carrusel__flecha--anterior" type="button" data-ir="anterior" aria-label="Anterior">${ICONOS.flechaIzquierda}</button>
-    <button class="carrusel__flecha carrusel__flecha--siguiente" type="button" data-ir="siguiente" aria-label="Siguiente">${ICONOS.flechaDerecha}</button>`;
 }

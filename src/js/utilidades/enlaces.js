@@ -4,6 +4,7 @@
  */
 
 import { SITIO } from '../../config.js';
+import { formatearPrecio } from './formato.js';
 
 /** Ruta al detalle de un producto, opcionalmente con una variante elegida. */
 export function rutaProducto(producto, variante = null) {
@@ -51,5 +52,6 @@ export function mensajeConsulta(producto, variante) {
   // El enlace va sin la variante (queda corto y limpio): la variante elegida
   // ya figura en el texto del mensaje.
   const url = `${window.location.origin}${window.location.pathname}${rutaProducto(producto)}`;
-  return `¡Hola! Me interesa ${pieza}. ${pregunta}\n${url}`;
+  const precio = variante ? ` (${formatearPrecio(variante.precio)})` : '';
+  return `¡Hola! Me interesa ${pieza}${precio}. ${pregunta}\n${url}`;
 }

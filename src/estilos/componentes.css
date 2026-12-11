@@ -624,40 +624,21 @@
   font-size: clamp(1rem, 2vw, 1.15rem);
 }
 
-.carrusel__flecha {
-  position: absolute;
-  top: 50%;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgb(228 204 191 / 0.5);
-  border-radius: 50%;
-  background: rgb(99 56 44 / 0.25);
-  color: var(--color-beige);
-  transform: translateY(-50%);
-  transition: background var(--transicion);
+/* Sin flechas: se pasa deslizando. En la compu, con el mouse se arrastra
+   (sin seleccionar texto ni arrastrar la foto). */
+.carrusel--deslizable {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-@media (hover: hover) {
-  .carrusel__flecha:hover {
-    background: rgb(99 56 44 / 0.6);
-  }
+.carrusel--deslizable:active {
+  cursor: grabbing;
 }
 
-.carrusel__flecha--anterior {
-  left: var(--margen-lateral);
-}
-
-.carrusel__flecha--siguiente {
-  right: var(--margen-lateral);
-}
-
-@media (max-width: 680px) {
-  .carrusel__flecha {
-    display: none; /* en celular se navega deslizando */
-  }
+.carrusel--deslizable img {
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 /* ----- Detalle de producto ----- */

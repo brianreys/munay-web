@@ -10,6 +10,7 @@ import { MIGRACIONES, migracionesPendientes } from '../src/admin/servicios/migra
 import { calcularPrecio, productosDeCategoria } from '../src/admin/utilidades/precios.js';
 import { rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
 import { buscarCategoria, categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
+import { formatearPrecio } from '../src/js/utilidades/formato.js';
 import {
   agregarAConsulta,
   cantidadEnConsulta,
@@ -138,6 +139,11 @@ describe('lista de consulta y catálogo', () => {
     const mensaje = mensajeDeConsulta(piezasDeConsulta(catalogo), 'https://munay.test/');
     expect(mensaje).toContain(a.nombre);
     expect(mensaje).toContain(`https://munay.test/#/producto/${b.slug}`);
+
+    // Con dos piezas con stock suma el total
+    const piezas = piezasDeConsulta(catalogo).map((p) => ({ ...p, variante: { ...p.variante, enStock: true } }));
+    const suma = piezas.reduce((t, p) => t + p.variante.precio, 0);
+    expect(mensajeDeConsulta(piezas, 'https://munay.test/')).toContain(`Total: ${formatearPrecio(suma)}`);
 
     quitarDeConsulta(a.slug, a.variantes[0].id);
     expect(piezasDeConsulta(catalogo).map((p) => p.producto.slug)).toEqual([b.slug]);
