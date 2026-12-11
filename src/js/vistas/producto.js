@@ -68,15 +68,11 @@ export function vistaProducto(contexto) {
   // de la pantalla), aparece una barra fija abajo con el precio y el botón de
   // WhatsApp. Una vez que se los pasó bajando, no vuelve (abajo queda la barra
   // de "Tu consulta", si hay piezas).
-  const observador = new IntersectionObserver(([entrada]) => {
-    const todaviaAbajo = !entrada.isIntersecting && entrada.boundingClientRect.top > 0;
-    barra.hidden = !todaviaAbajo;
-    document.body.classList.toggle('con-barra-producto', todaviaAbajo);
-  });
   function vigilarBotones() {
-    observador.disconnect();
     const botones = info.querySelector('[data-acciones]');
-    if (botones) observador.observe(botones);
+    const todaviaAbajo = Boolean(botones) && botones.getBoundingClientRect().top > window.innerHeight;
+    if (barra.hidden !== !todaviaAbajo) barra.hidden = !todaviaAbajo;
+    document.body.classList.toggle('con-barra-producto', todaviaAbajo);
   }
   let fotos = [];
   let fotoActual = 0;
@@ -88,6 +84,7 @@ export function vistaProducto(contexto) {
     info.innerHTML = infoHtml(producto, variante);
     barra.innerHTML = barraProductoHtml(producto, variante);
     vigilarBotones();
+    requestAnimationFrame(vigilarBotones); // por si la página se acomoda después de dibujarse
     const principal = galeria.querySelector('[data-foto-principal]');
     if (principal) ponerFoto(principal, fotos[0]);
   }
@@ -111,6 +108,8 @@ export function vistaProducto(contexto) {
   // Interacciones (se desconectan al salir de la página con `control.abort()`).
   const control = new AbortController();
   const { signal } = control;
+  window.addEventListener('scroll', vigilarBotones, { signal, passive: true });
+  window.addEventListener('resize', vigilarBotones, { signal, passive: true });
 
   // Deslizar con el dedo sobre la foto grande.
   let inicioX = null;
@@ -185,7 +184,6 @@ export function vistaProducto(contexto) {
     limpiar: () => {
       control.abort();
       detenerRotacion();
-      observador.disconnect();
       document.body.classList.remove('con-barra-producto');
     },
   };
