@@ -170,6 +170,10 @@ function conTransicion(dibujar, anterior) {
   const origen = fotoTocada?.isConnected ? fotoTocada : null;
   fotoTocada = null;
   if (origen) origen.style.viewTransitionName = NOMBRE_FOTO;
+  // Mientras la foto viaja, las flechas y el "1 / 2" de la galería esperan
+  // ocultos; aparecen con un fundido cuando la foto llega (ver componentes.css).
+  const raiz = document.documentElement;
+  if (origen) raiz.classList.add('foto-viajando');
 
   let destino = null;
   const transicion = document.startViewTransition(() => {
@@ -182,6 +186,7 @@ function conTransicion(dibujar, anterior) {
   });
   transicion.finished.finally(() => {
     if (destino) destino.style.viewTransitionName = '';
+    raiz.classList.remove('foto-viajando');
   });
 }
 

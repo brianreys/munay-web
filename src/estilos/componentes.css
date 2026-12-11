@@ -754,7 +754,7 @@
 }
 
 .detalle__nombre {
-  font-size: clamp(2.2rem, 4vw, 3rem);
+  font-size: clamp(1.8rem, 2.4vw, 2.2rem);
 }
 
 .detalle__precio {
@@ -814,8 +814,29 @@
     padding-top: 20px;
   }
 
+  /* En celular el nombre va arriba de la foto: los datos del producto pasan
+     a ser parte de la columna y el nombre se ubica antes de la galería. */
+  .detalle {
+    row-gap: 0;
+  }
+
   .detalle__info {
-    position: static;
+    display: contents;
+  }
+
+  .migas {
+    order: -2;
+    margin-bottom: 16px;
+  }
+
+  .detalle__nombre {
+    order: -1;
+    margin-bottom: 16px;
+    font-size: 1.9rem;
+  }
+
+  .detalle__galeria {
+    margin-bottom: 20px;
   }
 }
 
@@ -837,7 +858,7 @@
   background: rgb(99 56 44 / 0.35);
   color: var(--color-beige);
   transform: translateY(-50%);
-  transition: background var(--transicion);
+  transition: background var(--transicion), opacity 0.2s var(--curva);
 }
 
 @media (hover: hover) {
@@ -864,6 +885,13 @@
   color: var(--color-beige);
   font-size: 0.72rem;
   letter-spacing: 0.06em;
+  transition: opacity 0.2s var(--curva);
+}
+
+/* Al entrar desde una tarjeta, esperan a que la foto termine de llegar (ver router.js) */
+.foto-viajando .galeria__flecha,
+.foto-viajando .galeria__posicion {
+  opacity: 0;
 }
 
 /* ----- Botón con aspecto de enlace ----- */
