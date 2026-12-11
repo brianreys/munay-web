@@ -64,11 +64,14 @@ export function vistaProducto(contexto) {
   const info = contenedor.querySelector('[data-info]');
   const barra = contenedor.querySelector('[data-barra-producto]');
 
-  // En celular, si los botones de consulta quedan fuera de la pantalla, aparece
-  // una barra fija abajo con el precio y el botón de WhatsApp.
+  // En celular, mientras los botones de consulta todavía están más abajo (fuera
+  // de la pantalla), aparece una barra fija abajo con el precio y el botón de
+  // WhatsApp. Una vez que se los pasó bajando, no vuelve (abajo queda la barra
+  // de "Tu consulta", si hay piezas).
   const observador = new IntersectionObserver(([entrada]) => {
-    barra.hidden = entrada.isIntersecting;
-    document.body.classList.toggle('con-barra-producto', !entrada.isIntersecting);
+    const todaviaAbajo = !entrada.isIntersecting && entrada.boundingClientRect.top > 0;
+    barra.hidden = !todaviaAbajo;
+    document.body.classList.toggle('con-barra-producto', todaviaAbajo);
   });
   function vigilarBotones() {
     observador.disconnect();
