@@ -625,15 +625,10 @@
 }
 
 /* Sin flechas: se pasa deslizando. En la compu, con el mouse se arrastra
-   (sin seleccionar texto ni arrastrar la foto). */
+   (con el puntero normal, sin seleccionar texto ni arrastrar la foto). */
 .carrusel--deslizable {
-  cursor: grab;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.carrusel--deslizable:active {
-  cursor: grabbing;
 }
 
 .carrusel--deslizable img {
