@@ -41,9 +41,10 @@ export function vistaProducto(contexto) {
     ?? (idAnterior ? catalogo.productos.find((p) => p.id === idAnterior) : undefined);
   if (!producto) return vistaNoEncontrado(contexto);
 
-  // Variante inicial: la de la URL, si no la primera con stock, si no la primera.
+  // Variante inicial: la de la URL (por su número o, en enlaces viejos, por su
+  // código largo), si no la primera con stock, si no la primera.
   let variante =
-    producto.variantes.find((v) => v.id === idVariante) ??
+    producto.variantes.find((v) => (v.numero != null && String(v.numero) === idVariante) || v.id === idVariante) ??
     producto.variantes.find((v) => v.enStock) ??
     producto.variantes[0];
   if (producto.slug !== slug) {
@@ -331,28 +332,72 @@ function barraProductoHtml(producto, variante) {
 }
 
 /**
+ * Variantes agrupadas por nombre de color: las que se llaman igual (ej: dos
+ * gorras "Verde" de distinto modelo) van en el mismo grupo.
+ * @returns {Array<{ nombre: string, variantes: Object[] }>}
+ */
+function gruposDeColor(variantes) {
+  const grupos = new Map();
+  for (const v of variantes) {
+    const clave = v.nombre.trim().toLowerCase();
+    if (!grupos.has(clave)) grupos.set(clave, { nombre: v.nombre.trim(), variantes: [] });
+    grupos.get(clave).variantes.push(v);
+  }
+  return [...grupos.values()];
+}
+
+/**
+ * Debajo de los colores, si el color elegido tiene varios modelos: una
+ * miniatura de cada uno (su primera foto propia; si no tiene, su número).
+ */
+function modelosHtml(producto, grupo, variante) {
+  if (grupo.variantes.length < 2) return '';
+  return `
+    <div class="modelos" role="group" aria-label="Modelos en ${esc(grupo.nombre)}">
+      ${grupo.variantes.map((v, i) => {
+        const foto = producto.fotos.find((f) => f.varianteId === v.id);
+        const etiqueta = `Modelo ${i + 1}${v.enStock ? '' : ' (sin stock)'}`;
+        return `
+          <button type="button" class="modelo${v.enStock ? '' : ' modelo--agotado'}"
+                  data-variante="${esc(v.id)}" aria-pressed="${v.id === variante.id}" title="${etiqueta}" aria-label="${etiqueta}">
+            ${foto ? `<img src="${esc(foto.urlMini ?? foto.url)}" alt="" loading="lazy" decoding="async" />` : `<span>${i + 1}</span>`}
+          </button>`;
+      }).join('')}
+    </div>`;
+}
+
+/**
  * Selector de variantes. Si todas tienen color (ej: gorras), se eligen tocando
- * muestras de color redondas y arriba se lee el nombre de la elegida. Si no,
- * botones con el nombre (con un puntito de color en las que lo tengan).
+ * muestras de color redondas y arriba se lee el nombre de la elegida; los
+ * colores repetidos van una sola vez, con sus modelos en miniaturas debajo.
+ * Si no, botones con el nombre (con un puntito de color en las que lo tengan).
  */
 function selectorVariantesHtml(producto, variante) {
   const sinStock = (v) => (v.enStock ? '' : '<span class="visualmente-oculto"> (sin stock)</span>');
   const conColores = producto.variantes.every((v) => v.color);
 
   if (conColores) {
+    const grupos = gruposDeColor(producto.variantes);
+    const elegido = grupos.find((g) => g.variantes.includes(variante));
     return `
       <fieldset class="variantes">
         <legend class="variantes__titulo">
-          ${esc(producto.etiquetaVariante)}: <span class="variantes__elegida">${esc(variante.nombre)}</span>
+          ${esc(producto.etiquetaVariante)}: <span class="variantes__elegida">${esc(elegido.nombre)}</span>
         </legend>
         <div class="variantes__opciones variantes__opciones--colores">
-          ${producto.variantes.map((v) => `
-            <button type="button" class="muestra-color${v.enStock ? '' : ' muestra-color--agotada'}"
-                    data-variante="${esc(v.id)}" aria-pressed="${v.id === variante.id}"
-                    title="${esc(v.nombre)}${v.enStock ? '' : ' (sin stock)'}" style="--muestra: ${esc(v.color)}">
-              <span class="visualmente-oculto">${esc(v.nombre)}</span>${sinStock(v)}
-            </button>`).join('')}
+          ${grupos.map((g) => {
+            // Al tocar un color se elige su primer modelo con stock
+            const destino = g === elegido ? variante : (g.variantes.find((v) => v.enStock) ?? g.variantes[0]);
+            const hayStock = g.variantes.some((v) => v.enStock);
+            return `
+            <button type="button" class="muestra-color${hayStock ? '' : ' muestra-color--agotada'}"
+                    data-variante="${esc(destino.id)}" aria-pressed="${g === elegido}"
+                    title="${esc(g.nombre)}${hayStock ? '' : ' (sin stock)'}" style="--muestra: ${esc(g.variantes[0].color)}">
+              <span class="visualmente-oculto">${esc(g.nombre)}</span>${hayStock ? '' : sinStock(destino)}
+            </button>`;
+          }).join('')}
         </div>
+        ${modelosHtml(producto, elegido, variante)}
       </fieldset>`;
   }
 

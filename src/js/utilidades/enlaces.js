@@ -6,10 +6,22 @@
 import { SITIO } from '../../config.js';
 import { formatearPrecio } from './formato.js';
 
-/** Ruta al detalle de un producto, opcionalmente con una variante elegida. */
+/**
+ * Ruta al detalle de un producto, opcionalmente con una variante elegida. La
+ * variante va por su número (corto, ej: /37); si todavía no tiene (antes de la
+ * migración 09), por su código.
+ */
 export function rutaProducto(producto, variante = null) {
   const base = `#/producto/${producto.slug}`;
-  return variante ? `${base}/${variante.id}` : base;
+  return variante ? `${base}/${variante.numero ?? variante.id}` : base;
+}
+
+/**
+ * Ruta para los mensajes: con varias variantes lleva a la elegida (con su
+ * número, que es corto); si no, la del producto solo.
+ */
+export function rutaParaMensaje(producto, variante = null) {
+  return variante?.numero != null && producto.variantes.length > 1 ? rutaProducto(producto, variante) : rutaProducto(producto);
 }
 
 /** Ruta al listado de una categoría (o a todos los productos si no hay categoría). */
@@ -49,9 +61,8 @@ export function mensajeConsulta(producto, variante) {
   const pregunta = variante && !variante.enStock
     ? '¿Va a volver a ingresar?'
     : '¿Está disponible?';
-  // El enlace va sin la variante (queda corto y limpio): la variante elegida
-  // ya figura en el texto del mensaje.
-  const url = `${window.location.origin}${window.location.pathname}${rutaProducto(producto)}`;
+  // El enlace lleva a la variante exacta (ej: el modelo de gorra elegido)
+  const url = `${window.location.origin}${window.location.pathname}${rutaParaMensaje(producto, variante)}`;
   const precio = variante ? ` (${formatearPrecio(variante.precio)})` : '';
   return `¡Hola! Me interesa ${pieza}${precio}. ${pregunta}\n${url}`;
 }

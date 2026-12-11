@@ -96,6 +96,7 @@ function mapearProducto(fila) {
       visible: variante.visible,
       orden: variante.orden,
       color: variante.color ?? null, // muestra de color en la web (migración 07)
+      numero: variante.numero ?? null, // número corto para el enlace (migración 09)
     })),
     fotos: fila.fotos.map((foto) => ({
       id: foto.id,

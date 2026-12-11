@@ -93,8 +93,8 @@ describe('migraciones', () => {
   });
 
   it('detecta las pendientes', () => {
-    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8]).archivos).toEqual([]);
-    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8, 9]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8, 9]).archivos).toEqual(['03-color-letra-portada.sql']);
     expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
   });
 });

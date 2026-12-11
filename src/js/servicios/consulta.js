@@ -10,7 +10,7 @@
  * encabezado y la barra de abajo muestren la cantidad al día.
  */
 
-import { rutaProducto } from '../utilidades/enlaces.js';
+import { rutaParaMensaje } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 
 const CLAVE = 'munay-consulta';
@@ -97,7 +97,7 @@ export function nombrePieza(producto, variante) {
 export function mensajeDeConsulta(piezas, base) {
   const lineas = piezas.map(({ producto, variante }) => {
     const stock = variante.enStock ? '' : ' (sin stock: ¿va a volver a ingresar?)';
-    return `• ${nombrePieza(producto, variante)} — ${formatearPrecio(variante.precio)}${stock}\n  ${base}${rutaProducto(producto)}`;
+    return `• ${nombrePieza(producto, variante)} — ${formatearPrecio(variante.precio)}${stock}\n  ${base}${rutaParaMensaje(producto, variante)}`;
   });
   // Total de las piezas con stock (las que no tienen no se pueden comprar
   // ahora). Con una sola pieza no hace falta: ya figura su precio.
