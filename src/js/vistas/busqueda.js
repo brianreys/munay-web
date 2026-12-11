@@ -10,6 +10,7 @@ import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { grillaHtml } from '../componentes/tarjeta.js';
 import { tarjetasDeProductos } from '../servicios/catalogo.js';
 import { esc } from '../utilidades/html.js';
+import { productosDeInicio } from './inicio.js';
 import { textoPlano } from '../utilidades/texto-enriquecido.js';
 
 /** @type {import('../router.js').Vista} */
@@ -35,12 +36,7 @@ export function vistaBusqueda({ contenedor, catalogo, parametros }) {
         <h1 class="seccion__titulo">“${esc(texto)}”</h1>
         <p class="seccion__conteo">${resultados.length} ${resultados.length === 1 ? 'pieza' : 'piezas'}</p>
       </header>
-      ${resultados.length
-        ? grillaHtml(tarjetasDeProductos(resultados))
-        : `<div class="vacio">
-             <p class="vacio__titulo">No encontramos piezas con esa búsqueda</p>
-             <p>Probá con otra palabra o <a href="#/productos">mirá todos los productos</a>.</p>
-           </div>`}
+      ${resultados.length ? grillaHtml(tarjetasDeProductos(resultados)) : sinResultadosHtml(catalogo)}
     </section>`;
 
   return {
@@ -48,6 +44,22 @@ export function vistaBusqueda({ contenedor, catalogo, parametros }) {
     seccion: 'productos',
     limpiar: activarRotacionDeFotos(contenedor),
   };
+}
+
+/**
+ * Sin resultados: el aviso y, debajo, los mismos productos destacados de la
+ * página de inicio, con su "Ver más".
+ */
+function sinResultadosHtml(catalogo) {
+  const destacados = productosDeInicio(catalogo.productos, catalogo.ordenDestacados);
+  const hayMas = catalogo.productos.length > destacados.length;
+  return `
+    <div class="vacio">
+      <p class="vacio__titulo">No encontramos piezas con esa búsqueda</p>
+      <p>Probá con otra palabra o mirá estos productos destacados.</p>
+    </div>
+    ${grillaHtml(tarjetasDeProductos(destacados))}
+    ${hayMas ? '<p class="seccion__accion"><a class="boton boton--contorno" href="#/productos">Ver más</a></p>' : ''}`;
 }
 
 /** Minúsculas y sin tildes, para comparar textos. */

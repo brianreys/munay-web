@@ -23,7 +23,7 @@ const PRODUCTOS_EN_INICIO = 8;
  * panel, en el orden de "Ordenar destacados". Si no hay ninguno, los más
  * nuevos, para que nunca quede vacía.
  */
-function productosDeInicio(productos, ordenDestacados) {
+export function productosDeInicio(productos, ordenDestacados) {
   const destacados = ordenarProductos(productos.filter((p) => p.destacado), ordenDestacados);
   const lista = destacados.length
     ? destacados
