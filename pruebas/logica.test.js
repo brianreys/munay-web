@@ -8,7 +8,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MIGRACIONES, migracionesPendientes } from '../src/admin/servicios/migraciones.js';
 import { calcularPrecio, productosDeCategoria } from '../src/admin/utilidades/precios.js';
-import { agruparVentas, rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
+import { agruparVentas, filtrarOpciones, opcionesDeProducto, rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
 import { buscarCategoria, categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
 import { formatearPrecio } from '../src/js/utilidades/formato.js';
 import {
@@ -88,6 +88,20 @@ describe('ventas', () => {
     expect(resumirVentas(juntas)).toMatchObject({ total: 3000, ventas: 2, piezas: 4, promedio: 1500 });
     const filas = ventasACsv(juntas.map((v) => ({ ...v, fecha: '2026-12-01T12:00:00Z' }))).split('\r\n').slice(1);
     expect(filas.map((f) => f.split(';')[0])).toEqual(['1', '1', '2']);
+  });
+
+  it('busca el producto de la venta por nombre (sin tildes) o por ID', () => {
+    const productos = [
+      { nombre: 'Collar Ónix', codigo: 12, variantes: [{ id: 'a', nombre: 'Único', precio: 1, enStock: true, cantidad: null }] },
+      { nombre: 'Aros Cuarzo', codigo: 3, variantes: [{ id: 'b', nombre: 'Rosa', precio: 1, enStock: true, cantidad: 2 }, { id: 'c', nombre: 'Blanco', precio: 1, enStock: false, cantidad: 0 }] },
+      { nombre: 'Collar 3 vueltas', codigo: 40, variantes: [{ id: 'd', nombre: 'Único', precio: 1, enStock: true, cantidad: null }] },
+    ];
+    const opciones = opcionesDeProducto(productos);
+    expect(opciones.find((o) => o.id === 'b').texto).toBe('ID 3 · Aros Cuarzo (Rosa) · quedan 2');
+    expect(opciones.find((o) => o.id === 'c').agotada).toBe(true);
+    expect(filtrarOpciones(opciones, 'onix').map((o) => o.id)).toEqual(['a']);
+    expect(filtrarOpciones(opciones, 'cuarzo rosa').map((o) => o.id)).toEqual(['b']);
+    expect(filtrarOpciones(opciones, '3').map((o) => o.id)).toEqual(['b', 'c', 'd']); // primero el ID exacto
   });
 
   it('exporta a CSV para Excel', () => {

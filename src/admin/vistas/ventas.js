@@ -268,6 +268,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
   let siguienteLinea = 1;
   const lineaNueva = () => ({ id: siguienteLinea++, varianteId: '', cantidad: '1', precio: '' });
   let lineas = [lineaNueva()];
+  let opciones = [];
 
   /** Producto y variante de un renglón (null si no se eligió). */
   function elegida(linea) {
@@ -284,7 +285,8 @@ export async function vistaVentas({ contenedor, repositorio }) {
       const actual = elegida(linea);
       if (linea.varianteId && (!actual || !actual.variante.enStock || actual.variante.cantidad === 0)) linea.varianteId = '';
     }
-    cajaLineas.innerHTML = lineas.map((linea, indice) => lineaHtml(linea, indice, lineas.length, productos)).join('');
+    opciones = opcionesDeProducto(productos);
+    cajaLineas.innerHTML = lineas.map((linea, indice) => lineaHtml(linea, indice, lineas.length, opciones)).join('');
     pintarTotal();
   }
 
@@ -492,21 +494,115 @@ export async function vistaVentas({ contenedor, repositorio }) {
 
   const lineaDe = (elemento) => lineas.find((l) => String(l.id) === elemento.closest('[data-linea]')?.dataset.linea);
 
+  /* Elegir producto escribiendo: la lista se filtra por nombre o ID */
+
   // Al elegir un producto: su precio sugerido y el límite de unidades
-  cajaLineas.addEventListener('change', (e) => {
-    const linea = lineaDe(e.target);
-    if (!linea || e.target.name !== 'variante') return;
-    linea.varianteId = e.target.value;
+  function elegirProducto(linea, fila, varianteId) {
+    linea.varianteId = varianteId;
     const actual = elegida(linea);
     linea.precio = actual ? String(actual.variante.precio) : '';
-    const fila = e.target.closest('[data-linea]');
+    fila.querySelector('[name="buscar-producto"]').value = opciones.find((o) => o.id === varianteId)?.texto ?? '';
     fila.querySelector('[name="precio"]').value = linea.precio;
     const campoCantidad = fila.querySelector('[name="cantidad"]');
     if (actual?.variante.cantidad != null) campoCantidad.max = actual.variante.cantidad;
     else campoCantidad.removeAttribute('max');
+    cerrarLista(fila);
     pintarTotal();
+  }
+
+  function abrirLista(fila, texto) {
+    const lista = fila.querySelector('.elegir-producto__lista');
+    const campo = fila.querySelector('[name="buscar-producto"]');
+    const encontradas = filtrarOpciones(opciones, texto);
+    const primera = encontradas.findIndex((o) => !o.agotada);
+    lista.innerHTML = encontradas.length
+      ? encontradas.map((o, i) => `
+          <li role="option" id="${lista.id}-${i}" data-opcion="${esc(o.id)}" aria-disabled="${o.agotada}"
+              aria-selected="${i === primera}" class="${i === primera ? 'es-activa' : ''}">${esc(o.texto)}</li>`).join('')
+      : '<li class="elegir-producto__vacio">No hay productos con ese nombre o ID.</li>';
+    lista.hidden = false;
+    campo.setAttribute('aria-expanded', 'true');
+    if (primera >= 0) campo.setAttribute('aria-activedescendant', `${lista.id}-${primera}`);
+    else campo.removeAttribute('aria-activedescendant');
+  }
+
+  function cerrarLista(fila) {
+    const lista = fila.querySelector('.elegir-producto__lista');
+    lista.hidden = true;
+    lista.innerHTML = '';
+    const campo = fila.querySelector('[name="buscar-producto"]');
+    campo.setAttribute('aria-expanded', 'false');
+    campo.removeAttribute('aria-activedescendant');
+  }
+
+  /** Mueve la opción marcada con las flechas del teclado. */
+  function moverActiva(fila, paso) {
+    const disponibles = [...fila.querySelectorAll('[data-opcion][aria-disabled="false"]')];
+    if (!disponibles.length) return;
+    const actual = disponibles.findIndex((o) => o.classList.contains('es-activa'));
+    const siguiente = disponibles[(actual + paso + disponibles.length) % disponibles.length];
+    disponibles.forEach((o) => { o.classList.remove('es-activa'); o.setAttribute('aria-selected', 'false'); });
+    siguiente.classList.add('es-activa');
+    siguiente.setAttribute('aria-selected', 'true');
+    siguiente.scrollIntoView({ block: 'nearest' });
+    fila.querySelector('[name="buscar-producto"]').setAttribute('aria-activedescendant', siguiente.id);
+  }
+
+  cajaLineas.addEventListener('focusin', (e) => {
+    if (e.target.name !== 'buscar-producto') return;
+    e.target.select();
+    abrirLista(e.target.closest('[data-linea]'), '');
   }, { signal });
+
+  cajaLineas.addEventListener('focusout', (e) => {
+    if (e.target.name !== 'buscar-producto') return;
+    const fila = e.target.closest('[data-linea]');
+    const linea = lineaDe(e.target);
+    // Si se borró todo, queda sin producto; si quedó texto a medias, vuelve el elegido
+    if (!e.target.value.trim()) {
+      linea.varianteId = '';
+      linea.precio = '';
+      fila.querySelector('[name="precio"]').value = '';
+      pintarTotal();
+    } else {
+      e.target.value = opciones.find((o) => o.id === linea.varianteId)?.texto ?? '';
+    }
+    cerrarLista(fila);
+  }, { signal });
+
+  cajaLineas.addEventListener('keydown', (e) => {
+    if (e.target.name !== 'buscar-producto') return;
+    const fila = e.target.closest('[data-linea]');
+    const abierta = !fila.querySelector('.elegir-producto__lista').hidden;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!abierta) abrirLista(fila, e.target.value);
+      else moverActiva(fila, e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter' && abierta) {
+      e.preventDefault(); // no registra la venta: elige el producto
+      const activa = fila.querySelector('[data-opcion].es-activa');
+      if (activa) elegirProducto(lineaDe(e.target), fila, activa.dataset.opcion);
+    } else if (e.key === 'Escape' && abierta) {
+      e.preventDefault();
+      e.target.value = opciones.find((o) => o.id === lineaDe(e.target).varianteId)?.texto ?? '';
+      cerrarLista(fila);
+    }
+  }, { signal });
+
+  // mousedown (no click): así se elige antes de que el campo pierda el foco
+  cajaLineas.addEventListener('mousedown', (e) => {
+    const opcion = e.target.closest('[data-opcion]');
+    if (!opcion) return;
+    e.preventDefault();
+    if (opcion.getAttribute('aria-disabled') === 'true') return;
+    elegirProducto(lineaDe(opcion), opcion.closest('[data-linea]'), opcion.dataset.opcion);
+  }, { signal });
+
   cajaLineas.addEventListener('input', (e) => {
+    if (e.target.name === 'buscar-producto') {
+      abrirLista(e.target.closest('[data-linea]'), e.target.value);
+      return;
+    }
     const linea = lineaDe(e.target);
     if (!linea || !['cantidad', 'precio'].includes(e.target.name)) return;
     linea[e.target.name] = e.target.value;
@@ -522,7 +618,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
   formulario.querySelector('[data-agregar-linea]').addEventListener('click', () => {
     lineas.push(lineaNueva());
     pintarLineas();
-    cajaLineas.querySelector('[data-linea]:last-child select')?.focus();
+    cajaLineas.querySelector('[data-linea]:last-child [name="buscar-producto"]')?.focus();
   }, { signal });
   formulario.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -586,29 +682,59 @@ function nombreCompleto(producto, variante) {
   return producto.variantes.length > 1 ? `${producto.nombre} (${variante.nombre})` : producto.nombre;
 }
 
-/** Opciones del selector: una por variante, por orden alfabético. Las agotadas no se pueden elegir. */
-function opcionesHtml(productos, elegidaId = '') {
-  const ordenados = [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const opcion = (producto, variante) => {
-    const agotada = !variante.enStock || variante.cantidad === 0;
-    const stock = agotada ? 'agotado' : variante.cantidad != null ? `quedan ${variante.cantidad}` : 'sin contar';
-    return `<option value="${esc(variante.id)}" ${agotada ? 'disabled' : ''} ${variante.id === elegidaId ? 'selected' : ''}>${esc(nombreCompleto(producto, variante))} · ${stock}</option>`;
-  };
+/** Minúsculas y sin tildes, para buscar. */
+const normalizar = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  return [
-    '<option value="">Elegí un producto…</option>',
-    ...ordenados.flatMap((p) => p.variantes.map((v) => opcion(p, v))),
-  ].join('');
+/**
+ * Opciones para elegir producto: una por variante, por orden alfabético, con
+ * su ID adelante. Las agotadas se ven pero no se pueden elegir.
+ * @returns {Array<{ id, texto, busqueda, codigo, agotada }>}
+ */
+export function opcionesDeProducto(productos) {
+  return [...productos]
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .flatMap((producto) => producto.variantes.map((variante) => {
+      const agotada = !variante.enStock || variante.cantidad === 0;
+      const stock = agotada ? 'agotado' : variante.cantidad != null ? `quedan ${variante.cantidad}` : 'sin contar';
+      const nombre = nombreCompleto(producto, variante);
+      const id = producto.codigo != null ? `ID ${producto.codigo} · ` : '';
+      return {
+        id: variante.id,
+        texto: `${id}${nombre} · ${stock}`,
+        busqueda: normalizar(`${nombre} ${producto.codigo ?? ''}`),
+        codigo: producto.codigo != null ? String(producto.codigo) : '',
+        agotada,
+      };
+    }));
+}
+
+/**
+ * Opciones que coinciden con lo escrito: todas las palabras tienen que estar
+ * en el nombre; un número solo también busca por ID (primero el ID exacto).
+ */
+export function filtrarOpciones(opciones, texto) {
+  const palabras = normalizar(texto.trim()).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return opciones;
+  const coinciden = opciones.filter((o) => palabras.every((p) => o.busqueda.includes(p)));
+  const numero = /^\d+$/.test(texto.trim()) ? texto.trim() : null;
+  return numero ? [...coinciden.filter((o) => o.codigo === numero), ...coinciden.filter((o) => o.codigo !== numero)] : coinciden;
 }
 
 /** Un renglón del formulario: producto, cantidad, precio y quitar. */
-function lineaHtml(linea, indice, total, productos) {
+function lineaHtml(linea, indice, total, opciones) {
+  const elegida = opciones.find((o) => o.id === linea.varianteId);
+  const lista = `lista-producto-${linea.id}`;
   return `
     <div class="venta-linea" data-linea="${linea.id}">
-      <label class="campo venta-linea__producto">
-        <span class="campo__etiqueta">${total > 1 ? `Producto ${indice + 1}` : 'Producto'}</span>
-        <select class="campo__control" name="variante" required>${opcionesHtml(productos, linea.varianteId)}</select>
-      </label>
+      <div class="campo venta-linea__producto">
+        <label class="campo__etiqueta" for="buscar-producto-${linea.id}">${total > 1 ? `Producto ${indice + 1}` : 'Producto'}</label>
+        <div class="elegir-producto">
+          <input class="campo__control" id="buscar-producto-${linea.id}" name="buscar-producto" type="text" autocomplete="off"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${lista}"
+                 placeholder="Escribí el nombre o el ID…" value="${esc(elegida?.texto ?? '')}" />
+          <ul class="elegir-producto__lista" id="${lista}" role="listbox" hidden></ul>
+        </div>
+      </div>
       <label class="campo">
         <span class="campo__etiqueta">Cantidad</span>
         <input class="campo__control" type="number" name="cantidad" inputmode="numeric" min="1" step="1" value="${esc(linea.cantidad)}" required />

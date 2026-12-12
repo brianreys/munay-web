@@ -1610,6 +1610,47 @@ details[open] > .categoria-admin__resumen::after {
   border-bottom: 0;
 }
 
+/* Elegir producto escribiendo el nombre o el ID */
+.elegir-producto {
+  position: relative;
+}
+
+.elegir-producto__lista {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  max-height: 280px;
+  overflow-y: auto;
+  border: 1px solid var(--color-beige-oscuro);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.elegir-producto__lista li {
+  padding: 9px 12px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.elegir-producto__lista li.es-activa,
+.elegir-producto__lista li[aria-disabled='false']:hover {
+  background: #f7eee9;
+}
+
+.elegir-producto__lista li[aria-disabled='true'] {
+  color: var(--color-texto-suave);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.elegir-producto__vacio {
+  color: var(--color-texto-suave);
+  cursor: default;
+}
+
 .venta-linea__quitar {
   align-self: center;
   margin-top: 18px;
