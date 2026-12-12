@@ -1615,6 +1615,34 @@ details[open] > .categoria-admin__resumen::after {
   position: relative;
 }
 
+.elegir-producto .campo__control {
+  padding-right: 44px;
+}
+
+/* Flecha de desplegable: muestra todos los productos sin tener que escribir */
+.elegir-producto__flecha {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.elegir-producto__flecha::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translate(-50%, -70%) rotate(45deg);
+}
+
 .elegir-producto__lista {
   position: absolute;
   top: calc(100% + 2px);

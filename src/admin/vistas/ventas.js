@@ -554,6 +554,13 @@ export async function vistaVentas({ contenedor, repositorio }) {
     abrirLista(e.target.closest('[data-linea]'), '');
   }, { signal });
 
+  document.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.elegir-producto')) return;
+    cajaLineas.querySelectorAll('.elegir-producto__lista:not([hidden])').forEach((lista) => {
+      if (document.activeElement?.closest('.elegir-producto') !== lista.parentElement) cerrarLista(lista.closest('[data-linea]'));
+    });
+  }, { signal });
+
   cajaLineas.addEventListener('focusout', (e) => {
     if (e.target.name !== 'buscar-producto') return;
     const fila = e.target.closest('[data-linea]');
@@ -591,6 +598,15 @@ export async function vistaVentas({ contenedor, repositorio }) {
 
   // mousedown (no click): así se elige antes de que el campo pierda el foco
   cajaLineas.addEventListener('mousedown', (e) => {
+    // Flecha: abre o cierra la lista completa sin abrir el teclado del celular
+    const flecha = e.target.closest('[data-desplegar]');
+    if (flecha) {
+      e.preventDefault();
+      const fila = flecha.closest('[data-linea]');
+      if (fila.querySelector('.elegir-producto__lista').hidden) abrirLista(fila, '');
+      else cerrarLista(fila);
+      return;
+    }
     const opcion = e.target.closest('[data-opcion]');
     if (!opcion) return;
     e.preventDefault();
@@ -731,7 +747,8 @@ function lineaHtml(linea, indice, total, opciones) {
         <div class="elegir-producto">
           <input class="campo__control" id="buscar-producto-${linea.id}" name="buscar-producto" type="text" autocomplete="off"
                  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${lista}"
-                 placeholder="Escribí el nombre o el ID…" value="${esc(elegida?.texto ?? '')}" />
+                 placeholder="Elegí o escribí el nombre o el ID…" value="${esc(elegida?.texto ?? '')}" />
+          <button type="button" class="elegir-producto__flecha" data-desplegar tabindex="-1" aria-label="Ver todos los productos"></button>
           <ul class="elegir-producto__lista" id="${lista}" role="listbox" hidden></ul>
         </div>
       </div>

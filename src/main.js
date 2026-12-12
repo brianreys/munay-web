@@ -12,7 +12,7 @@ import { renderEncabezado } from './js/componentes/encabezado.js';
 import { renderPie } from './js/componentes/pie.js';
 import { iniciarRouter } from './js/router.js';
 import { aplicarColores, aplicarColoresRecordados, recordarColores } from './js/servicios/apariencia.js';
-import { obtenerCatalogoRapido } from './js/servicios/catalogo.js';
+import { obtenerCatalogoRapido, revisarAlVolver } from './js/servicios/catalogo.js';
 import { iniciarAparicionDeFotos } from './js/utilidades/aparecer-fotos.js';
 
 const contenedor = document.getElementById('contenido');
@@ -63,6 +63,7 @@ async function cargar() {
     document.documentElement.classList.add('entrada-inicial');
     setTimeout(() => document.documentElement.classList.remove('entrada-inicial'), 1500);
     iniciarRouter({ contenedor, catalogo });
+    revisarAlVolver((alDia) => actualizar(catalogo, alDia));
     // El pie aparece junto con el contenido: si se mostrara antes, al llegar
     // los productos saltaría hacia abajo.
     renderPie(document.getElementById('pie'), { conSobre: catalogo.sobre?.activa !== false });

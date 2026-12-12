@@ -86,29 +86,72 @@ export async function obtenerCatalogoRapido(alActualizar) {
   if (!usarSupabase) return obtenerCatalogo();
 
   const copia = leerCopia();
-  const alDia = (async () => {
-    const { cargarCatalogo } = await import('./proveedores/supabase.js');
-    const crudo = await cargarCatalogo();
-    const texto = JSON.stringify(crudo);
-    try {
-      localStorage.setItem(CLAVE_COPIA, texto);
-      localStorage.setItem(CLAVE_FECHA, String(Date.now()));
-    } catch {
-      // Sin espacio o navegación privada: se sigue sin copia.
-    }
-    return { crudo, texto };
-  })();
+  const alDia = consultarAlDia();
 
-  if (!copia) return prepararCatalogo((await alDia).crudo);
+  if (!copia) {
+    const { crudo, texto } = await alDia;
+    textoMostrado = texto;
+    return prepararCatalogo(crudo);
+  }
 
+  textoMostrado = copia.texto;
   alDia
     .then(({ crudo, texto }) => {
-      if (texto !== copia.texto) alActualizar(prepararCatalogo(crudo));
+      if (texto !== textoMostrado) {
+        textoMostrado = texto;
+        alActualizar(prepararCatalogo(crudo));
+      }
     })
     .catch(() => {
       // Sin conexión: queda la copia que ya se ve.
     });
   return prepararCatalogo(copia.crudo);
+}
+
+/** Datos del catálogo que se están mostrando (para saber si algo cambió). */
+let textoMostrado = null;
+let ultimaConsulta = 0;
+
+/** Consulta los datos al día y los guarda como copia en el navegador. */
+async function consultarAlDia() {
+  ultimaConsulta = Date.now();
+  const { cargarCatalogo } = await import('./proveedores/supabase.js');
+  const crudo = await cargarCatalogo();
+  const texto = JSON.stringify(crudo);
+  try {
+    localStorage.setItem(CLAVE_COPIA, texto);
+    localStorage.setItem(CLAVE_FECHA, String(Date.now()));
+  } catch {
+    // Sin espacio o navegación privada: se sigue sin copia.
+  }
+  return { crudo, texto };
+}
+
+/**
+ * En el celular las pestañas quedan abiertas días: al volver a una, la web
+ * seguía mostrando el stock y los precios de cuando se abrió. Ahora, al
+ * volver a la pestaña (si pasaron más de 2 minutos desde la última consulta),
+ * se consultan los datos al día y, si algo cambió, se vuelve a dibujar.
+ * @param {(catalogo: Object) => void} alActualizar
+ */
+export function revisarAlVolver(alActualizar) {
+  if (!usarSupabase) return;
+  const revisar = () => {
+    if (document.visibilityState !== 'visible' || textoMostrado == null) return;
+    if (Date.now() - ultimaConsulta < 2 * 60 * 1000) return;
+    consultarAlDia()
+      .then(({ crudo, texto }) => {
+        if (texto === textoMostrado) return;
+        textoMostrado = texto;
+        alActualizar(prepararCatalogo(crudo));
+      })
+      .catch(() => {
+        // Sin conexión: queda lo que ya se ve.
+      });
+  };
+  document.addEventListener('visibilitychange', revisar);
+  // Safari puede devolver la página guardada entera al volver atrás
+  window.addEventListener('pageshow', (e) => { if (e.persisted) revisar(); });
 }
 
 function leerCopia() {
