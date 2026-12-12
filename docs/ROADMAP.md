@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Orden de lo que sigue:** ver [PLAN-CRECIMIENTO.md](PLAN-CRECIMIENTO.md) (diciembre 2026). Ahí se reordenan las etapas 3 y 4 y las ideas de abajo según lo que más ayuda a vender.
+
 ## ✅ Etapa 1 · Catálogo público (actual)
 
 - Portada con carrusel, beneficios, grilla de productos, Sobre Munay y contacto.
