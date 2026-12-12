@@ -441,6 +441,20 @@ export async function vistaVentas({ contenedor, repositorio }) {
     }
   }
 
+  /** Da de baja un solo producto de una venta (ej: arrepentimiento de compra). */
+  async function anularFila(id) {
+    const venta = ventas.find((v) => v.id === id);
+    if (!venta || venta.anulada) return;
+    if (!confirm(`¿Dar de baja ${venta.cantidad} × ${nombreVenta(venta)} de esta venta? Las unidades vuelven al stock y el resto de la venta queda igual.`)) return;
+    try {
+      await repositorio.anularVenta(id);
+      mostrarAviso('Producto dado de baja. Las unidades volvieron al stock.');
+      await recargar();
+    } catch (e) {
+      mostrarAviso(e.message, 'error');
+    }
+  }
+
   /** Anula la venta completa (todos sus productos). */
   async function anular(clave) {
     const filas = ventas.filter((v) => claveVenta(v) === clave && !v.anulada);
@@ -552,6 +566,8 @@ export async function vistaVentas({ contenedor, repositorio }) {
   contenedor.querySelector('[data-exportar]').addEventListener('click', exportar, { signal });
 
   historial.addEventListener('click', (e) => {
+    const fila = e.target.closest('[data-anular-fila]');
+    if (fila) return anularFila(fila.dataset.anularFila);
     const boton = e.target.closest('[data-anular]');
     if (boton) anular(boton.dataset.anular);
   }, { signal });
@@ -617,7 +633,8 @@ function ventaHtml(filas) {
   });
   const datos = [fecha, primera.medioPago, primera.cliente, primera.nota].filter(Boolean).map(esc);
   if (anulada) datos.push('<strong>Anulada</strong>');
-  const total = filas.reduce((suma, f) => suma + f.cantidad * f.precioUnitario, 0);
+  // Los productos dados de baja no suman (salvo que esté anulada entera, para ver cuánto era)
+  const total = filas.filter((f) => anulada || !f.anulada).reduce((suma, f) => suma + f.cantidad * f.precioUnitario, 0);
   const producto = (f) => `${f.cantidad} × ${esc(f.productoNombre)}${f.varianteNombre ? ` <span>(${esc(f.varianteNombre)})</span>` : ''}`;
   return `
     <li class="venta${anulada ? ' venta--anulada' : ''}">
@@ -626,11 +643,17 @@ function ventaHtml(filas) {
           ? `<strong>${producto(primera)}</strong>`
           : `<strong>${filas.length} productos</strong>
              <ul class="venta__productos">
-               ${filas.map((f) => `<li>${producto(f)} · ${formatearPrecio(f.cantidad * f.precioUnitario)}</li>`).join('')}
+               ${filas.map((f) => `
+                 <li class="${f.anulada && !anulada ? 'venta__producto--baja' : ''}">
+                   <span>${producto(f)} · ${formatearPrecio(f.cantidad * f.precioUnitario)}</span>
+                   ${anulada ? '' : f.anulada
+                     ? '<small>Dado de baja</small>'
+                     : `<button type="button" class="boton-texto boton-texto--peligro" data-anular-fila="${esc(f.id)}">Dar de baja</button>`}
+                 </li>`).join('')}
              </ul>`}
         <small>${datos.join(' · ')}</small>
       </div>
       <span class="venta__total">${formatearPrecio(total)}</span>
-      ${anulada ? '' : `<button type="button" class="boton-texto boton-texto--peligro" data-anular="${esc(claveVenta(primera))}">Anular</button>`}
+      ${anulada ? '' : `<button type="button" class="boton-texto boton-texto--peligro" data-anular="${esc(claveVenta(primera))}">${filas.length > 1 ? 'Anular toda' : 'Anular'}</button>`}
     </li>`;
 }

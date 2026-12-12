@@ -1643,6 +1643,24 @@ details[open] > .categoria-admin__resumen::after {
   list-style: disc;
 }
 
+.venta__productos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+
+.venta__productos .boton-texto,
+.venta__productos small {
+  font-size: 0.8rem;
+}
+
+/* Producto dado de baja (arrepentimiento): tachado; el resto de la venta sigue */
+.venta__producto--baja > span {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
 .venta-nueva__pie {
   display: flex;
   flex-wrap: wrap;
