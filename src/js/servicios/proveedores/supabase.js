@@ -93,6 +93,7 @@ function mapearProducto(fila) {
       nombre: variante.nombre,
       precio: Number(variante.precio), // numeric llega como string
       enStock: variante.en_stock,
+      cantidad: variante.cantidad ?? null, // unidades (null = sin contar): limita el selector de cantidad
       visible: variante.visible,
       orden: variante.orden,
       color: variante.color ?? null, // muestra de color en la web (migración 07)

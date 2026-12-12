@@ -50,11 +50,16 @@ export function enlaceInstagram(mensaje = '') {
   return `${SITIO.instagram.mensajeDirecto}${texto}`;
 }
 
+/** Dirección completa de la pieza (con la variante elegida), para mandar o compartir. */
+export function urlCompleta(producto, variante = null) {
+  return `${window.location.origin}${window.location.pathname}${rutaParaMensaje(producto, variante)}`;
+}
+
 /**
  * Mensaje de consulta para un producto. Incluye el link a la publicación
  * para que quien responda sepa exactamente de qué pieza se habla.
  */
-export function mensajeConsulta(producto, variante) {
+export function mensajeConsulta(producto, variante, cantidad = 1) {
   const pieza = variante && producto.variantes.length > 1
     ? `${producto.nombre} (${variante.nombre})`
     : producto.nombre;
@@ -62,7 +67,10 @@ export function mensajeConsulta(producto, variante) {
     ? '¿Va a volver a ingresar?'
     : '¿Está disponible?';
   // El enlace lleva a la variante exacta (ej: el modelo de gorra elegido)
-  const url = `${window.location.origin}${window.location.pathname}${rutaParaMensaje(producto, variante)}`;
+  const url = urlCompleta(producto, variante);
+  if (variante && cantidad > 1) {
+    return `¡Hola! Me interesan ${cantidad} × ${pieza} (${formatearPrecio(variante.precio)} c/u, total ${formatearPrecio(variante.precio * cantidad)}). ¿Están disponibles?\n${url}`;
+  }
   const precio = variante ? ` (${formatearPrecio(variante.precio)})` : '';
   return `¡Hola! Me interesa ${pieza}${precio}. ${pregunta}\n${url}`;
 }
