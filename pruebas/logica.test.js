@@ -175,6 +175,21 @@ describe('lista de consulta y catálogo', () => {
     expect(piezasDeConsulta(catalogo).map((p) => p.producto.slug)).toEqual([b.slug]);
   });
 
+  it('guarda las unidades pedidas, sin pasarse de las que hay en stock', () => {
+    const a = catalogo.productos[0];
+    const conStock = { ...a, variantes: [{ ...a.variantes[0], enStock: true, cantidad: 3 }] };
+    const conStockCatalogo = { ...catalogo, productos: [conStock] };
+    agregarAConsulta(conStock, conStock.variantes[0], 2);
+    let [pieza] = piezasDeConsulta(conStockCatalogo);
+    expect(pieza.cantidad).toBe(2);
+    expect(mensajeDeConsulta([pieza], 'https://munay.test/')).toContain(`2 × ${formatearPrecio(pieza.variante.precio)} = ${formatearPrecio(pieza.variante.precio * 2)}`);
+
+    // Si después quedan menos unidades, cuentan las que hay
+    conStock.variantes[0].cantidad = 1;
+    [pieza] = piezasDeConsulta(conStockCatalogo);
+    expect(pieza.cantidad).toBe(1);
+  });
+
   it('las migas usan la categoría desde la que se llegó', () => {
     const producto = catalogo.productos.find((p) => p.fotos.some((f) => f.categorias.length));
     const propia = categoriaDeProducto(catalogo, producto);

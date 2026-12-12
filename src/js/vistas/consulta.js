@@ -42,13 +42,14 @@ export function vistaConsulta({ contenedor, catalogo }) {
 
     const base = `${window.location.origin}${window.location.pathname}`;
     const mensaje = mensajeDeConsulta(piezas, base);
-    const total = piezas.reduce((suma, p) => suma + p.variante.precio, 0);
+    const total = piezas.reduce((suma, p) => suma + p.variante.precio * p.cantidad, 0);
+    const unidades = piezas.reduce((suma, p) => suma + p.cantidad, 0);
 
     contenedor.innerHTML = `
       <section class="seccion contenedor consulta">
         <header class="seccion__encabezado">
           <p class="sobretitulo">Mi consulta</p>
-          <h1 class="seccion__titulo">${piezas.length} ${piezas.length === 1 ? 'pieza' : 'piezas'}</h1>
+          <h1 class="seccion__titulo">${unidades} ${unidades === 1 ? 'pieza' : 'piezas'}</h1>
         </header>
 
         <ul class="consulta__lista">
@@ -98,7 +99,7 @@ export function vistaConsulta({ contenedor, catalogo }) {
   };
 }
 
-function piezaHtml({ producto, variante }) {
+function piezaHtml({ producto, variante, cantidad }) {
   const foto = producto.fotos.find((f) => f.varianteId === variante.id) ?? producto.fotos[0];
   return `
     <li class="consulta__pieza">
@@ -107,7 +108,7 @@ function piezaHtml({ producto, variante }) {
       </a>
       <div class="consulta__texto">
         <a href="${rutaProducto(producto, variante)}"><strong>${esc(nombrePieza(producto, variante))}</strong></a>
-        <span>${formatearPrecio(variante.precio)}${variante.enStock ? '' : ' · <span class="consulta__agotado">Sin stock</span>'}</span>
+        <span>${cantidad > 1 ? `${cantidad} × ` : ''}${formatearPrecio(variante.precio)}${variante.enStock ? '' : ' · <span class="consulta__agotado">Sin stock</span>'}</span>
       </div>
       <button type="button" class="boton-enlace" data-quitar data-slug="${esc(producto.slug)}"
               data-variante="${esc(variante.id)}" aria-label="Quitar ${esc(nombrePieza(producto, variante))}">Quitar</button>

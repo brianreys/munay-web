@@ -23,7 +23,7 @@ import { tarjetaHtml } from '../componentes/tarjeta.js';
 import { abrirVisorDeFotos } from '../componentes/visor-fotos.js';
 import { agregarAConsulta, cantidadEnConsulta, estaEnConsulta } from '../servicios/consulta.js';
 import { categoriaDeProducto, fotosDeVariante, productosSimilares } from '../servicios/catalogo.js';
-import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto } from '../utilidades/enlaces.js';
+import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto, urlCompleta } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
 import { textoEnriquecidoHtml } from '../utilidades/texto-enriquecido.js';
@@ -91,13 +91,15 @@ export function vistaProducto(contexto) {
   }
   let fotos = [];
   let fotoActual = 0;
+  let cantidad = 1; // unidades elegidas (solo si hay más de una en stock)
 
   function pintar() {
+    cantidad = Math.min(cantidad, maximoUnidades(variante));
     fotos = fotosDeVariante(producto, variante);
     fotoActual = 0;
     galeria.innerHTML = galeriaHtml(fotos);
-    info.innerHTML = infoHtml(producto, variante);
-    barra.innerHTML = barraProductoHtml(producto, variante);
+    info.innerHTML = infoHtml(producto, variante, cantidad);
+    barra.innerHTML = barraProductoHtml(producto, variante, cantidad);
     requestAnimationFrame(vigilarBotones);
     const principal = fotoPrincipalVisible(galeria);
     if (principal) ponerFoto(principal, fotos[0]);
@@ -194,8 +196,20 @@ export function vistaProducto(contexto) {
       return;
     }
 
+    const paso = evento.target.closest('[data-cantidad-paso]');
+    if (paso) {
+      cantidad = Math.min(Math.max(cantidad + Number(paso.dataset.cantidadPaso), 1), maximoUnidades(variante));
+      actualizarCantidad();
+      return;
+    }
+    const compartir = evento.target.closest('[data-compartir]');
+    if (compartir) {
+      compartirPieza(compartir);
+      return;
+    }
+
     if (evento.target.closest('[data-agregar-consulta]')) {
-      agregarAConsulta(producto, variante);
+      agregarAConsulta(producto, variante, cantidad);
       // Vuelve al listado del que se vino (el router restaura filtros y posición).
       if (anterior && !anterior.startsWith('#/producto/') && !anterior.startsWith('#/consulta')) history.back();
       else window.location.hash = '#/productos';
@@ -205,7 +219,7 @@ export function vistaProducto(contexto) {
     // Si la lista está vacía, el enlace abre WhatsApp con esta pieza sola.
     if (evento.target.closest('[data-whatsapp-pieza]') && cantidadEnConsulta() > 0) {
       evento.preventDefault();
-      agregarAConsulta(producto, variante);
+      agregarAConsulta(producto, variante, cantidad);
       window.location.hash = '#/consulta';
       return;
     }
@@ -213,6 +227,7 @@ export function vistaProducto(contexto) {
     const botonVariante = evento.target.closest('[data-variante]');
     if (botonVariante) {
       variante = producto.variantes.find((v) => v.id === botonVariante.dataset.variante);
+      cantidad = 1;
       // replaceState cambia la URL sin recargar la vista (y sin sumar al historial).
       history.replaceState(history.state, '', rutaProducto(producto, variante));
       pintar();
@@ -224,6 +239,39 @@ export function vistaProducto(contexto) {
     if (miniatura) mostrarFoto(Number(miniatura.dataset.miniatura));
 
   }, { signal });
+
+  /** Cambia las unidades sin volver a dibujar todo (no salta la foto ni el foco). */
+  function actualizarCantidad() {
+    const maximo = maximoUnidades(variante);
+    info.querySelector('[data-cantidad-valor]').textContent = cantidad;
+    info.querySelector('[data-cantidad-paso="-1"]').disabled = cantidad <= 1;
+    info.querySelector('[data-cantidad-paso="1"]').disabled = cantidad >= maximo;
+    const enlace = enlaceWhatsapp(mensajeConsulta(producto, variante, cantidad));
+    contenedor.querySelectorAll('[data-whatsapp-pieza]').forEach((a) => { a.href = enlace; });
+  }
+
+  /** Compartir: el menú del celular (WhatsApp, Instagram…) o, en la compu, copiar el enlace. */
+  async function compartirPieza(boton) {
+    const url = urlCompleta(producto, variante);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${producto.nombre} · Munay`, url });
+      } catch {
+        // La persona cerró el menú sin compartir
+      }
+      return;
+    }
+    const texto = boton.querySelector('span');
+    try {
+      await navigator.clipboard.writeText(url);
+      texto.textContent = '¡Enlace copiado!';
+    } catch {
+      window.prompt('Copiá el enlace:', url);
+      return;
+    }
+    clearTimeout(boton._volver);
+    boton._volver = setTimeout(() => { texto.textContent = 'Compartir'; }, 2000);
+  }
 
   const detenerRotacion = activarRotacionDeFotos(contenedor.querySelector('[data-similares]') ?? document.createElement('div'));
 
@@ -317,18 +365,38 @@ function galeriaHtml(fotos) {
 }
 
 /** Botón principal: consultar esta pieza por WhatsApp (o sumarla a la lista, ver arriba). */
-function botonWhatsappHtml(producto, variante, clases = 'boton boton--ancho', texto = null) {
+function botonWhatsappHtml(producto, variante, clases = 'boton boton--ancho', texto = null, cantidad = 1) {
   return `
-    <a class="${clases}" href="${enlaceWhatsapp(mensajeConsulta(producto, variante))}" target="_blank" rel="noopener" data-whatsapp-pieza>
+    <a class="${clases}" href="${enlaceWhatsapp(mensajeConsulta(producto, variante, cantidad))}" target="_blank" rel="noopener" data-whatsapp-pieza>
       ${ICONOS.whatsapp}<span>${texto ?? (variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad')}</span>
     </a>`;
 }
 
 /** Barra fija abajo (celular), cuando los botones quedan fuera de la pantalla. */
-function barraProductoHtml(producto, variante) {
+function barraProductoHtml(producto, variante, cantidad) {
   return `
     <p class="barra-producto__precio">${formatearPrecio(variante.precio)}</p>
-    ${botonWhatsappHtml(producto, variante, 'boton barra-producto__boton', 'Consultar')}`;
+    ${botonWhatsappHtml(producto, variante, 'boton barra-producto__boton', 'Consultar', cantidad)}`;
+}
+
+/** Hasta cuántas unidades se pueden pedir: las contadas en stock (si no se cuentan, 1). */
+function maximoUnidades(variante) {
+  return variante.enStock && variante.cantidad > 1 ? variante.cantidad : 1;
+}
+
+/** Selector de cantidad: solo si hay más de una unidad disponible. */
+function cantidadHtml(variante, cantidad) {
+  const maximo = maximoUnidades(variante);
+  if (maximo <= 1) return '';
+  return `
+    <div class="cantidad">
+      <p class="variantes__titulo" id="titulo-cantidad">Cantidad</p>
+      <div class="cantidad__control" role="group" aria-labelledby="titulo-cantidad">
+        <button type="button" class="cantidad__boton" data-cantidad-paso="-1" aria-label="Una menos" ${cantidad <= 1 ? 'disabled' : ''}>−</button>
+        <output class="cantidad__valor" data-cantidad-valor aria-live="polite">${cantidad}</output>
+        <button type="button" class="cantidad__boton" data-cantidad-paso="1" aria-label="Una más" ${cantidad >= maximo ? 'disabled' : ''}>+</button>
+      </div>
+    </div>`;
 }
 
 /**
@@ -416,7 +484,7 @@ function selectorVariantesHtml(producto, variante) {
     </fieldset>`;
 }
 
-function infoHtml(producto, variante) {
+function infoHtml(producto, variante, cantidad = 1) {
   const parrafos = textoEnriquecidoHtml(producto.descripcion);
 
   const selector = producto.variantes.length > 1 ? selectorVariantesHtml(producto, variante) : '';
@@ -425,12 +493,18 @@ function infoHtml(producto, variante) {
 
   return `
     <h1 class="detalle__nombre">${esc(producto.nombre)}</h1>
-    <p class="detalle__precio">${formatearPrecio(variante.precio)}</p>
+    <div class="detalle__precio-fila">
+      <p class="detalle__precio">${formatearPrecio(variante.precio)}</p>
+      <button type="button" class="detalle__compartir" data-compartir>
+        ${ICONOS.compartir}<span>Compartir</span>
+      </button>
+    </div>
     ${variante.enStock
       ? '' // Disponible se sobreentiende: solo se avisa cuando no hay stock
       : '<p class="detalle__stock detalle__stock--agotado"><span class="etiqueta etiqueta--en-linea">Sin stock</span></p>'}
 
     ${selector}
+    ${cantidadHtml(variante, cantidad)}
 
     <div class="detalle__acciones" data-acciones>
       ${enLista
@@ -439,7 +513,7 @@ function infoHtml(producto, variante) {
              ${ICONOS.carrito}<span>Agregar a mi consulta</span>
            </button>`}
       ${botonWhatsappHtml(producto, variante, 'boton boton--contorno boton--ancho',
-        variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad')}
+        variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad', cantidad)}
     </div>
 
     <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>
