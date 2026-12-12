@@ -478,6 +478,60 @@ export async function registrarVenta({ varianteId, cantidad, precioUnitario, not
   return structuredClone(venta);
 }
 
+/** Igual que `registrar_venta_varios`: valida todo antes de guardar; si algo falla, no guarda nada. */
+export async function registrarVentaVarios({ items, medioPago, cliente, nota }) {
+  if (!items?.length) throw new Error('Agregá al menos un producto.');
+  const pedidas = new Map();
+  const lineas = items.map((item) => {
+    const producto = datos.productos.find((p) => p.variantes.some((v) => v.id === item.varianteId));
+    const variante = producto?.variantes.find((v) => v.id === item.varianteId);
+    if (!variante) throw new Error('Uno de los productos elegidos ya no existe.');
+    if (!(item.cantidad > 0)) throw new Error('La cantidad tiene que ser mayor a cero.');
+    const total = (pedidas.get(variante.id) ?? 0) + item.cantidad;
+    if (variante.cantidad != null && variante.cantidad < total) {
+      throw new Error(`No alcanza el stock de ${producto.nombre}: quedan ${variante.cantidad} unidades.`);
+    }
+    pedidas.set(variante.id, total);
+    return { producto, variante, item };
+  });
+
+  const grupo = crypto.randomUUID();
+  const fecha = ahora();
+  const ventas = lineas.map(({ producto, variante, item }) => ({
+    id: crypto.randomUUID(),
+    varianteId: variante.id,
+    productoNombre: producto.nombre,
+    varianteNombre: variante.nombre,
+    cantidad: item.cantidad,
+    precioUnitario: item.precioUnitario ?? variante.precio,
+    nota: nota ?? '',
+    medioPago: medioPago ?? '',
+    cliente: cliente ?? '',
+    anulada: false,
+    fecha,
+    grupo,
+  }));
+  // conCantidad lee `datos`: se le pasa cada vez el catálogo ya descontado
+  const original = datos;
+  let productos = datos.productos;
+  try {
+    for (const [varianteId, cantidad] of pedidas) {
+      datos = { ...original, productos };
+      productos = conCantidad(varianteId, (c) => c - cantidad);
+    }
+  } finally {
+    datos = original;
+  }
+  persistir(conHistorial({
+    ...datos,
+    productos,
+    ventas: [...ventas, ...(datos.ventas ?? [])],
+  }, ventas.map((venta) => entrada('ventas', 'alta', `${venta.productoNombre} · ${venta.varianteNombre}`, {
+    despues: { cantidad: venta.cantidad, precio_unitario: venta.precioUnitario, medio_pago: venta.medioPago }, registroId: venta.id,
+  }))));
+  return structuredClone(ventas);
+}
+
 export async function anularVenta(id) {
   const venta = (datos.ventas ?? []).find((v) => v.id === id);
   if (!venta) throw new Error('La venta no existe.');

@@ -1,8 +1,9 @@
 /**
  * Sección Ventas. Ruta: #/ventas
  *
- * 1. Registrar venta: producto (y variante), cantidad, precio, medio de pago,
- *    cliente y nota. Al registrarla se descuenta el stock de esa variante.
+ * 1. Registrar venta: uno o varios productos (cada uno con su cantidad y
+ *    precio), medio de pago, cliente y nota. Al registrarla se descuenta el
+ *    stock de cada producto (si no alcanza para alguno, no se guarda nada).
  * 2. Resumen del período elegido (hoy, semana, mes, mes pasado, año o fechas a
  *    elección): total vendido, cantidad de ventas, piezas y ticket promedio;
  *    por medio de pago y los productos más vendidos.
@@ -83,11 +84,14 @@ export function resumirVentas(ventas) {
     return [...grupos.values()];
   };
 
+  // Los productos cargados juntos son UNA venta
+  const cantidadVentas = new Set(validas.map(claveVenta)).size;
+
   return {
     total,
-    ventas: validas.length,
+    ventas: cantidadVentas,
     piezas,
-    promedio: validas.length ? total / validas.length : 0,
+    promedio: cantidadVentas ? total / cantidadVentas : 0,
     porMedio: agrupar((v) => v.medioPago || SIN_MEDIO).sort((a, b) => b.total - a.total),
     masVendidos: agrupar((v) => nombreVenta(v))
       .sort((a, b) => b.piezas - a.piezas || b.total - a.total)
@@ -102,10 +106,17 @@ export function ventasACsv(ventas) {
     return /[";\n]/.test(texto) ? `"${texto.replaceAll('"', '""')}"` : texto;
   };
   const numero = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
-  const encabezado = ['Fecha', 'Hora', 'Producto', 'Variante', 'Cantidad', 'Precio unitario', 'Total', 'Medio de pago', 'Cliente', 'Nota', 'Anulada'];
+  // N° de venta: los productos cargados juntos llevan el mismo número
+  const numeros = new Map();
+  const numeroDe = (v) => {
+    if (!numeros.has(claveVenta(v))) numeros.set(claveVenta(v), numeros.size + 1);
+    return numeros.get(claveVenta(v));
+  };
+  const encabezado = ['Venta', 'Fecha', 'Hora', 'Producto', 'Variante', 'Cantidad', 'Precio unitario', 'Total', 'Medio de pago', 'Cliente', 'Nota', 'Anulada'];
   const filas = ventas.map((v) => {
     const fecha = new Date(v.fecha);
     return [
+      numeroDe(v),
       fecha.toLocaleDateString('es-AR'),
       fecha.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
       v.productoNombre,
@@ -124,6 +135,20 @@ export function ventasACsv(ventas) {
 
 /** Fecha local 'aaaa-mm-dd' (toISOString usaría la hora de Londres). */
 const fechaCorta = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Los productos cargados en la misma venta comparten `grupo`; las de antes, una por fila. */
+const claveVenta = (v) => v.grupo ?? v.id;
+
+/** Agrupa las filas por venta, en el orden en que llegan. */
+export function agruparVentas(filas) {
+  const grupos = new Map();
+  for (const fila of filas) {
+    const clave = claveVenta(fila);
+    if (!grupos.has(clave)) grupos.set(clave, []);
+    grupos.get(clave).push(fila);
+  }
+  return [...grupos.values()];
+}
 
 const nombreVenta = (v) => `${v.productoNombre}${v.varianteNombre ? ` (${v.varianteNombre})` : ''}`;
 
@@ -160,20 +185,10 @@ export async function vistaVentas({ contenedor, repositorio }) {
     <form class="panel venta-nueva" novalidate data-formulario>
       <h2 class="panel__titulo">Registrar venta</h2>
 
-      <label class="campo">
-        <span class="campo__etiqueta">Producto</span>
-        <select class="campo__control" name="variante" required data-variante></select>
-      </label>
+      <div class="venta-lineas" data-lineas></div>
+      <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-linea>+ Agregar producto</button>
 
       <div class="venta-nueva__fila">
-        <label class="campo">
-          <span class="campo__etiqueta">Cantidad</span>
-          <input class="campo__control" type="number" name="cantidad" inputmode="numeric" min="1" step="1" value="1" required />
-        </label>
-        <label class="campo">
-          <span class="campo__etiqueta">Precio por unidad ($)</span>
-          <input class="campo__control" type="number" name="precio" inputmode="numeric" min="0" step="1" required />
-        </label>
         <label class="campo">
           <span class="campo__etiqueta">Medio de pago</span>
           <select class="campo__control" name="medio">
@@ -242,90 +257,107 @@ export async function vistaVentas({ contenedor, repositorio }) {
     </section>`;
 
   const formulario = contenedor.querySelector('[data-formulario]');
-  const selector = formulario.querySelector('[data-variante]');
-  const campoCantidad = formulario.elements.cantidad;
-  const campoPrecio = formulario.elements.precio;
+  const cajaLineas = formulario.querySelector('[data-lineas]');
   const botonRegistrar = formulario.querySelector('[type="submit"]');
   const historial = contenedor.querySelector('[data-historial]');
   const cajaFechas = contenedor.querySelector('[data-fechas]');
 
   /* ----- Registrar ----- */
 
-  /** Variante elegida en el selector, con su producto. */
-  function elegida() {
+  // Un renglón por producto de la venta
+  let siguienteLinea = 1;
+  const lineaNueva = () => ({ id: siguienteLinea++, varianteId: '', cantidad: '1', precio: '' });
+  let lineas = [lineaNueva()];
+
+  /** Producto y variante de un renglón (null si no se eligió). */
+  function elegida(linea) {
     for (const producto of productos) {
-      const variante = producto.variantes.find((v) => v.id === selector.value);
+      const variante = producto.variantes.find((v) => v.id === linea.varianteId);
       if (variante) return { producto, variante };
     }
     return null;
   }
 
-  function pintarSelector() {
-    const anterior = selector.value;
-    selector.innerHTML = opcionesHtml(productos);
-    if ([...selector.options].some((o) => o.value === anterior && !o.disabled)) selector.value = anterior;
-    alElegir();
-  }
-
-  /** Al cambiar de producto: precio sugerido y límite de unidades. */
-  function alElegir() {
-    const actual = elegida();
-    if (actual) {
-      campoPrecio.value = actual.variante.precio;
-      if (actual.variante.cantidad != null) campoCantidad.max = actual.variante.cantidad;
-      else campoCantidad.removeAttribute('max');
+  function pintarLineas() {
+    // Si un producto se agotó (o se borró), su renglón queda sin elegir
+    for (const linea of lineas) {
+      const actual = elegida(linea);
+      if (linea.varianteId && (!actual || !actual.variante.enStock || actual.variante.cantidad === 0)) linea.varianteId = '';
     }
+    cajaLineas.innerHTML = lineas.map((linea, indice) => lineaHtml(linea, indice, lineas.length, productos)).join('');
     pintarTotal();
   }
 
-  function pintarTotal() {
-    const actual = elegida();
-    const cantidad = Number(campoCantidad.value);
-    const precio = Number(campoPrecio.value);
-    formulario.querySelector('[data-total]').textContent =
-      actual && cantidad > 0 && campoPrecio.value !== '' ? `Total: ${formatearPrecio(cantidad * precio)}` : '';
+  /** Unidades pedidas de cada variante entre todos los renglones. */
+  function pedidasPorVariante() {
+    const pedidas = new Map();
+    for (const linea of lineas) {
+      if (!linea.varianteId) continue;
+      pedidas.set(linea.varianteId, (pedidas.get(linea.varianteId) ?? 0) + (Number(linea.cantidad) || 0));
+    }
+    return pedidas;
+  }
 
-    let aviso = '';
-    if (!actual) aviso = productos.length ? '' : 'Todavía no hay productos cargados.';
-    else if (actual.variante.cantidad == null) aviso = 'Sin unidades cargadas: la venta se registra sin descontar stock.';
-    else if (cantidad > actual.variante.cantidad) aviso = `Solo quedan ${actual.variante.cantidad} unidades.`;
-    else aviso = `Quedan ${actual.variante.cantidad} · después de la venta: ${actual.variante.cantidad - (cantidad || 0)}.`;
-    formulario.querySelector('[data-aviso]').textContent = aviso;
+  function pintarTotal() {
+    const completas = lineas.filter((l) => elegida(l) && Number(l.cantidad) > 0 && l.precio !== '');
+    const total = completas.reduce((suma, l) => suma + Number(l.cantidad) * Number(l.precio), 0);
+    formulario.querySelector('[data-total]').textContent = completas.length ? `Total: ${formatearPrecio(total)}` : '';
+
+    // Aviso de stock debajo de cada renglón
+    const pedidas = pedidasPorVariante();
+    for (const linea of lineas) {
+      const caja = cajaLineas.querySelector(`[data-linea="${linea.id}"] [data-aviso-linea]`);
+      if (!caja) continue;
+      const actual = elegida(linea);
+      const pedida = pedidas.get(linea.varianteId) ?? 0;
+      caja.textContent = !actual
+        ? ''
+        : actual.variante.cantidad == null
+          ? 'Sin unidades cargadas: se registra sin descontar stock.'
+          : pedida > actual.variante.cantidad
+            ? `Solo quedan ${actual.variante.cantidad} unidades.`
+            : `Quedan ${actual.variante.cantidad} · después de la venta: ${actual.variante.cantidad - pedida}.`;
+    }
+    formulario.querySelector('[data-aviso]').textContent = productos.length ? '' : 'Todavía no hay productos cargados.';
   }
 
   async function registrar() {
     if (guardando) return;
-    const actual = elegida();
-    const cantidad = Number(campoCantidad.value);
-    const precio = Number(campoPrecio.value);
+    const usadas = lineas.filter((l) => l.varianteId);
+    const pedidas = pedidasPorVariante();
 
-    const error = !actual
-      ? 'Elegí un producto.'
-      : !(Number.isInteger(cantidad) && cantidad > 0)
-        ? 'La cantidad tiene que ser un número entero mayor a cero.'
-        : campoPrecio.value === '' || !(precio >= 0)
-          ? 'Revisá el precio.'
-          : actual.variante.cantidad != null && cantidad > actual.variante.cantidad
-            ? `No alcanza el stock: quedan ${actual.variante.cantidad} unidades.`
-            : '';
+    let error = usadas.length ? '' : 'Elegí un producto.';
+    if (!error && usadas.length < lineas.length) error = 'Hay un renglón sin producto: elegilo o quitalo.';
+    for (const linea of usadas) {
+      if (error) break;
+      const { producto, variante } = elegida(linea);
+      const cantidad = Number(linea.cantidad);
+      if (!(Number.isInteger(cantidad) && cantidad > 0)) error = `La cantidad de ${producto.nombre} tiene que ser un número entero mayor a cero.`;
+      else if (linea.precio === '' || !(Number(linea.precio) >= 0)) error = `Revisá el precio de ${producto.nombre}.`;
+      else if (variante.cantidad != null && pedidas.get(variante.id) > variante.cantidad) {
+        error = `No alcanza el stock de ${nombreCompleto(producto, variante)}: quedan ${variante.cantidad} unidades.`;
+      }
+    }
     if (error) return mostrarAviso(error, 'error');
 
     guardando = true;
     botonRegistrar.disabled = true;
     botonRegistrar.textContent = 'Registrando…';
     try {
-      await repositorio.registrarVenta({
-        varianteId: actual.variante.id,
-        cantidad,
-        precioUnitario: precio,
+      await repositorio.registrarVentaVarios({
+        items: usadas.map((l) => ({ varianteId: l.varianteId, cantidad: Number(l.cantidad), precioUnitario: Number(l.precio) })),
         medioPago: formulario.elements.medio.value,
         cliente: formulario.elements.cliente.value.trim(),
         nota: formulario.elements.nota.value.trim(),
       });
-      mostrarAviso(`Venta registrada: ${cantidad} × ${nombreCompleto(actual.producto, actual.variante)}.`);
+      const piezas = usadas.reduce((suma, l) => suma + Number(l.cantidad), 0);
+      const unica = usadas.length === 1 ? elegida(usadas[0]) : null;
+      mostrarAviso(unica
+        ? `Venta registrada: ${usadas[0].cantidad} × ${nombreCompleto(unica.producto, unica.variante)}.`
+        : `Venta registrada: ${usadas.length} productos (${piezas} piezas).`);
       formulario.elements.nota.value = '';
       formulario.elements.cliente.value = '';
-      campoCantidad.value = 1;
+      lineas = [lineaNueva()];
       await recargar();
     } catch (e) {
       mostrarAviso(e.message, 'error');
@@ -338,14 +370,20 @@ export async function vistaVentas({ contenedor, repositorio }) {
 
   /* ----- Resumen y listado ----- */
 
-  /** Ventas del período que pasan los filtros del listado. */
-  function filtradas() {
+  /** Ventas del período que pasan los filtros del listado, agrupadas por venta
+   *  (si la búsqueda encuentra un producto, se muestra la venta completa). */
+  function gruposFiltrados() {
     const texto = filtros.busqueda.toLowerCase();
-    return ventas.filter((v) =>
-      (filtros.anuladas || !v.anulada) &&
-      (!filtros.medio || (v.medioPago || SIN_MEDIO) === filtros.medio) &&
-      (!texto || [v.productoNombre, v.varianteNombre, v.cliente, v.nota].some((c) => c?.toLowerCase().includes(texto))));
+    return agruparVentas(ventas).filter((filas) => {
+      const [v] = filas;
+      return (filtros.anuladas || !filas.every((x) => x.anulada)) &&
+        (!filtros.medio || (v.medioPago || SIN_MEDIO) === filtros.medio) &&
+        (!texto || filas.some((x) => [x.productoNombre, x.varianteNombre, x.cliente, x.nota].some((c) => c?.toLowerCase().includes(texto))));
+    });
   }
+
+  /** Filas (un producto cada una) de las ventas que pasan los filtros. */
+  const filtradas = () => gruposFiltrados().flat();
 
   function pintarResumen() {
     contenedor.querySelector('[data-periodos]').innerHTML = PERIODOS.map((p) => `
@@ -376,7 +414,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
   }
 
   function pintarHistorial() {
-    const visibles = filtradas();
+    const visibles = gruposFiltrados();
     historial.innerHTML = visibles.length
       ? visibles.map(ventaHtml).join('')
       : `<li class="vacio">${ventas.length ? 'Ninguna venta coincide con los filtros.' : 'No hay ventas en este período.'}</li>`;
@@ -390,7 +428,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
   /** Vuelve a leer productos (stock) y ventas después de un cambio. */
   async function recargar() {
     [productos] = await Promise.all([repositorio.listarProductos(), cargarVentas()]);
-    pintarSelector();
+    pintarLineas();
     pintarTodo();
   }
 
@@ -403,11 +441,14 @@ export async function vistaVentas({ contenedor, repositorio }) {
     }
   }
 
-  async function anular(id) {
-    const venta = ventas.find((v) => v.id === id);
-    if (!confirm(`¿Anular la venta de ${venta.cantidad} × ${nombreVenta(venta)}? Las unidades vuelven al stock.`)) return;
+  /** Anula la venta completa (todos sus productos). */
+  async function anular(clave) {
+    const filas = ventas.filter((v) => claveVenta(v) === clave && !v.anulada);
+    if (!filas.length) return;
+    const detalle = filas.map((v) => `${v.cantidad} × ${nombreVenta(v)}`).join(', ');
+    if (!confirm(`¿Anular la venta de ${detalle}? Las unidades vuelven al stock.`)) return;
     try {
-      await repositorio.anularVenta(id);
+      for (const fila of filas) await repositorio.anularVenta(fila.id);
       mostrarAviso('Venta anulada. Las unidades volvieron al stock.');
       await recargar();
     } catch (e) {
@@ -435,9 +476,39 @@ export async function vistaVentas({ contenedor, repositorio }) {
   const control = new AbortController();
   const { signal } = control;
 
-  selector.addEventListener('change', alElegir, { signal });
-  formulario.addEventListener('input', (e) => {
-    if (e.target !== selector) pintarTotal();
+  const lineaDe = (elemento) => lineas.find((l) => String(l.id) === elemento.closest('[data-linea]')?.dataset.linea);
+
+  // Al elegir un producto: su precio sugerido y el límite de unidades
+  cajaLineas.addEventListener('change', (e) => {
+    const linea = lineaDe(e.target);
+    if (!linea || e.target.name !== 'variante') return;
+    linea.varianteId = e.target.value;
+    const actual = elegida(linea);
+    linea.precio = actual ? String(actual.variante.precio) : '';
+    const fila = e.target.closest('[data-linea]');
+    fila.querySelector('[name="precio"]').value = linea.precio;
+    const campoCantidad = fila.querySelector('[name="cantidad"]');
+    if (actual?.variante.cantidad != null) campoCantidad.max = actual.variante.cantidad;
+    else campoCantidad.removeAttribute('max');
+    pintarTotal();
+  }, { signal });
+  cajaLineas.addEventListener('input', (e) => {
+    const linea = lineaDe(e.target);
+    if (!linea || !['cantidad', 'precio'].includes(e.target.name)) return;
+    linea[e.target.name] = e.target.value;
+    pintarTotal();
+  }, { signal });
+  cajaLineas.addEventListener('click', (e) => {
+    const boton = e.target.closest('[data-quitar-linea]');
+    if (!boton) return;
+    const quitar = lineaDe(boton);
+    lineas = lineas.filter((l) => l !== quitar);
+    pintarLineas();
+  }, { signal });
+  formulario.querySelector('[data-agregar-linea]').addEventListener('click', () => {
+    lineas.push(lineaNueva());
+    pintarLineas();
+    cajaLineas.querySelector('[data-linea]:last-child select')?.focus();
   }, { signal });
   formulario.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -485,7 +556,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
     if (boton) anular(boton.dataset.anular);
   }, { signal });
 
-  pintarSelector();
+  pintarLineas();
   pintarTodo();
 
   return { limpiar: () => control.abort() };
@@ -500,12 +571,12 @@ function nombreCompleto(producto, variante) {
 }
 
 /** Opciones del selector: una por variante, por orden alfabético. Las agotadas no se pueden elegir. */
-function opcionesHtml(productos) {
+function opcionesHtml(productos, elegidaId = '') {
   const ordenados = [...productos].sort((a, b) => a.nombre.localeCompare(b.nombre));
   const opcion = (producto, variante) => {
     const agotada = !variante.enStock || variante.cantidad === 0;
     const stock = agotada ? 'agotado' : variante.cantidad != null ? `quedan ${variante.cantidad}` : 'sin contar';
-    return `<option value="${esc(variante.id)}" ${agotada ? 'disabled' : ''}>${esc(nombreCompleto(producto, variante))} · ${stock}</option>`;
+    return `<option value="${esc(variante.id)}" ${agotada ? 'disabled' : ''} ${variante.id === elegidaId ? 'selected' : ''}>${esc(nombreCompleto(producto, variante))} · ${stock}</option>`;
   };
 
   return [
@@ -514,19 +585,52 @@ function opcionesHtml(productos) {
   ].join('');
 }
 
-function ventaHtml(venta) {
-  const fecha = new Date(venta.fecha).toLocaleString('es-AR', {
+/** Un renglón del formulario: producto, cantidad, precio y quitar. */
+function lineaHtml(linea, indice, total, productos) {
+  return `
+    <div class="venta-linea" data-linea="${linea.id}">
+      <label class="campo venta-linea__producto">
+        <span class="campo__etiqueta">${total > 1 ? `Producto ${indice + 1}` : 'Producto'}</span>
+        <select class="campo__control" name="variante" required>${opcionesHtml(productos, linea.varianteId)}</select>
+      </label>
+      <label class="campo">
+        <span class="campo__etiqueta">Cantidad</span>
+        <input class="campo__control" type="number" name="cantidad" inputmode="numeric" min="1" step="1" value="${esc(linea.cantidad)}" required />
+      </label>
+      <label class="campo">
+        <span class="campo__etiqueta">Precio por unidad ($)</span>
+        <input class="campo__control" type="number" name="precio" inputmode="numeric" min="0" step="1" value="${esc(linea.precio)}" required />
+      </label>
+      ${total > 1
+        ? '<button type="button" class="boton-icono venta-linea__quitar" data-quitar-linea aria-label="Quitar este producto" title="Quitar este producto">×</button>'
+        : ''}
+      <p class="venta-linea__aviso" data-aviso-linea role="status"></p>
+    </div>`;
+}
+
+/** Una venta del listado, con todos sus productos. */
+function ventaHtml(filas) {
+  const [primera] = filas;
+  const anulada = filas.every((f) => f.anulada);
+  const fecha = new Date(primera.fecha).toLocaleString('es-AR', {
     day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
   });
-  const datos = [fecha, venta.medioPago, venta.cliente, venta.nota].filter(Boolean).map(esc);
-  if (venta.anulada) datos.push('<strong>Anulada</strong>');
+  const datos = [fecha, primera.medioPago, primera.cliente, primera.nota].filter(Boolean).map(esc);
+  if (anulada) datos.push('<strong>Anulada</strong>');
+  const total = filas.reduce((suma, f) => suma + f.cantidad * f.precioUnitario, 0);
+  const producto = (f) => `${f.cantidad} × ${esc(f.productoNombre)}${f.varianteNombre ? ` <span>(${esc(f.varianteNombre)})</span>` : ''}`;
   return `
-    <li class="venta${venta.anulada ? ' venta--anulada' : ''}">
+    <li class="venta${anulada ? ' venta--anulada' : ''}">
       <div class="venta__texto">
-        <strong>${venta.cantidad} × ${esc(venta.productoNombre)}${venta.varianteNombre ? ` <span>(${esc(venta.varianteNombre)})</span>` : ''}</strong>
+        ${filas.length === 1
+          ? `<strong>${producto(primera)}</strong>`
+          : `<strong>${filas.length} productos</strong>
+             <ul class="venta__productos">
+               ${filas.map((f) => `<li>${producto(f)} · ${formatearPrecio(f.cantidad * f.precioUnitario)}</li>`).join('')}
+             </ul>`}
         <small>${datos.join(' · ')}</small>
       </div>
-      <span class="venta__total">${formatearPrecio(venta.cantidad * venta.precioUnitario)}</span>
-      ${venta.anulada ? '' : `<button type="button" class="boton-texto boton-texto--peligro" data-anular="${esc(venta.id)}">Anular</button>`}
+      <span class="venta__total">${formatearPrecio(total)}</span>
+      ${anulada ? '' : `<button type="button" class="boton-texto boton-texto--peligro" data-anular="${esc(claveVenta(primera))}">Anular</button>`}
     </li>`;
 }

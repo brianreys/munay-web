@@ -66,6 +66,7 @@ Cuando la web suma funciones que necesitan cambios en la base, el cambio se agre
 | `07-color-de-variantes-y-encuadre-de-portada.sql` | Color de cada variante (ej: gorras) y foto original + encuadre de cada portada, para poder reencuadrarla sin volver a subirla |
 | `08-id-de-producto-y-precio-exacto.sql` | Número de ID de cada producto (se asigna solo y no se reutiliza) y "precio exacto" en precios en lote |
 | `09-numero-de-variante.sql` | Número corto de cada variante (se asigna solo) para que el enlace lleve al color o modelo exacto |
+| `10-ventas-con-varios-productos.sql` | Varios productos en una misma venta (se guardan juntos: si a uno no le alcanza el stock, no se guarda ninguno) |
 
 Desde la 05, cada migración queda anotada en la tabla `migraciones`. El panel la compara con la lista de archivos que necesita y, si falta alguna, muestra arriba un aviso con los nombres de los archivos a ejecutar.
 

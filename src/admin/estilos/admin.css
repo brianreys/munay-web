@@ -1581,6 +1581,68 @@ details[open] > .categoria-admin__resumen::after {
   gap: 0 12px;
 }
 
+/* Un renglón por producto de la venta: producto, cantidad, precio y quitar */
+.venta-lineas {
+  display: grid;
+  gap: 4px;
+}
+
+.venta-linea {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 190px 40px;
+  align-items: end;
+  gap: 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--color-beige-oscuro);
+}
+
+.venta-linea:only-child {
+  grid-template-columns: minmax(0, 1fr) 110px 190px;
+  border-bottom: 0;
+}
+
+.venta-linea__quitar {
+  align-self: center;
+  margin-top: 18px;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.venta-linea__aviso {
+  grid-column: 1 / -1;
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  color: var(--color-texto-suave);
+}
+
+.venta-lineas__agregar {
+  justify-self: start;
+  margin: 10px 0 18px;
+}
+
+@media (max-width: 640px) {
+  .venta-linea,
+  .venta-linea:only-child {
+    grid-template-columns: 1fr 1fr 40px;
+  }
+
+  .venta-linea__producto {
+    grid-column: 1 / -1;
+  }
+
+  .venta-linea:only-child .venta-linea__producto {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Venta con varios productos en el listado */
+.venta__productos {
+  margin: 2px 0 4px;
+  padding-left: 18px;
+  font-size: 0.9rem;
+  list-style: disc;
+}
+
 .venta-nueva__pie {
   display: flex;
   flex-wrap: wrap;

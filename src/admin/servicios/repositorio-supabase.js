@@ -614,6 +614,23 @@ export async function registrarVenta({ varianteId, cantidad, precioUnitario, not
   return mapearVenta(data);
 }
 
+/**
+ * Registra una venta con uno o varios productos y descuenta el stock, en un
+ * solo paso (función `registrar_venta_varios` de la migración 10): si a alguno
+ * no le alcanza el stock, no se guarda nada.
+ * @param {{ items: Array<{ varianteId, cantidad, precioUnitario }>, medioPago, cliente, nota }} venta
+ */
+export async function registrarVentaVarios({ items, medioPago, cliente, nota }) {
+  const { data, error } = await supabase.rpc('registrar_venta_varios', {
+    p_items: items.map((i) => ({ variante: i.varianteId, cantidad: i.cantidad, precio: i.precioUnitario })),
+    p_medio_pago: medioPago ?? '',
+    p_cliente: cliente ?? '',
+    p_nota: nota ?? '',
+  });
+  if (error) throw traducirError(error);
+  return (data ?? []).map(mapearVenta);
+}
+
 /** Anula una venta y devuelve las unidades al stock. */
 export async function anularVenta(id) {
   const { error } = await supabase.rpc('anular_venta', { p_venta: id });
@@ -633,6 +650,7 @@ function mapearVenta(fila) {
     cliente: fila.cliente ?? '',
     anulada: fila.anulada,
     fecha: fila.creado_en,
+    grupo: fila.grupo ?? null, // productos cargados en la misma venta (migración 10)
   };
 }
 

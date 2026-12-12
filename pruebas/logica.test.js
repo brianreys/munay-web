@@ -8,7 +8,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MIGRACIONES, migracionesPendientes } from '../src/admin/servicios/migraciones.js';
 import { calcularPrecio, productosDeCategoria } from '../src/admin/utilidades/precios.js';
-import { rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
+import { agruparVentas, rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
 import { buscarCategoria, categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
 import { formatearPrecio } from '../src/js/utilidades/formato.js';
 import {
@@ -66,9 +66,9 @@ describe('ventas', () => {
   });
 
   const ventas = [
-    { productoNombre: 'Collar', varianteNombre: 'Solo', cantidad: 2, precioUnitario: 1000, medioPago: 'Efectivo', anulada: false, fecha: hoy.toISOString(), cliente: 'Ana; "Anita"', nota: '' },
-    { productoNombre: 'Dije', varianteNombre: '', cantidad: 1, precioUnitario: 500.5, medioPago: '', anulada: false, fecha: hoy.toISOString(), cliente: '', nota: '' },
-    { productoNombre: 'Dije', varianteNombre: '', cantidad: 5, precioUnitario: 500, medioPago: 'Efectivo', anulada: true, fecha: hoy.toISOString(), cliente: '', nota: '' },
+    { id: 'v1', productoNombre: 'Collar', varianteNombre: 'Solo', cantidad: 2, precioUnitario: 1000, medioPago: 'Efectivo', anulada: false, fecha: hoy.toISOString(), cliente: 'Ana; "Anita"', nota: '' },
+    { id: 'v2', productoNombre: 'Dije', varianteNombre: '', cantidad: 1, precioUnitario: 500.5, medioPago: '', anulada: false, fecha: hoy.toISOString(), cliente: '', nota: '' },
+    { id: 'v3', productoNombre: 'Dije', varianteNombre: '', cantidad: 5, precioUnitario: 500, medioPago: 'Efectivo', anulada: true, fecha: hoy.toISOString(), cliente: '', nota: '' },
   ];
 
   it('resume sin contar las anuladas', () => {
@@ -76,6 +76,18 @@ describe('ventas', () => {
     expect(resumen).toMatchObject({ total: 2500.5, ventas: 2, piezas: 3 });
     expect(resumen.porMedio.map((m) => m.nombre)).toEqual(['Efectivo', 'Sin especificar']);
     expect(resumen.masVendidos[0]).toMatchObject({ nombre: 'Collar (Solo)', piezas: 2 });
+  });
+
+  it('los productos cargados juntos cuentan como una sola venta', () => {
+    const juntas = [
+      { id: 'a', grupo: 'g1', productoNombre: 'Collar', varianteNombre: '', cantidad: 1, precioUnitario: 1000, anulada: false },
+      { id: 'b', grupo: 'g1', productoNombre: 'Aros', varianteNombre: '', cantidad: 2, precioUnitario: 500, anulada: false },
+      { id: 'c', productoNombre: 'Dije', varianteNombre: '', cantidad: 1, precioUnitario: 1000, anulada: false },
+    ];
+    expect(agruparVentas(juntas).map((g) => g.map((v) => v.id))).toEqual([['a', 'b'], ['c']]);
+    expect(resumirVentas(juntas)).toMatchObject({ total: 3000, ventas: 2, piezas: 4, promedio: 1500 });
+    const filas = ventasACsv(juntas.map((v) => ({ ...v, fecha: '2026-12-01T12:00:00Z' }))).split('\r\n').slice(1);
+    expect(filas.map((f) => f.split(';')[0])).toEqual(['1', '1', '2']);
   });
 
   it('exporta a CSV para Excel', () => {
@@ -93,8 +105,8 @@ describe('migraciones', () => {
   });
 
   it('detecta las pendientes', () => {
-    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8, 9]).archivos).toEqual([]);
-    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8, 9]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8, 9, 10]).archivos).toEqual(['03-color-letra-portada.sql']);
     expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
   });
 });
