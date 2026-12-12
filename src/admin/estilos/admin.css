@@ -82,14 +82,23 @@
 }
 
 /* Pestañas de secciones: Productos / Categorías */
+/* Centradas con márgenes automáticos (no con justify-content: center, que en
+   el celular corta las primeras pestañas y no deja deslizar hasta ellas) */
 .admin-pestanas {
   display: flex;
-  justify-content: center;
   gap: 4px;
   overflow-x: auto; /* en celulares angostos, las pestañas se deslizan */
   padding: 0 var(--margen-lateral);
   border-bottom: 1px solid var(--color-beige-oscuro);
   background: var(--color-beige-claro);
+}
+
+.admin-pestanas a:first-child {
+  margin-left: auto;
+}
+
+.admin-pestanas a:last-child {
+  margin-right: auto;
 }
 
 .admin-pestanas a {
