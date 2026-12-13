@@ -23,6 +23,7 @@ import { vistaInicio } from './vistas/inicio.js';
 import { vistaNoEncontrado } from './vistas/no-encontrado.js';
 import { fotoPrincipalVisible, vistaProducto } from './vistas/producto.js';
 import { prefiereMenosMovimiento } from './utilidades/html.js';
+import { medirPagina } from './servicios/medicion.js';
 
 /**
  * @typedef {Object} ContextoVista
@@ -115,6 +116,7 @@ export function iniciarRouter({ contenedor, catalogo }) {
 
       limpiarVistaAnterior = limpiar ?? null;
       document.title = titulo;
+      medirPagina(titulo);
       actualizarEncabezado(coincidencia?.ancla ?? seccion);
       if (recordado?.posicion != null) window.scrollTo({ top: recordado.posicion });
       else posicionar(coincidencia?.ancla);

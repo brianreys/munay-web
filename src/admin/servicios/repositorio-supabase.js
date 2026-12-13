@@ -25,6 +25,7 @@ import {
 } from '../../js/servicios/orden-productos.js';
 import { CLAVE_SECCIONES, seccionesDesdeFilas } from '../../js/servicios/secciones.js';
 import { CLAVE_SOBRE, sobreDesdeFilas } from '../../js/servicios/sobre-munay.js';
+import { APARTADOS_INFO_COMPRA, CLAVE_INFO_COMPRA, infoCompraDesdeFilas } from '../../js/servicios/info-compra.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { BUCKETS, supabase, urlPublica } from '../../js/servicios/supabase-cliente.js';
 import { extensionDe } from '../utilidades/imagenes.js';
@@ -578,6 +579,27 @@ export async function guardarSobre({
   const enUso = new Set([rutaFinal, rutaMovilFinal]);
   const sinUso = [previa.ruta, previa.rutaMovil].filter((r) => r && !enUso.has(r));
   if (sinUso.length) await supabase.storage.from(BUCKETS.portada).remove(sinUso);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Información de compra (JSON en ajustes)                                    */
+/* -------------------------------------------------------------------------- */
+
+export async function obtenerInfoCompra() {
+  const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_INFO_COMPRA);
+  if (error) throw traducirError(error);
+  return infoCompraDesdeFilas(data);
+}
+
+/** @param {{ envios: string, pagos: string, cuidados: string, cambios: string }} info  textos con formato */
+export async function guardarInfoCompra(info) {
+  await ejecutar(
+    supabase.from('ajustes').upsert({
+      clave: CLAVE_INFO_COMPRA,
+      valor: Object.fromEntries(APARTADOS_INFO_COMPRA.map(({ clave }) => [clave, limpiarHtml(info[clave] ?? '')])),
+      actualizado_en: new Date().toISOString(),
+    }),
+  );
 }
 
 /* -------------------------------------------------------------------------- */

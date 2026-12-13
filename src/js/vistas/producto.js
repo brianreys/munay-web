@@ -22,11 +22,13 @@ import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { tarjetaHtml } from '../componentes/tarjeta.js';
 import { abrirVisorDeFotos } from '../componentes/visor-fotos.js';
 import { agregarAConsulta, cantidadEnConsulta, estaEnConsulta } from '../servicios/consulta.js';
+import { medirAgregadoAConsulta, medirCompartido, medirProductoVisto } from '../servicios/medicion.js';
 import { categoriaDeProducto, fotosDeVariante, productosSimilares } from '../servicios/catalogo.js';
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto, urlCompleta } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
-import { textoEnriquecidoHtml } from '../utilidades/texto-enriquecido.js';
+import { textoEnriquecidoHtml, textoPlano } from '../utilidades/texto-enriquecido.js';
+import { APARTADOS_INFO_COMPRA } from '../servicios/info-compra.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
 
 /** @type {import('../router.js').Vista} */
@@ -98,7 +100,7 @@ export function vistaProducto(contexto) {
     fotos = fotosDeVariante(producto, variante);
     fotoActual = 0;
     galeria.innerHTML = galeriaHtml(fotos);
-    info.innerHTML = infoHtml(producto, variante, cantidad);
+    info.innerHTML = infoHtml(producto, variante, cantidad) + infoCompraHtml(catalogo.infoCompra);
     barra.innerHTML = barraProductoHtml(producto, variante, cantidad);
     requestAnimationFrame(vigilarBotones);
     const principal = fotoPrincipalVisible(galeria);
@@ -126,6 +128,7 @@ export function vistaProducto(contexto) {
     }, { signal, passive: true });
   }
   pintar();
+  medirProductoVisto(producto, variante);
 
   /** Muestra la foto `indice` (da la vuelta al llegar a la primera o la última). */
   function mostrarFoto(indice) {
@@ -210,6 +213,7 @@ export function vistaProducto(contexto) {
 
     if (evento.target.closest('[data-agregar-consulta]')) {
       agregarAConsulta(producto, variante, cantidad);
+      medirAgregadoAConsulta(producto, variante, cantidad);
       // Vuelve al listado del que se vino (el router restaura filtros y posición).
       if (anterior && !anterior.startsWith('#/producto/') && !anterior.startsWith('#/consulta')) history.back();
       else window.location.hash = '#/productos';
@@ -220,6 +224,7 @@ export function vistaProducto(contexto) {
     if (evento.target.closest('[data-whatsapp-pieza]') && cantidadEnConsulta() > 0) {
       evento.preventDefault();
       agregarAConsulta(producto, variante, cantidad);
+      medirAgregadoAConsulta(producto, variante, cantidad);
       window.location.hash = '#/consulta';
       return;
     }
@@ -228,6 +233,7 @@ export function vistaProducto(contexto) {
     if (botonVariante) {
       variante = producto.variantes.find((v) => v.id === botonVariante.dataset.variante);
       cantidad = 1;
+      medirProductoVisto(producto, variante);
       // replaceState cambia la URL sin recargar la vista (y sin sumar al historial).
       history.replaceState(history.state, '', rutaProducto(producto, variante));
       pintar();
@@ -247,7 +253,10 @@ export function vistaProducto(contexto) {
     info.querySelector('[data-cantidad-paso="-1"]').disabled = cantidad <= 1;
     info.querySelector('[data-cantidad-paso="1"]').disabled = cantidad >= maximo;
     const enlace = enlaceWhatsapp(mensajeConsulta(producto, variante, cantidad));
-    contenedor.querySelectorAll('[data-whatsapp-pieza]').forEach((a) => { a.href = enlace; });
+    contenedor.querySelectorAll('[data-whatsapp-pieza]').forEach((a) => {
+      a.href = enlace;
+      a.dataset.medirValor = variante.precio * cantidad;
+    });
   }
 
   /** Compartir: el menú del celular (WhatsApp, Instagram…) o, en la compu, copiar el enlace. */
@@ -256,6 +265,7 @@ export function vistaProducto(contexto) {
     if (navigator.share) {
       try {
         await navigator.share({ title: `${producto.nombre} · Munay`, url });
+        medirCompartido(producto, 'menu-del-celular');
       } catch {
         // La persona cerró el menú sin compartir
       }
@@ -265,6 +275,7 @@ export function vistaProducto(contexto) {
     try {
       await navigator.clipboard.writeText(url);
       texto.textContent = '¡Enlace copiado!';
+      medirCompartido(producto, 'copiar-enlace');
     } catch {
       window.prompt('Copiá el enlace:', url);
       return;
@@ -367,7 +378,8 @@ function galeriaHtml(fotos) {
 /** Botón principal: consultar esta pieza por WhatsApp (o sumarla a la lista, ver arriba). */
 function botonWhatsappHtml(producto, variante, clases = 'boton boton--ancho', texto = null, cantidad = 1) {
   return `
-    <a class="${clases}" href="${enlaceWhatsapp(mensajeConsulta(producto, variante, cantidad))}" target="_blank" rel="noopener" data-whatsapp-pieza>
+    <a class="${clases}" href="${enlaceWhatsapp(mensajeConsulta(producto, variante, cantidad))}" target="_blank" rel="noopener" data-whatsapp-pieza
+       data-medir-valor="${variante.precio * cantidad}">
       ${ICONOS.whatsapp}<span>${texto ?? (variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad')}</span>
     </a>`;
 }
@@ -519,6 +531,20 @@ function infoHtml(producto, variante, cantidad = 1) {
     <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>
 
   `;
+}
+
+/** Desplegables de información de compra (los mismos en todos los productos). */
+function infoCompraHtml(info = {}) {
+  const apartados = APARTADOS_INFO_COMPRA.filter(({ clave }) => textoPlano(info[clave] ?? '').trim());
+  if (!apartados.length) return '';
+  return `
+    <div class="info-compra">
+      ${apartados.map(({ clave, titulo }) => `
+        <details class="info-compra__apartado">
+          <summary>${esc(titulo)}</summary>
+          <div class="info-compra__texto texto-enriquecido">${textoEnriquecidoHtml(info[clave])}</div>
+        </details>`).join('')}
+    </div>`;
 }
 
 /**

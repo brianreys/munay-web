@@ -15,6 +15,7 @@ import {
 } from '../../datos/almacen-demo.js';
 import { normalizarColores } from '../../js/servicios/apariencia.js';
 import { SOBRE_PREDETERMINADO } from '../../js/servicios/sobre-munay.js';
+import { APARTADOS_INFO_COMPRA, INFO_COMPRA_PREDETERMINADA } from '../../js/servicios/info-compra.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { blobADataUrl } from '../utilidades/imagenes.js';
 import { calcularPrecio, productosDeCategoria } from '../utilidades/precios.js';
@@ -369,6 +370,15 @@ export async function guardarSecciones(secciones) {
     })),
   );
   persistir(conHistorial({ ...datos, secciones: lista }, [entrada('ajustes', 'cambio', 'Secciones')]));
+}
+
+export async function obtenerInfoCompra() {
+  return structuredClone(datos.infoCompra ?? { ...INFO_COMPRA_PREDETERMINADA });
+}
+
+export async function guardarInfoCompra(info) {
+  const infoCompra = Object.fromEntries(APARTADOS_INFO_COMPRA.map(({ clave }) => [clave, limpiarHtml(info[clave] ?? '')]));
+  persistir(conHistorial({ ...datos, infoCompra }, [entrada('ajustes', 'cambio', 'info_compra')]));
 }
 
 export async function obtenerSobre() {

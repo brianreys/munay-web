@@ -782,6 +782,47 @@
   transform: translateY(-1px);
 }
 
+/* Información de compra: desplegables al pie de cada producto */
+.info-compra {
+  margin-top: 28px;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.info-compra__apartado {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.info-compra__apartado summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+}
+
+.info-compra__apartado summary::-webkit-details-marker {
+  display: none;
+}
+
+.info-compra__apartado summary::after {
+  content: '+';
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.info-compra__apartado[open] summary::after {
+  content: '−';
+}
+
+.info-compra__texto {
+  padding-bottom: 16px;
+  font-size: 0.9rem;
+}
+
 /* Cantidad (solo con más de una unidad en stock) */
 .cantidad {
   margin-top: 28px;

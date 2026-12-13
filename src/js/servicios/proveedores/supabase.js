@@ -10,6 +10,7 @@ import { coloresDesdeFilas } from '../apariencia.js';
 import { seccionesDesdeFilas } from '../secciones.js';
 import { ordenDesdeFilas } from '../orden-productos.js';
 import { sobreDesdeFilas } from '../sobre-munay.js';
+import { infoCompraDesdeFilas } from '../info-compra.js';
 import { supabase, BUCKETS, urlPublica } from '../supabase-cliente.js';
 import { enlacesDesdeFilas } from '../enlaces-anteriores.js';
 
@@ -48,6 +49,7 @@ export async function cargarCatalogo() {
     portada: (portada.data ?? []).map(mapearDiapositiva),
     ajustes: coloresDesdeFilas(ajustes.data ?? []),
     sobre: conUrlSobre(sobreDesdeFilas(ajustes.data ?? [])),
+    infoCompra: infoCompraDesdeFilas(ajustes.data ?? []),
     ordenManual: ordenDesdeFilas(ajustes.data ?? []),
     enlacesAnteriores: enlacesDesdeFilas(ajustes.data ?? []),
     secciones: seccionesDesdeFilas(ajustes.data ?? []).map((s) => ({

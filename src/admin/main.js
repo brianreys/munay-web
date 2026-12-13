@@ -123,6 +123,7 @@ async function arrancarPanel(usuario) {
       <a href="#/portada" data-seccion="portada">Portada</a>
       <a href="#/secciones" data-seccion="secciones">Secciones</a>
       <a href="#/sobre" data-seccion="sobre">Sobre Munay</a>
+      <a href="#/compra" data-seccion="compra">Info de compra</a>
       <a href="#/colores" data-seccion="colores">Colores</a>
       <a href="#/historial" data-seccion="historial">Historial</a>
     </nav>
@@ -132,7 +133,7 @@ async function arrancarPanel(usuario) {
   // Marca la pestaña de la sección actual (el editor cuenta como "Productos").
   const marcarSeccion = () => {
     const ruta = window.location.hash.replace(/^#\/?/, '').split('/')[0];
-    const actual = ['ventas', 'categorias', 'portada', 'secciones', 'sobre', 'colores', 'historial'].includes(ruta) ? ruta : 'productos';
+    const actual = ['ventas', 'categorias', 'portada', 'secciones', 'sobre', 'compra', 'colores', 'historial'].includes(ruta) ? ruta : 'productos';
     raiz.querySelectorAll('[data-seccion]').forEach((enlace) => {
       if (enlace.dataset.seccion === actual) enlace.setAttribute('aria-current', 'page');
       else enlace.removeAttribute('aria-current');

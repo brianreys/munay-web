@@ -58,7 +58,7 @@ export function vistaConsulta({ contenedor, catalogo }) {
 
         <div class="consulta__envio">
           <p class="consulta__total">Total: <strong>${formatearPrecio(total)}</strong></p>
-          <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar>
+          <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar data-medir-valor="${total}">
             ${ICONOS.whatsapp}<span>Enviar consulta por WhatsApp</span>
           </a>
           <p class="detalle__nota" data-nota role="status" ${enviada ? '' : 'hidden'}>

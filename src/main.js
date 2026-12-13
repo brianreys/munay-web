@@ -13,6 +13,7 @@ import { renderPie } from './js/componentes/pie.js';
 import { iniciarRouter } from './js/router.js';
 import { aplicarColores, aplicarColoresRecordados, recordarColores } from './js/servicios/apariencia.js';
 import { obtenerCatalogoRapido, revisarAlVolver } from './js/servicios/catalogo.js';
+import { iniciarMedicion } from './js/servicios/medicion.js';
 import { iniciarAparicionDeFotos } from './js/utilidades/aparecer-fotos.js';
 
 const contenedor = document.getElementById('contenido');
@@ -20,6 +21,7 @@ const contenedor = document.getElementById('contenido');
 async function iniciar() {
   // Colores de la última visita mientras llegan los datos (evita un parpadeo).
   aplicarColoresRecordados();
+  iniciarMedicion();
   conectarAntes();
   iniciarAparicionDeFotos();
   compactarEncabezadoAlBajar();

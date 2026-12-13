@@ -12,6 +12,7 @@ import { tarjetasDeProductos } from '../servicios/catalogo.js';
 import { esc } from '../utilidades/html.js';
 import { productosDeInicio } from './inicio.js';
 import { textoPlano } from '../utilidades/texto-enriquecido.js';
+import { medirBusqueda } from '../servicios/medicion.js';
 
 /** @type {import('../router.js').Vista} */
 export function vistaBusqueda({ contenedor, catalogo, parametros }) {
@@ -26,6 +27,7 @@ export function vistaBusqueda({ contenedor, catalogo, parametros }) {
   });
 
   // El campo del encabezado muestra lo que se buscó (ej: al volver atrás).
+  medirBusqueda(texto);
   const campo = document.getElementById('buscador-productos');
   if (campo) campo.value = texto;
 

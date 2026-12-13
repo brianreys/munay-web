@@ -18,6 +18,7 @@ import { PORTADA_PREDETERMINADA } from '../../datos/portada-predeterminada.js';
 import { normalizarColores } from './apariencia.js';
 import { posicionEn } from './orden-productos.js';
 import { SOBRE_PREDETERMINADO } from './sobre-munay.js';
+import { INFO_COMPRA_PREDETERMINADA } from './info-compra.js';
 
 /**
  * @typedef {Object} CatalogoCrudo  Forma común que devuelven los proveedores.
@@ -171,7 +172,7 @@ function leerCopia() {
 
 const porOrden = (a, b) => a.orden - b.orden;
 
-function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre, ordenManual, enlacesAnteriores }) {
+function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre, infoCompra, ordenManual, enlacesAnteriores }) {
   const categoriasOrdenadas = [...categorias].sort(porOrden);
   const categoriasPorId = new Map(categoriasOrdenadas.map((c) => [c.id, c]));
 
@@ -193,6 +194,7 @@ function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, 
     ajustes: normalizarColores(ajustes),
     secciones: (secciones ?? []).filter((s) => s.activa !== false),
     sobre: sobre ?? { ...SOBRE_PREDETERMINADO, url: null },
+    infoCompra: infoCompra ?? { ...INFO_COMPRA_PREDETERMINADA },
     ordenDestacados: ordenManual?.destacados ?? [],
     enlacesAnteriores: enlacesAnteriores ?? {},
   };

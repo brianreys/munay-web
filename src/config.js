@@ -22,6 +22,18 @@ export const SITIO = {
     visible: '+54 9 2266 52-5892',
   },
 
+  /**
+   * Medición (ver src/js/servicios/medicion.js). Vacío = apagado.
+   *  - googleAnalytics: "ID de medición" de GA4, empieza con G- (ej: 'G-ABC123XYZ').
+   *  - metaPixel: número del píxel de Meta (Administrador de eventos).
+   *  - dominio: solo se mide en este dominio (no en las pruebas).
+   */
+  medicion: {
+    googleAnalytics: '',
+    metaPixel: '',
+    dominio: 'munaypiezas.com.ar',
+  },
+
   envios: {
     titulo: 'Envíos a todo el país',
     gratisLocal: 'Envíos gratis en Tandil',
