@@ -1693,6 +1693,17 @@ details[open] > .categoria-admin__resumen::after {
   color: var(--color-texto-suave);
 }
 
+.venta-lineas__botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 18px;
+}
+
+.venta-lineas__botones .venta-lineas__agregar {
+  margin: 0;
+}
+
 .venta-lineas__agregar {
   justify-self: start;
   margin: 10px 0 18px;

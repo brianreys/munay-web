@@ -186,7 +186,10 @@ export async function vistaVentas({ contenedor, repositorio }) {
       <h2 class="panel__titulo">Registrar venta</h2>
 
       <div class="venta-lineas" data-lineas></div>
-      <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-linea>+ Agregar producto</button>
+      <div class="venta-lineas__botones">
+        <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-linea>+ Agregar producto</button>
+        <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-libre>+ Ítem libre</button>
+      </div>
 
       <div class="venta-nueva__fila">
         <label class="campo">
@@ -266,7 +269,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
 
   // Un renglón por producto de la venta
   let siguienteLinea = 1;
-  const lineaNueva = () => ({ id: siguienteLinea++, varianteId: '', cantidad: '1', precio: '' });
+  const lineaNueva = (libre = false) => ({ id: siguienteLinea++, varianteId: '', libre, nombre: '', cantidad: '1', precio: '' });
   let lineas = [lineaNueva()];
   let opciones = [];
 
@@ -301,7 +304,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
   }
 
   function pintarTotal() {
-    const completas = lineas.filter((l) => elegida(l) && Number(l.cantidad) > 0 && l.precio !== '');
+    const completas = lineas.filter((l) => (l.libre ? l.nombre.trim() : elegida(l)) && Number(l.cantidad) > 0 && l.precio !== '');
     const total = completas.reduce((suma, l) => suma + Number(l.cantidad) * Number(l.precio), 0);
     formulario.querySelector('[data-total]').textContent = completas.length ? `Total: ${formatearPrecio(total)}` : '';
 
@@ -312,7 +315,9 @@ export async function vistaVentas({ contenedor, repositorio }) {
       if (!caja) continue;
       const actual = elegida(linea);
       const pedida = pedidas.get(linea.varianteId) ?? 0;
-      caja.textContent = !actual
+      caja.textContent = linea.libre
+        ? 'Ítem libre: se registra en las ventas, sin tocar el stock.'
+        : !actual
         ? ''
         : actual.variante.cantidad == null
           ? 'Sin unidades cargadas: se registra sin descontar stock.'
@@ -325,18 +330,24 @@ export async function vistaVentas({ contenedor, repositorio }) {
 
   async function registrar() {
     if (guardando) return;
-    const usadas = lineas.filter((l) => l.varianteId);
+    const usadas = lineas.filter((l) => (l.libre ? l.nombre.trim() : l.varianteId));
     const pedidas = pedidasPorVariante();
 
     let error = usadas.length ? '' : 'Elegí un producto.';
-    if (!error && usadas.length < lineas.length) error = 'Hay un renglón sin producto: elegilo o quitalo.';
+    if (!error && usadas.length < lineas.length) {
+      error = lineas.some((l) => l.libre && !l.nombre.trim())
+        ? 'Hay un ítem libre sin descripción: escribí qué se vendió o quitalo.'
+        : 'Hay un renglón sin producto: elegilo o quitalo.';
+    }
     for (const linea of usadas) {
       if (error) break;
-      const { producto, variante } = elegida(linea);
+      const { producto, variante } = linea.libre
+        ? { producto: { nombre: linea.nombre.trim() }, variante: { cantidad: null } }
+        : elegida(linea);
       const cantidad = Number(linea.cantidad);
       if (!(Number.isInteger(cantidad) && cantidad > 0)) error = `La cantidad de ${producto.nombre} tiene que ser un número entero mayor a cero.`;
       else if (linea.precio === '' || !(Number(linea.precio) >= 0)) error = `Revisá el precio de ${producto.nombre}.`;
-      else if (variante.cantidad != null && pedidas.get(variante.id) > variante.cantidad) {
+      else if (!linea.libre && variante.cantidad != null && pedidas.get(variante.id) > variante.cantidad) {
         error = `No alcanza el stock de ${nombreCompleto(producto, variante)}: quedan ${variante.cantidad} unidades.`;
       }
     }
@@ -347,15 +358,19 @@ export async function vistaVentas({ contenedor, repositorio }) {
     botonRegistrar.textContent = 'Registrando…';
     try {
       await repositorio.registrarVentaVarios({
-        items: usadas.map((l) => ({ varianteId: l.varianteId, cantidad: Number(l.cantidad), precioUnitario: Number(l.precio) })),
+        items: usadas.map((l) => (l.libre
+          ? { libre: true, nombre: l.nombre.trim(), cantidad: Number(l.cantidad), precioUnitario: Number(l.precio) }
+          : { varianteId: l.varianteId, cantidad: Number(l.cantidad), precioUnitario: Number(l.precio) })),
         medioPago: formulario.elements.medio.value,
         cliente: formulario.elements.cliente.value.trim(),
         nota: formulario.elements.nota.value.trim(),
       });
       const piezas = usadas.reduce((suma, l) => suma + Number(l.cantidad), 0);
       const unica = usadas.length === 1 ? elegida(usadas[0]) : null;
-      mostrarAviso(unica
-        ? `Venta registrada: ${usadas[0].cantidad} × ${nombreCompleto(unica.producto, unica.variante)}.`
+      const nombreUnica = usadas.length !== 1 ? null
+        : usadas[0].libre ? usadas[0].nombre.trim() : nombreCompleto(unica.producto, unica.variante);
+      mostrarAviso(nombreUnica
+        ? `Venta registrada: ${usadas[0].cantidad} × ${nombreUnica}.`
         : `Venta registrada: ${usadas.length} productos (${piezas} piezas).`);
       formulario.elements.nota.value = '';
       formulario.elements.cliente.value = '';
@@ -620,7 +635,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
       return;
     }
     const linea = lineaDe(e.target);
-    if (!linea || !['cantidad', 'precio'].includes(e.target.name)) return;
+    if (!linea || !['cantidad', 'precio', 'nombre'].includes(e.target.name)) return;
     linea[e.target.name] = e.target.value;
     pintarTotal();
   }, { signal });
@@ -630,6 +645,13 @@ export async function vistaVentas({ contenedor, repositorio }) {
     const quitar = lineaDe(boton);
     lineas = lineas.filter((l) => l !== quitar);
     pintarLineas();
+  }, { signal });
+  formulario.querySelector('[data-agregar-libre]').addEventListener('click', () => {
+    // Si el único renglón está vacío, el ítem libre lo reemplaza
+    if (lineas.length === 1 && !lineas[0].varianteId && !lineas[0].libre) lineas = [];
+    lineas.push(lineaNueva(true));
+    pintarLineas();
+    cajaLineas.querySelector('[data-linea]:last-child [name="nombre"]')?.focus();
   }, { signal });
   formulario.querySelector('[data-agregar-linea]').addEventListener('click', () => {
     lineas.push(lineaNueva());
@@ -740,6 +762,7 @@ export function filtrarOpciones(opciones, texto) {
 function lineaHtml(linea, indice, total, opciones) {
   const elegida = opciones.find((o) => o.id === linea.varianteId);
   const lista = `lista-producto-${linea.id}`;
+  if (linea.libre) return lineaLibreHtml(linea, indice, total);
   return `
     <div class="venta-linea" data-linea="${linea.id}">
       <div class="campo venta-linea__producto">
@@ -762,6 +785,30 @@ function lineaHtml(linea, indice, total, opciones) {
       </label>
       ${total > 1
         ? '<button type="button" class="boton-icono venta-linea__quitar" data-quitar-linea aria-label="Quitar este producto" title="Quitar este producto">×</button>'
+        : ''}
+      <p class="venta-linea__aviso" data-aviso-linea role="status"></p>
+    </div>`;
+}
+
+/** Renglón de algo que no está en la web: se escribe qué fue; no mueve stock. */
+function lineaLibreHtml(linea, indice, total) {
+  return `
+    <div class="venta-linea venta-linea--libre" data-linea="${linea.id}">
+      <label class="campo venta-linea__producto">
+        <span class="campo__etiqueta">${total > 1 ? `Ítem libre ${indice + 1}` : 'Ítem libre'}</span>
+        <input class="campo__control" name="nombre" type="text" maxlength="120" autocomplete="off"
+               placeholder="Qué se vendió (ej: pieza por encargo)" value="${esc(linea.nombre)}" />
+      </label>
+      <label class="campo">
+        <span class="campo__etiqueta">Cantidad</span>
+        <input class="campo__control" type="number" name="cantidad" inputmode="numeric" min="1" step="1" value="${esc(linea.cantidad)}" required />
+      </label>
+      <label class="campo">
+        <span class="campo__etiqueta">Precio por unidad ($)</span>
+        <input class="campo__control" type="number" name="precio" inputmode="numeric" min="0" step="1" value="${esc(linea.precio)}" required />
+      </label>
+      ${total > 1
+        ? '<button type="button" class="boton-icono venta-linea__quitar" data-quitar-linea aria-label="Quitar este renglón" title="Quitar este renglón">×</button>'
         : ''}
       <p class="venta-linea__aviso" data-aviso-linea role="status"></p>
     </div>`;

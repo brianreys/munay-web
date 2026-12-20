@@ -642,15 +642,51 @@ export async function registrarVenta({ varianteId, cantidad, precioUnitario, not
  * no le alcanza el stock, no se guarda nada.
  * @param {{ items: Array<{ varianteId, cantidad, precioUnitario }>, medioPago, cliente, nota }} venta
  */
+/**
+ * Registra una venta con uno o varios renglones. Cada renglón es un producto
+ * del catálogo ({ varianteId, cantidad, precioUnitario }) o un ítem libre que
+ * no está en la web ({ libre: true, nombre, cantidad, precioUnitario }): el
+ * libre se guarda igual en las ventas, pero no toca el stock.
+ */
 export async function registrarVentaVarios({ items, medioPago, cliente, nota }) {
-  const { data, error } = await supabase.rpc('registrar_venta_varios', {
-    p_items: items.map((i) => ({ variante: i.varianteId, cantidad: i.cantidad, precio: i.precioUnitario })),
-    p_medio_pago: medioPago ?? '',
-    p_cliente: cliente ?? '',
-    p_nota: nota ?? '',
-  });
-  if (error) throw traducirError(error);
-  return (data ?? []).map(mapearVenta);
+  const delCatalogo = items.filter((i) => !i.libre);
+  const libres = items.filter((i) => i.libre);
+  let filas = [];
+  let grupo = crypto.randomUUID();
+
+  if (delCatalogo.length) {
+    const { data, error } = await supabase.rpc('registrar_venta_varios', {
+      p_items: delCatalogo.map((i) => ({ variante: i.varianteId, cantidad: i.cantidad, precio: i.precioUnitario })),
+      p_medio_pago: medioPago ?? '',
+      p_cliente: cliente ?? '',
+      p_nota: nota ?? '',
+    });
+    if (error) throw traducirError(error);
+    filas = data ?? [];
+    grupo = filas[0]?.grupo ?? grupo;
+  }
+
+  if (libres.length) {
+    const { data, error } = await supabase.from('ventas').insert(libres.map((i) => ({
+      variante_id: null,
+      producto_id: null,
+      producto_nombre: i.nombre.trim(),
+      variante_nombre: '',
+      cantidad: i.cantidad,
+      precio_unitario: i.precioUnitario,
+      nota: nota ?? '',
+      medio_pago: medioPago ?? '',
+      cliente: cliente ?? '',
+      grupo,
+    }))).select();
+    if (error) {
+      // Que no quede la venta a medias: se anulan los productos ya guardados (vuelve el stock)
+      for (const fila of filas) await supabase.rpc('anular_venta', { p_venta: fila.id });
+      throw traducirError(error);
+    }
+    filas = [...filas, ...(data ?? [])];
+  }
+  return filas.map(mapearVenta);
 }
 
 /** Anula una venta y devuelve las unidades al stock. */
