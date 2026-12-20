@@ -689,6 +689,25 @@ export async function registrarVentaVarios({ items, medioPago, cliente, nota }) 
   return filas.map(mapearVenta);
 }
 
+/**
+ * Corrige una venta ya cargada (migración 11). `filas`: cada producto con su
+ * nombre, cantidad y precio; el resto es común a toda la venta. Si cambia la
+ * cantidad de un producto con unidades contadas, el stock se ajusta por la
+ * diferencia (si no alcanza, no se guarda nada).
+ * @param {{ filas: Array<{ id, nombre, cantidad, precioUnitario }>, medioPago, cliente, nota, fecha?: Date|null }} cambios
+ */
+export async function editarVenta({ filas, medioPago, cliente, nota, fecha = null }) {
+  const { data, error } = await supabase.rpc('editar_venta', {
+    p_filas: filas.map((f) => ({ id: f.id, nombre: f.nombre, cantidad: f.cantidad, precio: f.precioUnitario })),
+    p_medio_pago: medioPago ?? '',
+    p_cliente: cliente ?? '',
+    p_nota: nota ?? '',
+    p_fecha: fecha ? fecha.toISOString() : null,
+  });
+  if (error) throw traducirError(error);
+  return (data ?? []).map(mapearVenta);
+}
+
 /** Anula una venta y devuelve las unidades al stock. */
 export async function anularVenta(id) {
   const { error } = await supabase.rpc('anular_venta', { p_venta: id });

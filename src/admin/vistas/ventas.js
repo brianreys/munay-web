@@ -7,8 +7,9 @@
  * 2. Resumen del período elegido (hoy, semana, mes, mes pasado, año o fechas a
  *    elección): total vendido, cantidad de ventas, piezas y ticket promedio;
  *    por medio de pago y los productos más vendidos.
- * 3. Listado del período con filtros (medio de pago, búsqueda, anuladas),
- *    para anular una venta cargada mal o exportarlas a Excel (CSV).
+ * 3. Listado del período, agrupado por día, con filtros (medio de pago,
+ *    búsqueda, anuladas): editar una venta (migración 11), anularla o dar de
+ *    baja un producto, y exportarlas a Excel (CSV).
  *
  * Las variantes "sin contar" (sin cantidad cargada) se pueden vender igual:
  * la venta queda registrada pero no hay unidades que descontar.
@@ -178,86 +179,86 @@ export async function vistaVentas({ contenedor, repositorio }) {
   let guardando = false;
 
   contenedor.innerHTML = `
-    <div class="admin-titulo">
-      <h1>Ventas</h1>
-    </div>
-
-    <form class="panel venta-nueva" novalidate data-formulario>
-      <h2 class="panel__titulo">Registrar venta</h2>
-
-      <div class="venta-lineas" data-lineas></div>
-      <div class="venta-lineas__botones">
-        <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-linea>+ Agregar producto</button>
-        <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-libre>+ Ítem libre</button>
-      </div>
-
-      <div class="venta-nueva__fila">
-        <label class="campo">
-          <span class="campo__etiqueta">Medio de pago</span>
-          <select class="campo__control" name="medio">
-            <option value="">Sin especificar</option>
-            ${MEDIOS_DE_PAGO.map((m) => `<option>${m}</option>`).join('')}
-          </select>
-        </label>
-      </div>
-
-      <div class="venta-nueva__fila">
-        <label class="campo">
-          <span class="campo__etiqueta">Cliente <small>(opcional)</small></span>
-          <input class="campo__control" name="cliente" maxlength="80" autocomplete="off" placeholder="Ej: Ana Pérez" />
-        </label>
-        <label class="campo">
-          <span class="campo__etiqueta">Nota <small>(opcional)</small></span>
-          <input class="campo__control" name="nota" maxlength="200" autocomplete="off" placeholder="Ej: envío a Tandil, seña" />
-        </label>
-      </div>
-
-      <div class="venta-nueva__pie">
+    <div class="ventas-tablero">
+      <header class="ventas-cabecera">
         <div>
-          <p class="venta-nueva__total" data-total></p>
-          <p class="venta-nueva__aviso" data-aviso role="status"></p>
+          <h1>Ventas</h1>
+          <p class="ventas-cabecera__sub" data-subtitulo></p>
         </div>
-        <button type="submit" class="boton">Registrar venta</button>
-      </div>
-    </form>
+        <div class="ventas-cabecera__acciones">
+          <button type="button" class="boton boton--contorno boton--chico" data-exportar>Exportar a Excel</button>
+          <button type="button" class="boton boton--chico" data-nueva aria-expanded="false" aria-controls="venta-nueva">+ Nueva venta</button>
+        </div>
+      </header>
 
-    <section class="panel" aria-labelledby="titulo-resumen">
-      <div class="ventas-encabezado">
-        <h2 class="panel__titulo" id="titulo-resumen">Resumen</h2>
-        <button type="button" class="boton boton--contorno boton--chico" data-exportar>Descargar Excel (CSV)</button>
-      </div>
+      <form class="panel venta-nueva" id="venta-nueva" novalidate data-formulario hidden>
+        <div class="venta-nueva__cabecera">
+          <h2 class="panel__titulo">Nueva venta</h2>
+          <button type="button" class="boton-icono" data-cerrar-nueva aria-label="Cerrar">×</button>
+        </div>
 
-      <div class="admin-filtros" role="group" aria-label="Período" data-periodos></div>
-      <div class="ventas-fechas" data-fechas hidden>
-        <label class="campo"><span class="campo__etiqueta">Desde</span><input class="campo__control" type="date" name="desde" /></label>
-        <label class="campo"><span class="campo__etiqueta">Hasta</span><input class="campo__control" type="date" name="hasta" /></label>
-      </div>
+        <div class="venta-lineas" data-lineas></div>
+        <div class="venta-lineas__botones">
+          <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-linea>+ Agregar producto</button>
+          <button type="button" class="boton boton--contorno boton--chico venta-lineas__agregar" data-agregar-libre>+ Ítem libre</button>
+        </div>
+
+        <div class="venta-nueva__fila">
+          <label class="campo">
+            <span class="campo__etiqueta">Medio de pago</span>
+            <select class="campo__control" name="medio">
+              <option value="">Sin especificar</option>
+              ${MEDIOS_DE_PAGO.map((m) => `<option>${m}</option>`).join('')}
+            </select>
+          </label>
+          <label class="campo">
+            <span class="campo__etiqueta">Cliente <small>(opcional)</small></span>
+            <input class="campo__control" name="cliente" maxlength="80" autocomplete="off" placeholder="Ej: Ana Pérez" />
+          </label>
+          <label class="campo">
+            <span class="campo__etiqueta">Nota <small>(opcional)</small></span>
+            <input class="campo__control" name="nota" maxlength="200" autocomplete="off" placeholder="Ej: envío a Tandil, seña" />
+          </label>
+        </div>
+
+        <div class="venta-nueva__pie">
+          <div>
+            <p class="venta-nueva__total" data-total></p>
+            <p class="venta-nueva__aviso" data-aviso role="status"></p>
+          </div>
+          <button type="submit" class="boton">Registrar venta</button>
+        </div>
+      </form>
+
+      <section class="ventas-periodo" aria-label="Período">
+        <div class="ventas-periodo__opciones" role="group" aria-label="Período" data-periodos></div>
+        <div class="ventas-fechas" data-fechas hidden>
+          <label class="campo"><span class="campo__etiqueta">Desde</span><input class="campo__control" type="date" name="desde" /></label>
+          <label class="campo"><span class="campo__etiqueta">Hasta</span><input class="campo__control" type="date" name="hasta" /></label>
+        </div>
+      </section>
 
       <div class="ventas-metricas" data-metricas></div>
       <div class="ventas-detalle" data-detalle></div>
-    </section>
 
-    <section class="panel" aria-labelledby="titulo-listado">
-      <h2 class="panel__titulo" id="titulo-listado">Ventas del período</h2>
-      <div class="ventas-filtros">
-        <label class="campo">
+      <section class="panel ventas-listado" aria-labelledby="titulo-listado">
+        <div class="ventas-listado__cabecera">
+          <h2 class="panel__titulo" id="titulo-listado">Ventas del período</h2>
+          <label class="interruptor">
+            <input type="checkbox" data-anuladas />
+            <span class="interruptor__texto">Mostrar anuladas</span>
+          </label>
+        </div>
+        <label class="campo ventas-buscar">
           <span class="visualmente-oculto">Buscar</span>
           <input class="campo__control" type="search" placeholder="Buscar producto, cliente o nota…" data-buscar />
         </label>
-        <label class="campo">
-          <span class="visualmente-oculto">Medio de pago</span>
-          <select class="campo__control" data-medio>
-            <option value="">Todos los medios de pago</option>
-            ${[...MEDIOS_DE_PAGO, SIN_MEDIO].map((m) => `<option>${m}</option>`).join('')}
-          </select>
-        </label>
-        <label class="interruptor">
-          <input type="checkbox" data-anuladas />
-          <span class="interruptor__texto">Mostrar anuladas</span>
-        </label>
-      </div>
-      <ul class="ventas-lista" data-historial></ul>
-    </section>`;
+        <div class="ventas-medios" role="group" aria-label="Filtrar por medio de pago" data-medios></div>
+        <ul class="ventas-lista" data-historial></ul>
+      </section>
+    </div>
+
+    <dialog class="dialogo-venta" aria-labelledby="titulo-editar-venta" data-dialogo></dialog>`;
 
   const formulario = contenedor.querySelector('[data-formulario]');
   const cajaLineas = formulario.querySelector('[data-lineas]');
@@ -375,6 +376,7 @@ export async function vistaVentas({ contenedor, repositorio }) {
       formulario.elements.nota.value = '';
       formulario.elements.cliente.value = '';
       lineas = [lineaNueva()];
+      cerrarNueva();
       await recargar();
     } catch (e) {
       mostrarAviso(e.message, 'error');
@@ -404,41 +406,76 @@ export async function vistaVentas({ contenedor, repositorio }) {
 
   function pintarResumen() {
     contenedor.querySelector('[data-periodos]').innerHTML = PERIODOS.map((p) => `
-      <button type="button" class="chip chip--secundario" data-periodo="${p.id}" aria-pressed="${p.id === filtros.periodo}">${p.texto}</button>`).join('');
+      <button type="button" class="ventas-periodo__boton" data-periodo="${p.id}" aria-pressed="${p.id === filtros.periodo}">${p.texto}</button>`).join('');
     cajaFechas.hidden = filtros.periodo !== 'fechas';
 
     // El resumen respeta los filtros del listado (ej: solo Mercado Pago).
     const resumen = resumirVentas(filtradas());
-    const metrica = (etiqueta, valor) => `<div class="metrica"><span>${etiqueta}</span><strong>${valor}</strong></div>`;
+    const periodo = PERIODOS.find((p) => p.id === filtros.periodo)?.texto ?? '';
+    contenedor.querySelector('[data-subtitulo]').textContent =
+      `${periodo}${filtros.medio ? ` · ${filtros.medio}` : ''} · ${resumen.ventas} ${resumen.ventas === 1 ? 'venta' : 'ventas'}`;
+
+    const metrica = (etiqueta, valor, clase = '') => `
+      <div class="metrica${clase}"><span class="metrica__etiqueta">${etiqueta}</span><strong class="metrica__valor">${valor}</strong></div>`;
     contenedor.querySelector('[data-metricas]').innerHTML = [
-      metrica('Total vendido', formatearPrecio(resumen.total)),
+      metrica('Total vendido', formatearPrecio(resumen.total), ' metrica--principal'),
       metrica('Ventas', resumen.ventas),
       metrica('Piezas', resumen.piezas),
       metrica('Ticket promedio', formatearPrecio(Math.round(resumen.promedio))),
     ].join('');
 
-    const lista = (titulo, grupos, detalle) => `
-      <div>
-        <h3 class="ventas-detalle__titulo">${titulo}</h3>
-        ${grupos.length
-          ? `<ul class="ventas-detalle__lista">${grupos.map((g) => `<li><span>${esc(g.nombre)}</span><span>${detalle(g)}</span></li>`).join('')}</ul>`
-          : '<p class="panel__ayuda">Sin ventas en este período.</p>'}
-      </div>`;
-    contenedor.querySelector('[data-detalle]').innerHTML =
-      lista('Por medio de pago', resumen.porMedio, (g) =>
-        `${formatearPrecio(g.total)} <small>${resumen.total ? Math.round((g.total / resumen.total) * 100) : 0} %</small>`) +
-      lista('Más vendidos', resumen.masVendidos, (g) => `${g.piezas} u. · ${formatearPrecio(g.total)}`);
+    // Por medio de pago: barras proporcionales; tocar una filtra el listado
+    const medios = resumen.porMedio.length
+      ? `<ul class="ventas-barras">${resumen.porMedio.map((g) => {
+          const porcentaje = resumen.total ? Math.round((g.total / resumen.total) * 100) : 0;
+          return `
+            <li>
+              <button type="button" class="ventas-barras__fila" data-filtrar-medio="${esc(g.nombre)}"
+                      aria-pressed="${filtros.medio === g.nombre}" title="Ver solo ${esc(g.nombre)}">
+                <span class="ventas-barras__nombre">${esc(g.nombre)}</span>
+                <span class="ventas-barras__valor">${formatearPrecio(g.total)} <small>${porcentaje} %</small></span>
+                <span class="ventas-barras__barra" style="--porcentaje: ${porcentaje}%"></span>
+              </button>
+            </li>`;
+        }).join('')}</ul>`
+      : '<p class="panel__ayuda">Sin ventas en este período.</p>';
+    const vendidos = resumen.masVendidos.length
+      ? `<ol class="ventas-ranking">${resumen.masVendidos.map((g) => `
+          <li><span class="ventas-ranking__nombre">${esc(g.nombre)}</span><span class="ventas-ranking__valor">${g.piezas} u. · ${formatearPrecio(g.total)}</span></li>`).join('')}</ol>`
+      : '<p class="panel__ayuda">Sin ventas en este período.</p>';
+    contenedor.querySelector('[data-detalle]').innerHTML = `
+      <section class="panel ventas-tarjeta"><h2 class="ventas-tarjeta__titulo">Por medio de pago</h2>${medios}</section>
+      <section class="panel ventas-tarjeta"><h2 class="ventas-tarjeta__titulo">Más vendidos</h2>${vendidos}</section>`;
+  }
+
+  /** Botones para filtrar por medio de pago, con cuántas ventas hay de cada uno. */
+  function pintarMedios() {
+    const grupos = agruparVentas(ventas).filter((filas) => !filas.every((f) => f.anulada));
+    const cuantas = (medio) => grupos.filter(([v]) => (v.medioPago || SIN_MEDIO) === medio).length;
+    const opciones = [...MEDIOS_DE_PAGO, SIN_MEDIO].filter((m) => cuantas(m) || filtros.medio === m);
+    contenedor.querySelector('[data-medios]').innerHTML = [
+      `<button type="button" class="chip chip--secundario" data-filtrar-medio="" aria-pressed="${!filtros.medio}">Todos <small>${grupos.length}</small></button>`,
+      ...opciones.map((m) => `
+        <button type="button" class="chip chip--secundario" data-filtrar-medio="${esc(m)}" aria-pressed="${filtros.medio === m}">${esc(m)} <small>${cuantas(m)}</small></button>`),
+    ].join('');
   }
 
   function pintarHistorial() {
     const visibles = gruposFiltrados();
+    const dias = new Map();
+    for (const grupo of visibles) {
+      const dia = new Date(grupo[0].fecha).toDateString();
+      if (!dias.has(dia)) dias.set(dia, []);
+      dias.get(dia).push(grupo);
+    }
     historial.innerHTML = visibles.length
-      ? visibles.map(ventaHtml).join('')
+      ? [...dias.values()].map((grupos) => diaHtml(new Date(grupos[0][0].fecha), grupos) + grupos.map(ventaHtml).join('')).join('')
       : `<li class="vacio">${ventas.length ? 'Ninguna venta coincide con los filtros.' : 'No hay ventas en este período.'}</li>`;
   }
 
   function pintarTodo() {
     pintarResumen();
+    pintarMedios();
     pintarHistorial();
   }
 
@@ -500,6 +537,151 @@ export async function vistaVentas({ contenedor, repositorio }) {
     enlace.download = `ventas-munay-${fecha(desde)}-a-${ultimoDia ? fecha(ultimoDia) : 'hoy'}.csv`;
     enlace.click();
     setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+  }
+
+  /* ----- Editar una venta ya cargada ----- */
+
+  const dialogo = contenedor.querySelector('[data-dialogo]');
+
+  /** Fecha local para un <input type="datetime-local">. */
+  const fechaHoraLocal = (d) => `${fechaCorta(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+  function abrirEditor(clave) {
+    const filas = ventas.filter((v) => claveVenta(v) === clave);
+    const vivas = filas.filter((v) => !v.anulada);
+    if (!vivas.length) return;
+    const [primera] = filas;
+    const medios = [...MEDIOS_DE_PAGO];
+    if (primera.medioPago && !medios.includes(primera.medioPago)) medios.push(primera.medioPago);
+    const fechaOriginal = fechaHoraLocal(new Date(primera.fecha));
+
+    dialogo.innerHTML = `
+      <form class="dialogo-venta__caja" method="dialog" novalidate data-editor>
+        <header class="dialogo-venta__cabecera">
+          <h2 class="dialogo-venta__titulo" id="titulo-editar-venta">Editar venta</h2>
+          <button type="button" class="boton-icono" data-cerrar-dialogo aria-label="Cerrar">×</button>
+        </header>
+        <div class="dialogo-venta__cuerpo">
+          <fieldset class="dialogo-venta__grupo">
+            <legend class="campo__etiqueta">${vivas.length > 1 ? 'Productos' : 'Producto'}</legend>
+            ${filas.map((f) => (f.anulada
+              ? `<p class="editar-fila editar-fila--baja"><span>${f.cantidad} × ${esc(nombreVenta(f))}</span><small>Dado de baja</small></p>`
+              : `
+              <div class="editar-fila" data-fila="${esc(f.id)}">
+                <label class="campo editar-fila__nombre">
+                  <span class="campo__etiqueta">Nombre${f.varianteNombre ? ` <small>(${esc(f.varianteNombre)})</small>` : ''}</span>
+                  <input class="campo__control" name="nombre" maxlength="120" value="${esc(f.productoNombre)}" required />
+                </label>
+                <label class="campo">
+                  <span class="campo__etiqueta">Cantidad</span>
+                  <input class="campo__control" type="number" name="cantidad" inputmode="numeric" min="1" step="1" value="${f.cantidad}" required />
+                </label>
+                <label class="campo">
+                  <span class="campo__etiqueta">Precio c/u ($)</span>
+                  <input class="campo__control" type="number" name="precio" inputmode="numeric" min="0" step="1" value="${f.precioUnitario}" required />
+                </label>
+              </div>`)).join('')}
+            ${vivas.some((f) => f.varianteId) ? '<p class="panel__ayuda">Si cambiás una cantidad, el stock se ajusta solo por la diferencia.</p>' : ''}
+          </fieldset>
+          <div class="dialogo-venta__fila">
+            <label class="campo">
+              <span class="campo__etiqueta">Fecha y hora</span>
+              <input class="campo__control" type="datetime-local" name="fecha" value="${fechaOriginal}" required />
+            </label>
+            <label class="campo">
+              <span class="campo__etiqueta">Medio de pago</span>
+              <select class="campo__control" name="medio">
+                <option value="">Sin especificar</option>
+                ${medios.map((m) => `<option${m === primera.medioPago ? ' selected' : ''}>${esc(m)}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+          <div class="dialogo-venta__fila">
+            <label class="campo">
+              <span class="campo__etiqueta">Cliente <small>(opcional)</small></span>
+              <input class="campo__control" name="cliente" maxlength="80" autocomplete="off" value="${esc(primera.cliente ?? '')}" />
+            </label>
+            <label class="campo">
+              <span class="campo__etiqueta">Nota <small>(opcional)</small></span>
+              <input class="campo__control" name="nota" maxlength="200" autocomplete="off" value="${esc(primera.nota ?? '')}" />
+            </label>
+          </div>
+        </div>
+        <footer class="dialogo-venta__pie">
+          <p class="dialogo-venta__total" data-total-editor></p>
+          <div class="dialogo-venta__botones">
+            <button type="button" class="boton boton--contorno boton--chico" data-cerrar-dialogo>Cancelar</button>
+            <button type="submit" class="boton boton--chico">Guardar cambios</button>
+          </div>
+        </footer>
+      </form>`;
+
+    const editor = dialogo.querySelector('[data-editor]');
+    const leerFilas = () => [...editor.querySelectorAll('[data-fila]')].map((caja) => ({
+      id: caja.dataset.fila,
+      nombre: caja.querySelector('[name="nombre"]').value.trim(),
+      cantidad: Number(caja.querySelector('[name="cantidad"]').value),
+      precioUnitario: Number(caja.querySelector('[name="precio"]').value),
+    }));
+    const pintarTotalEditor = () => {
+      const total = leerFilas().reduce((suma, f) => suma + (f.cantidad > 0 ? f.cantidad : 0) * (f.precioUnitario >= 0 ? f.precioUnitario : 0), 0);
+      editor.querySelector('[data-total-editor]').textContent = `Total: ${formatearPrecio(total)}`;
+    };
+    pintarTotalEditor();
+    editor.addEventListener('input', pintarTotalEditor);
+    editor.addEventListener('click', (e) => {
+      if (e.target.closest('[data-cerrar-dialogo]')) dialogo.close();
+    });
+
+    editor.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nuevas = leerFilas();
+      const error = nuevas.some((f) => !f.nombre) ? 'Cada producto necesita un nombre.'
+        : nuevas.some((f) => !Number.isInteger(f.cantidad) || f.cantidad < 1) ? 'La cantidad tiene que ser un número entero mayor a cero.'
+        : nuevas.some((f) => !(f.precioUnitario >= 0) || editor.querySelector('[name="precio"]:invalid')) ? 'Revisá los precios.'
+        : !editor.elements.fecha.value ? 'Elegí la fecha de la venta.'
+        : '';
+      if (error) return mostrarAviso(error, 'error');
+
+      // Las dadas de baja conservan sus datos, pero siguen a la venta en medio de pago, cliente, nota y fecha
+      const bajas = filas.filter((f) => f.anulada).map((f) => ({ id: f.id, nombre: f.productoNombre, cantidad: f.cantidad, precioUnitario: f.precioUnitario }));
+      const botonGuardar = editor.querySelector('[type="submit"]');
+      botonGuardar.disabled = true;
+      botonGuardar.textContent = 'Guardando…';
+      try {
+        await repositorio.editarVenta({
+          filas: [...nuevas, ...bajas],
+          medioPago: editor.elements.medio.value,
+          cliente: editor.elements.cliente.value.trim(),
+          nota: editor.elements.nota.value.trim(),
+          fecha: editor.elements.fecha.value !== fechaOriginal ? new Date(editor.elements.fecha.value) : null,
+        });
+        dialogo.close();
+        mostrarAviso('Venta actualizada.');
+        await recargar();
+      } catch (err) {
+        mostrarAviso(err.message, 'error');
+        botonGuardar.disabled = false;
+        botonGuardar.textContent = 'Guardar cambios';
+      }
+    });
+
+    dialogo.showModal();
+    editor.querySelector('[name="nombre"]')?.focus();
+  }
+
+  /* ----- Mostrar / ocultar "Nueva venta" ----- */
+
+  const botonNueva = contenedor.querySelector('[data-nueva]');
+  function abrirNueva() {
+    formulario.hidden = false;
+    botonNueva.setAttribute('aria-expanded', 'true');
+    formulario.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    formulario.querySelector('[name="buscar-producto"], [name="nombre"]')?.focus({ preventScroll: true });
+  }
+  function cerrarNueva() {
+    formulario.hidden = true;
+    botonNueva.setAttribute('aria-expanded', 'false');
   }
 
   /* ----- Eventos ----- */
@@ -689,9 +871,24 @@ export async function vistaVentas({ contenedor, repositorio }) {
     filtros.busqueda = e.target.value.trim();
     pintarTodo();
   }, { signal });
-  contenedor.querySelector('[data-medio]').addEventListener('change', (e) => {
-    filtros.medio = e.target.value;
+  // Filtrar por medio de pago: con los botones del listado o tocando una barra del resumen
+  const filtrarMedio = (e) => {
+    const boton = e.target.closest('[data-filtrar-medio]');
+    if (!boton) return;
+    const medio = boton.dataset.filtrarMedio;
+    filtros.medio = filtros.medio === medio ? '' : medio;
     pintarTodo();
+  };
+  contenedor.querySelector('[data-medios]').addEventListener('click', filtrarMedio, { signal });
+  contenedor.querySelector('[data-detalle]').addEventListener('click', filtrarMedio, { signal });
+
+  botonNueva.addEventListener('click', () => (formulario.hidden ? abrirNueva() : cerrarNueva()), { signal });
+  formulario.querySelector('[data-cerrar-nueva]').addEventListener('click', () => {
+    cerrarNueva();
+    botonNueva.focus();
+  }, { signal });
+  dialogo.addEventListener('click', (e) => {
+    if (e.target === dialogo) dialogo.close(); // tocar fuera de la caja
   }, { signal });
   contenedor.querySelector('[data-anuladas]').addEventListener('change', (e) => {
     filtros.anuladas = e.target.checked;
@@ -700,6 +897,8 @@ export async function vistaVentas({ contenedor, repositorio }) {
   contenedor.querySelector('[data-exportar]').addEventListener('click', exportar, { signal });
 
   historial.addEventListener('click', (e) => {
+    const editar = e.target.closest('[data-editar]');
+    if (editar) return abrirEditor(editar.dataset.editar);
     const fila = e.target.closest('[data-anular-fila]');
     if (fila) return anularFila(fila.dataset.anularFila);
     const boton = e.target.closest('[data-anular]');
@@ -709,7 +908,12 @@ export async function vistaVentas({ contenedor, repositorio }) {
   pintarLineas();
   pintarTodo();
 
-  return { limpiar: () => control.abort() };
+  return {
+    limpiar: () => {
+      control.abort();
+      if (dialogo.open) dialogo.close();
+    },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -814,36 +1018,62 @@ function lineaLibreHtml(linea, indice, total) {
     </div>`;
 }
 
+/** Encabezado de cada día en el listado, con lo vendido ese día. */
+function diaHtml(fecha, grupos) {
+  const hoy = new Date();
+  const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+  const mismoDia = (a, b) => a.toDateString() === b.toDateString();
+  const texto = mismoDia(fecha, hoy) ? 'Hoy'
+    : mismoDia(fecha, ayer) ? 'Ayer'
+    : fecha.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: fecha.getFullYear() === hoy.getFullYear() ? undefined : 'numeric' });
+  const filas = grupos.flat().filter((f) => !f.anulada);
+  const total = filas.reduce((suma, f) => suma + f.cantidad * f.precioUnitario, 0);
+  const cantidad = grupos.filter((g) => !g.every((f) => f.anulada)).length;
+  return `
+    <li class="ventas-dia">
+      <h3 class="ventas-dia__fecha">${esc(texto)}</h3>
+      <span class="ventas-dia__total">${cantidad} ${cantidad === 1 ? 'venta' : 'ventas'} · ${formatearPrecio(total)}</span>
+    </li>`;
+}
+
 /** Una venta del listado, con todos sus productos. */
 function ventaHtml(filas) {
   const [primera] = filas;
   const anulada = filas.every((f) => f.anulada);
-  const fecha = new Date(primera.fecha).toLocaleString('es-AR', {
-    day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
-  });
-  const datos = [fecha, primera.medioPago, primera.cliente, primera.nota].filter(Boolean).map(esc);
-  if (anulada) datos.push('<strong>Anulada</strong>');
+  const hora = new Date(primera.fecha).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
   // Los productos dados de baja no suman (salvo que esté anulada entera, para ver cuánto era)
   const total = filas.filter((f) => anulada || !f.anulada).reduce((suma, f) => suma + f.cantidad * f.precioUnitario, 0);
-  const producto = (f) => `${f.cantidad} × ${esc(f.productoNombre)}${f.varianteNombre ? ` <span>(${esc(f.varianteNombre)})</span>` : ''}`;
+  const extra = [primera.cliente, primera.nota].filter(Boolean).map(esc);
+  const varios = filas.length > 1;
   return `
     <li class="venta${anulada ? ' venta--anulada' : ''}">
-      <div class="venta__texto">
-        ${filas.length === 1
-          ? `<strong>${producto(primera)}</strong>`
-          : `<strong>${filas.length} productos</strong>
-             <ul class="venta__productos">
-               ${filas.map((f) => `
-                 <li class="${f.anulada && !anulada ? 'venta__producto--baja' : ''}">
-                   <span>${producto(f)} · ${formatearPrecio(f.cantidad * f.precioUnitario)}</span>
-                   ${anulada ? '' : f.anulada
-                     ? '<small>Dado de baja</small>'
-                     : `<button type="button" class="boton-texto boton-texto--peligro" data-anular-fila="${esc(f.id)}">Dar de baja</button>`}
-                 </li>`).join('')}
-             </ul>`}
-        <small>${datos.join(' · ')}</small>
+      <div class="venta__cabecera">
+        <span class="venta__hora">${hora}</span>
+        <span class="venta__medio">${esc(primera.medioPago || SIN_MEDIO)}</span>
+        ${anulada ? '<span class="venta__estado">Anulada</span>' : ''}
+        <strong class="venta__total">${formatearPrecio(total)}</strong>
       </div>
-      <span class="venta__total">${formatearPrecio(total)}</span>
-      ${anulada ? '' : `<button type="button" class="boton-texto boton-texto--peligro" data-anular="${esc(claveVenta(primera))}">${filas.length > 1 ? 'Anular toda' : 'Anular'}</button>`}
+      <ul class="venta__productos">
+        ${filas.map((f) => `
+          <li class="venta__producto${f.anulada && !anulada ? ' venta__producto--baja' : ''}">
+            <span class="venta__producto-nombre">
+              <span class="venta__cantidad">${f.cantidad} ×</span>
+              ${esc(f.productoNombre)}${f.varianteNombre ? ` <small>(${esc(f.varianteNombre)})</small>` : ''}
+              ${f.varianteId || f.varianteNombre ? '' : '<span class="venta__libre">Ítem libre</span>'}
+            </span>
+            <span class="venta__producto-precio">
+              ${varios ? formatearPrecio(f.cantidad * f.precioUnitario) : `${formatearPrecio(f.precioUnitario)} c/u`}
+              ${!varios || anulada ? '' : f.anulada
+                ? '<small>Dado de baja</small>'
+                : `<button type="button" class="boton-texto boton-texto--peligro" data-anular-fila="${esc(f.id)}">Dar de baja</button>`}
+            </span>
+          </li>`).join('')}
+      </ul>
+      ${extra.length ? `<p class="venta__extra">${extra.join(' · ')}</p>` : ''}
+      ${anulada ? '' : `
+        <div class="venta__acciones">
+          <button type="button" class="boton-texto" data-editar="${esc(claveVenta(primera))}">Editar</button>
+          <button type="button" class="boton-texto boton-texto--peligro" data-anular="${esc(claveVenta(primera))}">${varios ? 'Anular toda' : 'Anular'}</button>
+        </div>`}
     </li>`;
 }

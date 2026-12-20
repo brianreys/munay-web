@@ -548,6 +548,53 @@ export async function registrarVentaVarios({ items, medioPago, cliente, nota }) 
   return structuredClone(ventas);
 }
 
+/** Igual que en Supabase (migración 11): corrige la venta y ajusta el stock por la diferencia. */
+export async function editarVenta({ filas, medioPago, cliente, nota, fecha = null }) {
+  if (!filas?.length) throw new Error('No hay productos para guardar.');
+  const original = datos;
+  let productos = datos.productos;
+  const cambios = new Map();
+  try {
+    for (const fila of filas) {
+      const venta = (datos.ventas ?? []).find((v) => v.id === fila.id);
+      if (!venta) throw new Error('Una de las ventas ya no existe.');
+      const comunes = { medioPago: medioPago ?? '', cliente: cliente ?? '', nota: nota ?? '', fecha: fecha ? fecha.toISOString() : venta.fecha };
+      if (venta.anulada) {
+        cambios.set(venta.id, { ...venta, ...comunes });
+        continue;
+      }
+      if (!(fila.cantidad > 0)) throw new Error('La cantidad tiene que ser mayor a cero.');
+      if (!(fila.precioUnitario >= 0)) throw new Error('El precio no puede ser negativo.');
+      const diferencia = fila.cantidad - venta.cantidad;
+      if (diferencia && venta.varianteId) {
+        datos = { ...original, productos };
+        const variante = productos.flatMap((p) => p.variantes).find((v) => v.id === venta.varianteId);
+        if (variante?.cantidad != null && variante.cantidad < diferencia) {
+          throw new Error(`No alcanza el stock de ${venta.productoNombre}: quedan ${variante.cantidad} unidades.`);
+        }
+        productos = conCantidad(venta.varianteId, (c) => c - diferencia);
+      }
+      cambios.set(venta.id, {
+        ...venta,
+        ...comunes,
+        productoNombre: fila.nombre?.trim() || venta.productoNombre,
+        cantidad: fila.cantidad,
+        precioUnitario: fila.precioUnitario,
+      });
+    }
+  } finally {
+    datos = original;
+  }
+  persistir(conHistorial({
+    ...datos,
+    productos,
+    ventas: datos.ventas.map((v) => cambios.get(v.id) ?? v),
+  }, [...cambios.values()].map((v) => entrada('ventas', 'cambio', `${v.productoNombre} · ${v.varianteNombre}`, {
+    despues: { cantidad: v.cantidad, precio_unitario: v.precioUnitario, medio_pago: v.medioPago }, registroId: v.id,
+  }))));
+  return structuredClone([...cambios.values()]);
+}
+
 export async function anularVenta(id) {
   const venta = (datos.ventas ?? []).find((v) => v.id === id);
   if (!venta) throw new Error('La venta no existe.');
