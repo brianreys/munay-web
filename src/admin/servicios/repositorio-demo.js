@@ -483,6 +483,11 @@ export async function registrarVentaVarios({ items, medioPago, cliente, nota }) 
   if (!items?.length) throw new Error('Agregá al menos un producto.');
   const pedidas = new Map();
   const lineas = items.map((item) => {
+    if (item.libre) {
+      if (!item.nombre?.trim()) throw new Error('Escribí qué se vendió en el ítem libre.');
+      if (!(item.cantidad > 0)) throw new Error('La cantidad tiene que ser mayor a cero.');
+      return { producto: { nombre: item.nombre.trim() }, variante: { id: null, nombre: '' }, item };
+    }
     const producto = datos.productos.find((p) => p.variantes.some((v) => v.id === item.varianteId));
     const variante = producto?.variantes.find((v) => v.id === item.varianteId);
     if (!variante) throw new Error('Uno de los productos elegidos ya no existe.');
@@ -516,6 +521,7 @@ export async function registrarVentaVarios({ items, medioPago, cliente, nota }) 
   let productos = datos.productos;
   try {
     for (const [varianteId, cantidad] of pedidas) {
+      if (!varianteId) continue;
       datos = { ...original, productos };
       productos = conCantidad(varianteId, (c) => c - cantidad);
     }
