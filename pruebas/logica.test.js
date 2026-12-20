@@ -8,7 +8,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MIGRACIONES, migracionesPendientes } from '../src/admin/servicios/migraciones.js';
 import { calcularPrecio, productosDeCategoria } from '../src/admin/utilidades/precios.js';
-import { agruparVentas, filtrarOpciones, opcionesDeProducto, rangoDePeriodo, resumirVentas, ventasACsv } from '../src/admin/vistas/ventas.js';
+import { agruparVentas, filtrarOpciones, opcionesDeProducto, rangoDePeriodo, resumirVentas, saldosPorMedio, ventasACsv } from '../src/admin/vistas/ventas.js';
 import { buscarCategoria, categoriaDeProducto, obtenerCatalogo } from '../src/js/servicios/catalogo.js';
 import { formatearPrecio } from '../src/js/utilidades/formato.js';
 import {
@@ -119,8 +119,8 @@ describe('migraciones', () => {
   });
 
   it('detecta las pendientes', () => {
-    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).archivos).toEqual([]);
-    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8, 9, 10, 11]).archivos).toEqual(['03-color-letra-portada.sql']);
+    expect(migracionesPendientes([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).archivos).toEqual([]);
+    expect(migracionesPendientes([1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]).archivos).toEqual(['03-color-letra-portada.sql']);
     expect(migracionesPendientes(null)).toMatchObject({ sinRegistro: true });
   });
 });
@@ -247,5 +247,19 @@ describe('Sobre Munay', () => {
       activa: true, posicion: 'izquierda', rutaMovil: null, fotoPara: null,
     });
     expect(sobreDesdeFilas([{ clave: 'sobre_munay', valor: { ...viejo, posicion: 'arriba' } }]).posicion).toBe('izquierda');
+  });
+});
+
+describe('dinero por medio de pago', () => {
+  const venta = (medioPago, importe, extra = {}) => ({ medioPago, cantidad: 1, precioUnitario: importe, anulada: false, ...extra });
+
+  it('suma ventas, aplica movimientos y deja aparte lo pendiente y lo anulado', () => {
+    const { medios, porCobrar } = saldosPorMedio(
+      [venta('Efectivo', 30000), venta('Mercado Pago', 12000), venta('Cobro pendiente', 8000), venta('Efectivo', 5000, { anulada: true })],
+      [{ desde: 'Efectivo', hacia: 'Mercado Pago', monto: 20000 }],
+    );
+    expect(porCobrar).toBe(8000);
+    expect(medios.map((m) => [m.nombre, m.saldo])).toEqual([['Efectivo', 10000], ['Mercado Pago', 32000]]);
+    expect(medios[1]).toMatchObject({ ventas: 12000, entradas: 20000, salidas: 0 });
   });
 });

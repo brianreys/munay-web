@@ -3095,3 +3095,125 @@ details[open] > .categoria-admin__resumen::after {
   border-bottom: 0;
   padding-bottom: 0;
 }
+
+/* Venta con cobro pendiente: se distingue en el listado */
+.venta__medio--pendiente {
+  border-color: var(--color-terracota);
+  background: color-mix(in srgb, var(--color-terracota) 10%, transparent);
+  color: var(--color-terracota);
+}
+
+/* Dinero por medio de pago (saldos y movimientos) */
+.ventas-caja {
+  grid-column: 1 / -1;
+}
+
+.ventas-caja__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.ventas-caja__cabecera .ventas-tarjeta__titulo {
+  margin-bottom: 0;
+}
+
+.caja-tabla__marco {
+  overflow-x: auto;
+}
+
+.caja-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.caja-tabla th,
+.caja-tabla td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.caja-tabla th:first-child {
+  padding-left: 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.caja-tabla td:last-child {
+  padding-right: 0;
+}
+
+.caja-tabla thead th {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.caja-tabla td strong {
+  font-weight: 500;
+}
+
+.ventas-caja__pendiente {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-terracota);
+  background: color-mix(in srgb, var(--color-terracota) 7%, transparent);
+  font-size: 0.9rem;
+}
+
+.ventas-caja__pendiente .boton-texto {
+  padding: 0;
+}
+
+.ventas-caja__subtitulo {
+  margin: 18px 0 4px;
+  font-family: var(--fuente-texto);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-texto-suave);
+}
+
+.caja-movimiento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  font-size: 0.9rem;
+}
+
+.caja-movimiento__texto {
+  display: grid;
+}
+
+.caja-movimiento__texto small {
+  color: var(--color-texto-suave);
+}
+
+.caja-movimiento strong {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .caja-tabla thead th:nth-child(2),
+  .caja-tabla tbody td:nth-child(2) {
+    display: none; /* en el celu: medio, movimientos y saldo */
+  }
+}

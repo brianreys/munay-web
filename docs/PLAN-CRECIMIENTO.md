@@ -211,6 +211,17 @@ desde chatgpt.com, perplexity.ai y gemini (Analytics).
   Para cada fecha: contenido 3 semanas antes, anuncios 2 semanas antes, último día de envío avisado.
 - **Packaging y tarjeta de regalo:** suben el valor percibido y generan contenido (las clientas lo comparten).
 
+### Fase 6 · Compras, costos y resultado del negocio (cuando las ventas ya estén ordenadas)
+
+Hoy en el panel ya están las ventas, los cobros pendientes y el dinero por medio de pago (con los movimientos entre medios, ej. efectivo → Mercado Pago). El siguiente paso es la otra mitad de la cuenta: lo que sale.
+
+- **Sección Compras:** cargar la materia prima y los insumos (plata, piedras, cordones, packaging), con proveedor, fecha, cantidad, precio y medio de pago. Importar lo que ya está armado en Excel para no empezar de cero.
+- **Costo por producto:** armar la "receta" de cada pieza (qué materiales lleva y cuánto) para saber el costo real, el margen de cada venta y si el precio cubre todo. Avisar cuando un precio quede por debajo del margen buscado.
+- **Gastos del negocio:** anuncios, envíos, comisiones de Mercado Pago, dominio, ferias, etc., por categoría.
+- **Resultado del mes:** ingresos − compras − gastos, por mes y por medio de pago. Los movimientos entre medios no cuentan como gasto ni ingreso: solo cambian dónde está la plata.
+- **Saldos reales:** cargar el saldo inicial de cada medio (caja de efectivo, Mercado Pago, banco) para que el panel muestre cuánto hay en cada uno, y no solo lo que se movió en el período.
+- **Exportar todo a Excel** como hoy se exportan las ventas.
+
 ---
 
 ## 4. IA aplicada a resultados (no a lo administrativo)
@@ -241,6 +252,7 @@ Hay que usarla donde mueve ventas:
 | 3–6 | Primeras campañas de Meta (clic a WhatsApp + remarketing) y 4–6 creatividades | Páginas reales por producto, sitemap, feed, Merchant Center |
 | 6–12 | Contenido semanal, guía de piedras, preparar fecha comercial | Carrito + envío por zonas + transferencia + Mercado Pago + pestaña Pedidos |
 | 12+ | Opiniones, lista de contactos, Google Shopping pago | Opiniones, cotización real de envíos, sugerencias "completá el look" |
+| Después | Pasar el Excel de compras y costos | Compras, costo por producto, gastos y resultado del mes (fase 6) |
 
 ## 6. Números para seguir cada mes
 
