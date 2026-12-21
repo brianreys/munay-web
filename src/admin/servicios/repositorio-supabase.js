@@ -686,6 +686,43 @@ export async function editarVenta({ filas, medioPago, cliente, nota, fecha = nul
   return (data ?? []).map(mapearVenta);
 }
 
+/* ----- Movimientos de dinero entre medios de pago (migración 12) ----- */
+
+const mapearMovimiento = (fila) => ({
+  id: fila.id,
+  desde: fila.desde,
+  hacia: fila.hacia,
+  monto: Number(fila.monto),
+  nota: fila.nota ?? '',
+  fecha: fila.creado_en,
+});
+
+export async function listarMovimientos({ desde = null, hasta = null } = {}) {
+  let consulta = supabase.from('movimientos_caja').select('*').order('creado_en', { ascending: false }).limit(2000);
+  if (desde) consulta = consulta.gte('creado_en', desde.toISOString());
+  if (hasta) consulta = consulta.lt('creado_en', hasta.toISOString());
+  const { data, error } = await consulta;
+  if (error) {
+    // Sin la migración 12 todavía: el panel funciona igual, sin movimientos
+    if (error.code === '42P01' || error.code === 'PGRST205') return [];
+    throw traducirError(error);
+  }
+  return data.map(mapearMovimiento);
+}
+
+export async function registrarMovimiento({ desde, hacia, monto, nota = '', fecha = null }) {
+  const { data, error } = await supabase.from('movimientos_caja').insert({
+    desde, hacia, monto, nota, ...(fecha ? { creado_en: fecha.toISOString() } : {}),
+  }).select().single();
+  if (error) throw traducirError(error);
+  return mapearMovimiento(data);
+}
+
+export async function eliminarMovimiento(id) {
+  const { error } = await supabase.from('movimientos_caja').delete().eq('id', id);
+  if (error) throw traducirError(error);
+}
+
 /** Anula una venta y devuelve las unidades al stock. */
 export async function anularVenta(id) {
   const { error } = await supabase.rpc('anular_venta', { p_venta: id });

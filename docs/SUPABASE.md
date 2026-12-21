@@ -68,6 +68,7 @@ Cuando la web suma funciones que necesitan cambios en la base, el cambio se agre
 | `09-numero-de-variante.sql` | Número corto de cada variante (se asigna solo) para que el enlace lleve al color o modelo exacto |
 | `10-ventas-con-varios-productos.sql` | Varios productos en una misma venta (se guardan juntos: si a uno no le alcanza el stock, no se guarda ninguno) |
 | `11-editar-ventas.sql` | Editar ventas ya cargadas (fecha, medio de pago, cliente, nota, y nombre, cantidad y precio de cada producto; el stock se ajusta por la diferencia) |
+| `12-movimientos-entre-medios.sql` | Mover dinero entre medios de pago (ej: efectivo depositado en Mercado Pago), para ver el saldo de cada uno |
 
 Desde la 05, cada migración queda anotada en la tabla `migraciones`. El panel la compara con la lista de archivos que necesita y, si falta alguna, muestra arriba un aviso con los nombres de los archivos a ejecutar.
 

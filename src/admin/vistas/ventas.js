@@ -19,8 +19,40 @@ import { mostrarAviso } from '../componentes/avisos.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 import { esc } from '../../js/utilidades/html.js';
 
-export const MEDIOS_DE_PAGO = ['Efectivo', 'Transferencia', 'Mercado Pago', 'Tarjeta de débito', 'Tarjeta de crédito', 'Otro'];
+/** "Cobro pendiente": la venta se registra ya, y al cobrarla se edita y se pone el medio real. */
+export const PENDIENTE = 'Cobro pendiente';
+export const MEDIOS_DE_PAGO = ['Efectivo', 'Transferencia', 'Mercado Pago', 'Tarjeta de débito', 'Tarjeta de crédito', 'Otro', PENDIENTE];
 const SIN_MEDIO = 'Sin especificar';
+
+/**
+ * Dinero por medio de pago en un período: lo vendido (sin anuladas ni
+ * pendientes) más lo que entró y menos lo que salió con los movimientos
+ * (ej: efectivo depositado en Mercado Pago). Lo pendiente va aparte.
+ * @returns {{ medios: Array<{ nombre, ventas, entradas, salidas, saldo }>, porCobrar: number }}
+ */
+export function saldosPorMedio(ventas, movimientos = []) {
+  const medios = new Map();
+  const de = (nombre) => {
+    if (!medios.has(nombre)) medios.set(nombre, { nombre, ventas: 0, entradas: 0, salidas: 0, saldo: 0 });
+    return medios.get(nombre);
+  };
+  let porCobrar = 0;
+  for (const v of ventas) {
+    if (v.anulada) continue;
+    const importe = v.cantidad * v.precioUnitario;
+    if (v.medioPago === PENDIENTE) porCobrar += importe;
+    else de(v.medioPago || SIN_MEDIO).ventas += importe;
+  }
+  for (const m of movimientos) {
+    de(m.desde).salidas += m.monto;
+    de(m.hacia).entradas += m.monto;
+  }
+  const orden = [...MEDIOS_DE_PAGO, SIN_MEDIO];
+  const lista = [...medios.values()]
+    .map((m) => ({ ...m, saldo: m.ventas + m.entradas - m.salidas }))
+    .sort((a, b) => (orden.indexOf(a.nombre) + 1 || 99) - (orden.indexOf(b.nombre) + 1 || 99));
+  return { medios: lista, porCobrar };
+}
 
 const PERIODOS = [
   { id: 'hoy', texto: 'Hoy' },
@@ -164,9 +196,14 @@ export async function vistaVentas({ contenedor, repositorio }) {
   const filtros = { periodo: 'mes', fechas: {}, medio: '', busqueda: '', anuladas: false };
   let productos;
   let ventas;
+  let movimientos = [];
 
   async function cargarVentas() {
-    ventas = await repositorio.listarVentas(rangoDePeriodo(filtros.periodo, filtros.fechas));
+    const rango = rangoDePeriodo(filtros.periodo, filtros.fechas);
+    [ventas, movimientos] = await Promise.all([
+      repositorio.listarVentas(rango),
+      repositorio.listarMovimientos ? repositorio.listarMovimientos(rango) : [],
+    ]);
   }
 
   try {
@@ -445,7 +482,135 @@ export async function vistaVentas({ contenedor, repositorio }) {
       : '<p class="panel__ayuda">Sin ventas en este período.</p>';
     contenedor.querySelector('[data-detalle]').innerHTML = `
       <section class="panel ventas-tarjeta"><h2 class="ventas-tarjeta__titulo">Por medio de pago</h2>${medios}</section>
-      <section class="panel ventas-tarjeta"><h2 class="ventas-tarjeta__titulo">Más vendidos</h2>${vendidos}</section>`;
+      <section class="panel ventas-tarjeta"><h2 class="ventas-tarjeta__titulo">Más vendidos</h2>${vendidos}</section>
+      ${cajaHtml()}`;
+  }
+
+  /** Saldo de cada medio de pago en el período, lo pendiente de cobro y los movimientos. */
+  function cajaHtml() {
+    const { medios, porCobrar } = saldosPorMedio(ventas, movimientos);
+    const signo = (n) => (n ? `${n > 0 ? '+' : '−'} ${formatearPrecio(Math.abs(n))}` : '—');
+    const filas = medios.map((m) => `
+      <tr>
+        <th scope="row">${esc(m.nombre)}</th>
+        <td>${formatearPrecio(m.ventas)}</td>
+        <td>${signo(m.entradas - m.salidas)}</td>
+        <td><strong>${formatearPrecio(m.saldo)}</strong></td>
+      </tr>`).join('');
+    const lista = movimientos.map((m) => `
+      <li class="caja-movimiento">
+        <span class="caja-movimiento__texto">
+          <span>${esc(m.desde)} → ${esc(m.hacia)}</span>
+          <small>${new Date(m.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })}${m.nota ? ` · ${esc(m.nota)}` : ''}</small>
+        </span>
+        <strong>${formatearPrecio(m.monto)}</strong>
+        <button type="button" class="boton-icono caja-movimiento__borrar" data-borrar-movimiento="${esc(m.id)}"
+                aria-label="Borrar movimiento de ${esc(m.desde)} a ${esc(m.hacia)}" title="Borrar">×</button>
+      </li>`).join('');
+    return `
+      <section class="panel ventas-tarjeta ventas-caja">
+        <div class="ventas-caja__cabecera">
+          <h2 class="ventas-tarjeta__titulo">Dinero por medio de pago</h2>
+          <button type="button" class="boton boton--contorno boton--chico" data-mover-dinero>⇄ Mover dinero</button>
+        </div>
+        ${medios.length
+          ? `<div class="caja-tabla__marco"><table class="caja-tabla">
+              <thead><tr><th scope="col">Medio</th><th scope="col">Ventas</th><th scope="col">Movimientos</th><th scope="col">Saldo</th></tr></thead>
+              <tbody>${filas}</tbody>
+            </table></div>`
+          : '<p class="panel__ayuda">Sin ventas ni movimientos en este período.</p>'}
+        ${porCobrar ? `<p class="ventas-caja__pendiente">Pendiente de cobro: <strong>${formatearPrecio(porCobrar)}</strong> <button type="button" class="boton-texto" data-filtrar-medio="${PENDIENTE}">Ver ventas</button></p>` : ''}
+        ${movimientos.length ? `<h3 class="ventas-caja__subtitulo">Movimientos del período</h3><ul class="caja-movimientos">${lista}</ul>` : ''}
+      </section>`;
+  }
+
+  /* ----- Mover dinero entre medios de pago ----- */
+
+  function abrirMovimiento() {
+    const medios = MEDIOS_DE_PAGO.filter((m) => m !== PENDIENTE);
+    const opciones = (elegido) => medios.map((m) => `<option${m === elegido ? ' selected' : ''}>${m}</option>`).join('');
+    dialogo.innerHTML = `
+      <form class="dialogo-venta__caja" method="dialog" novalidate data-movimiento>
+        <header class="dialogo-venta__cabecera">
+          <h2 class="dialogo-venta__titulo" id="titulo-editar-venta">Mover dinero</h2>
+          <button type="button" class="boton-icono" data-cerrar-dialogo aria-label="Cerrar">×</button>
+        </header>
+        <div class="dialogo-venta__cuerpo">
+          <p class="panel__ayuda">Para llevar el control de dónde está la plata: ej. el efectivo de una venta que después depositaste en Mercado Pago. No cambia las ventas.</p>
+          <div class="dialogo-venta__fila">
+            <label class="campo">
+              <span class="campo__etiqueta">Sale de</span>
+              <select class="campo__control" name="desde">${opciones('Efectivo')}</select>
+            </label>
+            <label class="campo">
+              <span class="campo__etiqueta">Va a</span>
+              <select class="campo__control" name="hacia">${opciones('Mercado Pago')}</select>
+            </label>
+          </div>
+          <div class="dialogo-venta__fila">
+            <label class="campo">
+              <span class="campo__etiqueta">Monto ($)</span>
+              <input class="campo__control" type="number" name="monto" inputmode="numeric" min="1" step="1" required />
+            </label>
+            <label class="campo">
+              <span class="campo__etiqueta">Fecha y hora</span>
+              <input class="campo__control" type="datetime-local" name="fecha" value="${fechaHoraLocal(new Date())}" required />
+            </label>
+          </div>
+          <label class="campo">
+            <span class="campo__etiqueta">Nota <small>(opcional)</small></span>
+            <input class="campo__control" name="nota" maxlength="200" autocomplete="off" placeholder="Ej: depósito de la feria del sábado" />
+          </label>
+        </div>
+        <footer class="dialogo-venta__pie">
+          <span></span>
+          <div class="dialogo-venta__botones">
+            <button type="button" class="boton boton--contorno boton--chico" data-cerrar-dialogo>Cancelar</button>
+            <button type="submit" class="boton boton--chico">Guardar movimiento</button>
+          </div>
+        </footer>
+      </form>`;
+    const form = dialogo.querySelector('[data-movimiento]');
+    form.addEventListener('click', (e) => {
+      if (e.target.closest('[data-cerrar-dialogo]')) dialogo.close();
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const desde = form.elements.desde.value;
+      const hacia = form.elements.hacia.value;
+      const monto = Number(form.elements.monto.value);
+      const error = desde === hacia ? 'Elegí dos medios de pago distintos.'
+        : !(monto > 0) ? 'Escribí el monto.'
+        : !form.elements.fecha.value ? 'Elegí la fecha.' : '';
+      if (error) return mostrarAviso(error, 'error');
+      const boton = form.querySelector('[type="submit"]');
+      boton.disabled = true;
+      try {
+        await repositorio.registrarMovimiento({
+          desde, hacia, monto, nota: form.elements.nota.value.trim(), fecha: new Date(form.elements.fecha.value),
+        });
+        dialogo.close();
+        mostrarAviso(`Movimiento guardado: ${formatearPrecio(monto)} de ${desde} a ${hacia}.`);
+        await recargar();
+      } catch (err) {
+        mostrarAviso(err.message, 'error');
+        boton.disabled = false;
+      }
+    });
+    dialogo.showModal();
+    form.elements.monto.focus();
+  }
+
+  async function borrarMovimiento(id) {
+    const m = movimientos.find((x) => x.id === id);
+    if (!m || !confirm(`¿Borrar el movimiento de ${formatearPrecio(m.monto)} de ${m.desde} a ${m.hacia}?`)) return;
+    try {
+      await repositorio.eliminarMovimiento(id);
+      mostrarAviso('Movimiento borrado.');
+      await recargar();
+    } catch (e) {
+      mostrarAviso(e.message, 'error');
+    }
   }
 
   /** Botones para filtrar por medio de pago, con cuántas ventas hay de cada uno. */
@@ -880,7 +1045,12 @@ export async function vistaVentas({ contenedor, repositorio }) {
     pintarTodo();
   };
   contenedor.querySelector('[data-medios]').addEventListener('click', filtrarMedio, { signal });
-  contenedor.querySelector('[data-detalle]').addEventListener('click', filtrarMedio, { signal });
+  contenedor.querySelector('[data-detalle]').addEventListener('click', (e) => {
+    if (e.target.closest('[data-mover-dinero]')) return abrirMovimiento();
+    const borrar = e.target.closest('[data-borrar-movimiento]');
+    if (borrar) return borrarMovimiento(borrar.dataset.borrarMovimiento);
+    filtrarMedio(e);
+  }, { signal });
 
   botonNueva.addEventListener('click', () => (formulario.hidden ? abrirNueva() : cerrarNueva()), { signal });
   formulario.querySelector('[data-cerrar-nueva]').addEventListener('click', () => {
@@ -1049,7 +1219,7 @@ function ventaHtml(filas) {
     <li class="venta${anulada ? ' venta--anulada' : ''}">
       <div class="venta__cabecera">
         <span class="venta__hora">${hora}</span>
-        <span class="venta__medio">${esc(primera.medioPago || SIN_MEDIO)}</span>
+        <span class="venta__medio${primera.medioPago === PENDIENTE ? ' venta__medio--pendiente' : ''}">${esc(primera.medioPago || SIN_MEDIO)}</span>
         ${anulada ? '<span class="venta__estado">Anulada</span>' : ''}
         <strong class="venta__total">${formatearPrecio(total)}</strong>
       </div>

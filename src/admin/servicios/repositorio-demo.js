@@ -585,6 +585,28 @@ export async function editarVenta({ filas, medioPago, cliente, nota, fecha = nul
   return structuredClone([...cambios.values()]);
 }
 
+/* ----- Movimientos de dinero entre medios de pago ----- */
+
+export async function listarMovimientos({ desde = null, hasta = null } = {}) {
+  return structuredClone(datos.movimientos ?? []).filter((m) => {
+    const fecha = new Date(m.fecha);
+    return (!desde || fecha >= desde) && (!hasta || fecha < hasta);
+  });
+}
+
+export async function registrarMovimiento({ desde, hacia, monto, nota = '', fecha = null }) {
+  if (!desde || !hacia || desde === hacia) throw new Error('Elegí dos medios de pago distintos.');
+  if (!(monto > 0)) throw new Error('El monto tiene que ser mayor a cero.');
+  const movimiento = { id: crypto.randomUUID(), desde, hacia, monto, nota, fecha: (fecha ?? new Date()).toISOString() };
+  const lista = [movimiento, ...(datos.movimientos ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  persistir({ ...datos, movimientos: lista });
+  return structuredClone(movimiento);
+}
+
+export async function eliminarMovimiento(id) {
+  persistir({ ...datos, movimientos: (datos.movimientos ?? []).filter((m) => m.id !== id) });
+}
+
 export async function anularVenta(id) {
   const venta = (datos.ventas ?? []).find((v) => v.id === id);
   if (!venta) throw new Error('La venta no existe.');
