@@ -1,6 +1,7 @@
 /**
  * MUNAY · Función `pagos` (Supabase Edge Function).
  *
+ *   POST …/pagos/cotizar costo y plazo del envío según el código postal
  *   POST …/pagos/crear   la web inicia una compra → { codigo, url } para pagar
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
@@ -11,6 +12,9 @@
  *   ORIGENES           webs que pueden usarla, separadas por coma
  *                      (ej: https://munaypiezas.com.ar,http://localhost:5173)
  *   MP_CUOTAS          opcional: máximo de cuotas (1 a 36)
+ *   ZIPNOVA_TOKEN, ZIPNOVA_SECRET, ZIPNOVA_CUENTA   para cotizar envíos (y
+ *                      ZIPNOVA_ORIGEN, opcional: id del domicilio de despacho).
+ *                      Sin ellos, el envío queda "a coordinar".
  * SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase.
  *
  * Reglas: los precios salen de la base, nunca del navegador; y un pedido solo
@@ -52,6 +56,7 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
   try {
     const cuerpo = await pedido.json().catch(() => null);
     if (!cuerpo || typeof cuerpo !== 'object') throw new ErrorVisible('No llegaron los datos del pedido.');
+    if (accion === 'cotizar') return responder(await cotizar(cuerpo, env));
     if (accion === 'crear') return responder(await crear(cuerpo, origen, pedido, env));
     if (accion === 'estado') return responder(await estado(cuerpo, env));
     return responder({ error: 'No existe.' }, 404);
@@ -67,9 +72,9 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const CODIGO = /^[0-9a-f]{64}$/;
 
-/** Revisa y recorta lo que llega del navegador. */
-export function validarCompra(cuerpo: any) {
-  const texto = (valor: unknown, largo: number) => (typeof valor === 'string' ? valor.trim().slice(0, largo) : '');
+const texto = (valor: unknown, largo: number) => (typeof valor === 'string' ? valor.trim().slice(0, largo) : '');
+
+function validarItems(cuerpo: any): { variante: string; cantidad: number }[] {
   const items = Array.isArray(cuerpo.items) ? cuerpo.items : [];
   if (!items.length || items.length > 30) throw new ErrorVisible('El pedido no tiene productos.');
   for (const i of items) {
@@ -77,6 +82,15 @@ export function validarCompra(cuerpo: any) {
       throw new ErrorVisible('Hay una pieza con datos incorrectos. Volvé a armar el pedido.');
     }
   }
+  return items.map((i: any) => ({ variante: i.variante, cantidad: i.cantidad }));
+}
+
+/** "B7000ABC" o "7000" → "7000" (vacío si no es un código postal argentino). */
+export const codigoPostalCorto = (valor: unknown) => /^[A-Z]?(\d{4})(?:[A-Z]{3})?$/i.exec(texto(valor, 10))?.[1] ?? '';
+
+/** Revisa y recorta lo que llega del navegador. */
+export function validarCompra(cuerpo: any) {
+  const items = validarItems(cuerpo);
   const c = cuerpo.datos ?? {};
   const datos = {
     nombre: texto(c.nombre, 100),
@@ -86,19 +100,23 @@ export function validarCompra(cuerpo: any) {
     direccion: texto(c.direccion, 200),
     localidad: texto(c.localidad, 80),
     provincia: texto(c.provincia, 60),
-    codigoPostal: texto(c.codigoPostal, 10),
+    codigoPostal: codigoPostalCorto(c.codigoPostal),
+    documento: texto(c.documento, 15).replace(/\D/g, ''),
     nota: texto(c.nota, 500),
   };
   if (datos.nombre.length < 3) throw new ErrorVisible('Escribí tu nombre y apellido.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.email)) throw new ErrorVisible('Revisá tu email: parece incompleto.');
   if (datos.telefono.replace(/\D/g, '').length < 8) throw new ErrorVisible('Revisá tu teléfono: faltan números.');
-  if (!['tandil', 'retiro', 'coordinar'].includes(datos.entrega)) throw new ErrorVisible('Elegí cómo querés recibir el pedido.');
+  if (!['tandil', 'retiro', 'envio'].includes(datos.entrega)) throw new ErrorVisible('Elegí cómo querés recibir el pedido.');
   if (datos.entrega !== 'retiro' && datos.direccion.length < 4) throw new ErrorVisible('Escribí la dirección de entrega.');
-  if (datos.entrega === 'coordinar' && (!datos.localidad || !datos.provincia || !datos.codigoPostal)) {
-    throw new ErrorVisible('Completá la localidad, la provincia y el código postal.');
+  if (datos.entrega === 'envio') {
+    if (!datos.localidad || !datos.provincia) throw new ErrorVisible('Completá la localidad y la provincia.');
+    if (!datos.codigoPostal) throw new ErrorVisible('Revisá el código postal: son 4 números.');
+    if (datos.documento.length < 7) throw new ErrorVisible('Revisá el DNI de quien recibe: lo pide el correo.');
+    if (datos.codigoPostal === CP_TANDIL) datos.entrega = 'tandil'; // en Tandil el envío es gratis
   }
   if (datos.entrega === 'tandil') Object.assign(datos, { localidad: 'Tandil', provincia: 'Buenos Aires', codigoPostal: '7000' });
-  return { items: items.map((i: any) => ({ variante: i.variante, cantidad: i.cantidad })), datos };
+  return { items, datos };
 }
 
 /** Cuerpo de la orden de Mercado Pago. El total tiene que ser igual a la suma de los ítems. */
@@ -134,6 +152,24 @@ export function armarOrden(ped: any, web: string, cuotas?: string) {
 async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
   const { items, datos } = validarCompra(cuerpo);
 
+  // El costo del envío se vuelve a cotizar acá: el que manda la web solo se usa para comparar
+  let envio = 0;
+  let envioOpcion: Opcion | null = null;
+  if (datos.entrega === 'envio') {
+    const { opciones } = await cotizar({ items, destino: datos }, env);
+    if (opciones.length) {
+      envioOpcion = opciones.find((o) => o.id === cuerpo.envio?.id) ?? null;
+      if (!envioOpcion || envioOpcion.precio !== cuerpo.envio?.precio) {
+        throw new ErrorVisible('El costo del envío cambió. Volvé a calcularlo y elegí una opción.', 409);
+      }
+      envio = envioOpcion.precio;
+    } else if (cuerpo.envio) {
+      throw new ErrorVisible('No pudimos confirmar el costo del envío. Volvé a calcularlo.', 409);
+    } else {
+      datos.entrega = 'coordinar';
+    }
+  }
+
   // Volvió sin pagar y prueba otra vez: se suelta el intento anterior, que tenía las piezas apartadas
   if (CODIGO.test(cuerpo.anterior ?? '')) {
     const anterior = await rpc('pedido_completo', { p_codigo: cuerpo.anterior }, env);
@@ -146,7 +182,7 @@ async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
 
   const ip = (pedido.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
   const huella = ip ? (await hmac(env.SUPABASE_SERVICE_ROLE_KEY ?? '', ip)).slice(0, 32) : '';
-  const ped = await rpc('crear_pedido', { p_items: items, p_datos: datos, p_origen: huella, p_minutos: MINUTOS_DE_RESERVA }, env);
+  const ped = await rpc('crear_pedido', { p_items: items, p_datos: { ...datos, envio, envioOpcion }, p_origen: huella, p_minutos: MINUTOS_DE_RESERVA }, env);
 
   try {
     const orden = await mp('', env, { method: 'POST', body: JSON.stringify(armarOrden(ped, web, env.MP_CUOTAS)) }, ped.codigo);
@@ -179,6 +215,90 @@ async function soltar(ped: any, env: Entorno): Promise<boolean> {
   return true;
 }
 
+/* ----- Envíos (Zipnova) -------------------------------------------------------- */
+
+const CP_TANDIL = '7000';
+/** Embalaje estándar: cm y gramos. Confirmar con el paquete real. */
+const PAQUETE = { length: 20, width: 15, height: 5, weight: 300 };
+
+export type Opcion = { id: string; nombre: string; detalle: string; precio: number; llega: string | null };
+
+/**
+ * Opciones de envío para un destino. Si no hay servicio de cotización o no
+ * responde, devuelve una lista vacía: la web ofrece coordinarlo por email.
+ */
+async function cotizar(cuerpo: any, env: Entorno): Promise<{ opciones: Opcion[] }> {
+  const items = validarItems(cuerpo);
+  const destino = {
+    zipcode: codigoPostalCorto(cuerpo.destino?.codigoPostal),
+    city: texto(cuerpo.destino?.localidad, 80),
+    state: texto(cuerpo.destino?.provincia, 60),
+  };
+  if (!destino.zipcode) throw new ErrorVisible('Revisá el código postal: son 4 números.');
+  if (!destino.city || !destino.state) throw new ErrorVisible('Completá la localidad y la provincia.');
+  if (destino.zipcode === CP_TANDIL) {
+    return { opciones: [{ id: 'tandil', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }] };
+  }
+  if (!env.ZIPNOVA_TOKEN || !env.ZIPNOVA_SECRET || !env.ZIPNOVA_CUENTA) return { opciones: [] };
+
+  try {
+    // El seguro se calcula sobre el valor real de las piezas
+    const filas = await base(`variantes?id=in.(${items.map((i) => i.variante).join(',')})&select=id,precio`, env);
+    const precios = new Map((filas ?? []).map((f: any) => [f.id, Number(f.precio)]));
+    const valor = items.reduce((suma, i) => suma + Number(precios.get(i.variante.toLowerCase()) ?? 0) * i.cantidad, 0);
+
+    const respuesta = await fetch('https://api.zipnova.com.ar/v2/shipments/quote', {
+      method: 'POST',
+      signal: AbortSignal.timeout(6_000),
+      headers: {
+        Authorization: `Basic ${btoa(`${env.ZIPNOVA_TOKEN}:${env.ZIPNOVA_SECRET}`)}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        account_id: Number(env.ZIPNOVA_CUENTA),
+        ...(env.ZIPNOVA_ORIGEN ? { origin_id: Number(env.ZIPNOVA_ORIGEN) } : {}),
+        source: 'munay-web',
+        declared_value: valor,
+        destination: destino,
+        packages: [{ ...PAQUETE, classification_id: 'default', description_1: 'Bijouterie' }],
+        pickup_points_limit: 3,
+      }),
+    });
+    if (!respuesta.ok) throw new Error(`Zipnova ${respuesta.status}: ${(await respuesta.text()).slice(0, 500)}`);
+    return { opciones: leerOpciones(await respuesta.json()) };
+  } catch (error) {
+    console.error('cotizar:', error);
+    return { opciones: [] };
+  }
+}
+
+/** De la respuesta de Zipnova a lo que se muestra: la mejor de cada servicio, de la más barata a la más cara. */
+export function leerOpciones(respuesta: any): Opcion[] {
+  const opciones: Opcion[] = [];
+  for (const r of Object.values<any>(respuesta?.results ?? {})) {
+    const precio = Math.ceil(Number(r?.amounts?.price_incl_tax));
+    if (!r?.selectable || !(precio > 0)) continue;
+    const comun = { precio, llega: r.delivery_time?.estimated_delivery ?? null };
+    const id = `${r.service_type?.code}:${r.carrier?.id}`;
+    const correo = r.carrier?.name ?? '';
+    if (r.service_type?.code === 'pickup_point') {
+      for (const p of r.pickup_points ?? []) {
+        const l = p.location ?? {};
+        opciones.push({
+          ...comun,
+          id: `${id}:${p.point_id}`,
+          nombre: 'Retiro en sucursal',
+          detalle: [correo, p.description, [l.street, l.street_number].filter(Boolean).join(' '), l.city].filter(Boolean).join(' · '),
+        });
+      }
+    } else {
+      opciones.push({ ...comun, id, nombre: r.service_type?.name || 'Envío a domicilio', detalle: correo });
+    }
+  }
+  return opciones.sort((a, b) => a.precio - b.precio);
+}
+
 /* ----- Estado ---------------------------------------------------------------- */
 
 async function estado(cuerpo: any, env: Entorno) {
@@ -203,6 +323,7 @@ async function estado(cuerpo: any, env: Entorno) {
     pagado: Boolean(ped.pagado_en),
     entrega: ped.entrega,
     envio: Number(ped.envio),
+    envioNombre: ped.envio_opcion ? `${ped.envio_opcion.nombre} (${ped.envio_opcion.detalle.split(' · ')[0]})` : '',
     total: Number(ped.total),
     creadoEn: ped.creado_en,
     items: ped.items.map((i: any) => ({

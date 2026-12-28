@@ -10,7 +10,7 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 | **Envíos en Tandil (CP 7000)** | **Gratis, siempre.** No se consulta a ningún correo. | Decidido |
 | Medio de cobro | Mercado Pago Checkout Pro | Decidido |
 | Info de compra | No se publica todavía | Decidido |
-| Agregador de envíos | Zipnova es el candidato | Munay consulta antes de decidir |
+| Agregador de envíos | Zipnova: cotización programada, sin probar con una cuenta real | Falta abrir la cuenta y confirmar condiciones |
 | Envíos fuera de Tandil | Sin costo de integración ni abono mensual | Requisito |
 | Reserva de la pieza al pagar | 30 minutos para pagar, 40 de reserva | Programado |
 | Pago en efectivo (Rapipago, Pago Fácil) | No ofrecerlo al principio: se acredita tarde y la reserva vence antes | Propuesta |
@@ -21,7 +21,9 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 
 1. **CP 7000 (Tandil): $0.** Se resuelve en el servidor, antes de llamar a un correo.
 2. Resto del país: cotización por código postal, a domicilio o a sucursal.
-3. Si la cotización falla o tarda más de 3–4 segundos, se usa una tabla propia por zonas.
+3. Si la cotización falla o tarda más de 6 segundos, se puede comprar igual y el envío
+   queda "a coordinar" por email, sin cobrarlo. (Una tabla propia por zonas evitaría
+   esto, pero hay que mantener los precios a mano.)
 4. El costo lo calcula siempre el servidor y se suma antes de ir a Mercado Pago.
 
 ### Opciones revisadas
@@ -34,9 +36,26 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 | **Envíopack** | No publica precios | Varios | Sí |
 | **Tabla propia por zonas** | Gratis | – | Escrito a mano |
 
+### Cómo funciona
+
+- `pagos/cotizar` consulta a Zipnova con el destino, el paquete estándar y el valor
+  de las piezas (para el seguro). Muestra la mejor opción a domicilio y hasta 3 sucursales.
+- Al pagar se vuelve a cotizar en el servidor: si el costo cambió, se avisa y no se cobra.
+- Se cobra el precio con impuestos, redondeado al peso hacia arriba.
+- Se pide el DNI de quien recibe porque Zipnova lo exige para crear el envío.
+- La etiqueta se genera a mano en el panel de Zipnova; crearla sola queda para después.
+
+**Secretos en Supabase** (Configuración → Integraciones → Gestionar credenciales y
+webhooks, en Zipnova): `ZIPNOVA_TOKEN`, `ZIPNOVA_SECRET`, `ZIPNOVA_CUENTA` (número de
+cuenta) y, si hay más de un domicilio de despacho, `ZIPNOVA_ORIGEN`.
+
+**A comprobar con la cuenta:** los nombres de provincia (sobre todo Capital Federal), la
+clasificación `default` del paquete y que las opciones se puedan despachar desde Tandil.
+
 ### Paquete estándar
 
-- 20 × 15 × 5 cm y 300 g. Falta confirmarlo con el embalaje real.
+- 20 × 15 × 5 cm y 300 g para todo el pedido. Falta confirmarlo con el embalaje real
+  (se cambia en `PAQUETE`, en la función `pagos`).
 - No duplicar el alto automáticamente desde 5 piezas: con el divisor habitual de
   5.000, 20 × 15 × 10 cm cuenta como 0,6 kg y puede pasar de escala.
 
@@ -111,7 +130,7 @@ reintentar, y que acepte `localhost` como dirección de regreso.
 5. **Avisos:** email automático (ver abajo).
 6. **Producción:** textos legales y botón de arrepentimiento, credenciales
    reales, una compra real chica y su devolución.
-7. **Envíos con cotización**, cuando esté elegido el proveedor.
+7. **Envíos con cotización.** *Programado; falta la cuenta de Zipnova. En dev los costos son inventados.*
 
 ### Avisos a la clienta
 

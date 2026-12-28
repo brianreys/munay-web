@@ -1336,7 +1336,8 @@
 }
 
 /* 16px: con menos, el iPhone agranda la página al tocar el campo */
-.compra__campo input {
+.compra__campo input,
+.compra__campo select {
   width: 100%;
   min-width: 0;
   padding: 12px;
@@ -1351,6 +1352,11 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 16px;
+}
+
+.compra__envios {
+  display: grid;
+  gap: 14px;
 }
 
 .compra [hidden] {

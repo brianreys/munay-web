@@ -31,11 +31,13 @@ create table if not exists public.pedidos (
   nombre           text not null,
   email            text not null,
   telefono         text not null,
-  entrega          text not null check (entrega in ('tandil', 'retiro', 'coordinar')),
+  entrega          text not null check (entrega in ('tandil', 'retiro', 'envio', 'coordinar')),
   direccion        text not null default '',
   localidad        text not null default '',
   provincia        text not null default '',
   codigo_postal    text not null default '',
+  documento        text not null default '',        -- DNI de quien recibe: lo pide el correo
+  envio_opcion     jsonb,                           -- correo, servicio y plazo elegidos (Zipnova)
   nota             text not null default '',
   subtotal         numeric(12, 2) not null check (subtotal >= 0),
   envio            numeric(12, 2) not null default 0 check (envio >= 0),
@@ -48,6 +50,13 @@ create table if not exists public.pedidos (
   creado_en        timestamptz not null default now(),
   pagado_en        timestamptz
 );
+
+-- Por si se había ejecutado una versión anterior de este archivo
+alter table public.pedidos add column if not exists documento text not null default '';
+alter table public.pedidos add column if not exists envio_opcion jsonb;
+alter table public.pedidos drop constraint if exists pedidos_entrega_check;
+alter table public.pedidos add constraint pedidos_entrega_check
+  check (entrega in ('tandil', 'retiro', 'envio', 'coordinar'));
 
 create index if not exists pedidos_creado_en_idx on public.pedidos (creado_en desc);
 create index if not exists pedidos_reserva_idx on public.pedidos (reserva_hasta) where estado = 'pendiente';
@@ -132,6 +141,7 @@ $$;
 
 -- 3. Crear un pedido: lee precios y stock de la base y reserva las unidades --------
 -- p_items: [{ "variante": "<id>", "cantidad": 1 }, …]  (sin precios: los pone la base)
+-- p_datos.envio: el costo que cotizó la función `pagos`, nunca el navegador
 create or replace function public.crear_pedido(p_items jsonb, p_datos jsonb, p_origen text, p_minutos integer)
 returns jsonb
 language plpgsql
@@ -160,12 +170,14 @@ begin
   end if;
 
   insert into public.pedidos (id, nombre, email, telefono, entrega, direccion, localidad,
-                              provincia, codigo_postal, nota, subtotal, total, reserva_hasta, origen)
+                              provincia, codigo_postal, documento, nota, envio, envio_opcion,
+                              subtotal, total, reserva_hasta, origen)
   values (v_id, trim(p_datos ->> 'nombre'), v_email, trim(p_datos ->> 'telefono'),
           v_entrega,
           coalesce(p_datos ->> 'direccion', ''), coalesce(p_datos ->> 'localidad', ''),
           coalesce(p_datos ->> 'provincia', ''), coalesce(p_datos ->> 'codigoPostal', ''),
-          coalesce(p_datos ->> 'nota', ''), 0, 1, now() + make_interval(mins => p_minutos), coalesce(p_origen, ''));
+          coalesce(p_datos ->> 'documento', ''), coalesce(p_datos ->> 'nota', ''),
+          coalesce((p_datos ->> 'envio')::numeric, 0), nullif(p_datos -> 'envioOpcion', 'null'::jsonb), 0, 1, now() + make_interval(mins => p_minutos), coalesce(p_origen, ''));
 
   -- Siempre en el mismo orden: dos compras a la vez no se traban entre sí
   for i in

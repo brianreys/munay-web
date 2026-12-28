@@ -21,7 +21,7 @@ const TEXTOS = {
   cancelado: ['El pago no se realizó', 'No quedó registrado ningún cobro. Podés volver a intentarlo con otro medio de pago.'],
   revisar: ['Estamos revisando tu pedido', 'Escribinos por WhatsApp y lo resolvemos.'],
 };
-const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil', coordinar: 'Envío a coordinar' };
+const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
 const CADA_CUANTO = 5000;
 const INTENTOS = 60;
 
@@ -85,7 +85,7 @@ export function vistaPedido(contexto) {
             ${pedido.items.map((i) => `
               <li><span>${i.cantidad > 1 ? `${i.cantidad} × ` : ''}${esc(i.nombre)}${i.variante && i.variante !== 'Único' ? ` (${esc(i.variante)})` : ''}</span>
                   <span>${formatearPrecio(i.precio * i.cantidad)}</span></li>`).join('')}
-            <li><span>Entrega</span><span>${ENTREGAS[pedido.entrega] ?? ''}${pedido.envio ? ` · ${formatearPrecio(pedido.envio)}` : ''}</span></li>
+            <li><span>Entrega</span><span>${esc((pedido.entrega === 'envio' && pedido.envioNombre) || (ENTREGAS[pedido.entrega] ?? ''))}${pedido.envio ? ` · ${formatearPrecio(pedido.envio)}` : ''}</span></li>
             <li class="compra__total"><span>Total</span><span>${formatearPrecio(pedido.total)}</span></li>
           </ul>
           ${sinPagar ? '<a class="boton boton--ancho" href="#/carrito">Volver al carrito</a>' : ''}

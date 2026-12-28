@@ -4,7 +4,7 @@
  */
 
 import { nombrePieza, piezasDeConsulta } from '../servicios/consulta.js';
-import { iniciarPago, PAGOS_ACTIVOS, PAGOS_SIMULADOS } from '../servicios/pagos.js';
+import { cotizarEnvio, iniciarPago, PAGOS_ACTIVOS, PAGOS_SIMULADOS } from '../servicios/pagos.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
@@ -12,8 +12,13 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 const ENTREGAS = [
   { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis' },
   { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Coordinamos día y lugar por email' },
-  { valor: 'coordinar', titulo: 'Envío al resto del país', detalle: 'El costo del envío no está incluido: lo coordinamos por email' },
+  { valor: 'envio', titulo: 'Envío al resto del país', detalle: 'Calculá el costo con tu código postal' },
 ];
+
+const PROVINCIAS = ['Buenos Aires', 'Capital Federal', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos',
+  'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis',
+  'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
+const formatoFecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' });
 
 /** @type {import('../router.js').Vista} */
 export function vistaComprar(contexto) {
@@ -58,10 +63,15 @@ export function vistaComprar(contexto) {
             </label>`).join('')}
           <div data-direccion>${campo('direccion', 'Calle, número y departamento', 'maxlength="200" autocomplete="street-address"')}</div>
           <div class="compra__fila" data-destino hidden>
+            ${campo('codigoPostal', 'Código postal', 'maxlength="8" autocomplete="postal-code" pattern="[A-Za-z]?[0-9]{4}([A-Za-z]{3})?" title="4 números, por ejemplo 1425"')}
             ${campo('localidad', 'Localidad', 'maxlength="80" autocomplete="address-level2"')}
-            ${campo('provincia', 'Provincia', 'maxlength="60" autocomplete="address-level1"')}
-            ${campo('codigoPostal', 'Código postal', 'maxlength="10" autocomplete="postal-code"')}
+            <label class="compra__campo"><span>Provincia</span>
+              <select name="provincia" autocomplete="address-level1">
+                <option value="">Elegir…</option>${PROVINCIAS.map((p) => `<option>${p}</option>`).join('')}
+              </select></label>
+            ${campo('documento', 'DNI de quien recibe', 'maxlength="12" inputmode="numeric" pattern="[0-9. ]{7,12}" title="Solo números: lo pide el correo"')}
           </div>
+          <div class="compra__envios" data-envios role="status" hidden></div>
           ${campo('nota', 'Aclaraciones (opcional)', 'maxlength="500"')}
         </fieldset>
 
@@ -71,7 +81,7 @@ export function vistaComprar(contexto) {
               <li><span>${p.cantidad > 1 ? `${p.cantidad} × ` : ''}${esc(nombrePieza(p.producto, p.variante))}</span>
                   <span>${formatearPrecio(p.variante.precio * p.cantidad)}</span></li>`).join('')}
             <li><span>Envío</span><span data-envio></span></li>
-            <li class="compra__total"><span>Total</span><span>${formatearPrecio(total)}</span></li>
+            <li class="compra__total"><span>Total</span><span data-total>${formatearPrecio(total)}</span></li>
           </ul>
           <p class="compra__error" data-error role="alert" hidden></p>
           <button type="submit" class="boton boton--ancho" data-pagar>${PAGOS_SIMULADOS ? 'Pagar (simulado)' : 'Pagar con Mercado Pago'}</button>
@@ -85,15 +95,73 @@ export function vistaComprar(contexto) {
   const boton = contenedor.querySelector('[data-pagar]');
   const error = contenedor.querySelector('[data-error]');
 
-  function mostrarEntrega() {
+  /* Envío al resto del país: se cotiza solo cuando están los tres datos del destino */
+  let opciones = null; // null = sin calcular · [] = no se pudo (se coordina por email)
+  let elegida = null;
+  let pedidoDeCosto = 0; // si se cambia el destino mientras calcula, vale solo la última respuesta
+  let ultimoDestino = '';
+  const cajaEnvios = contenedor.querySelector('[data-envios]');
+
+  async function calcularEnvio(forzar = false) {
+    const campos = ['codigoPostal', 'localidad', 'provincia'].map((n) => formulario.elements[n]);
+    const [codigoPostal, localidad, provincia] = campos.map((c) => c.value.trim());
+    const destino = [codigoPostal, localidad, provincia].join('|').toLowerCase();
+    if (destino === ultimoDestino && !forzar) return;
+    ultimoDestino = destino;
+    opciones = null;
+    elegida = null;
+    const numero = ++pedidoDeCosto;
+    cajaEnvios.innerHTML = '';
+    mostrarTotal();
+    if (!codigoPostal || !localidad || !provincia || !campos[0].checkValidity()) return;
+    cajaEnvios.innerHTML = '<p class="compra__ayuda">Calculando el envío…</p>';
+    try {
+      const recibidas = await cotizarEnvio(piezas, { codigoPostal, localidad, provincia });
+      if (numero !== pedidoDeCosto || signal.aborted) return;
+      opciones = recibidas;
+      elegida = opciones[0] ?? null;
+      cajaEnvios.innerHTML = opciones.length
+        ? opciones.map((o, i) => `
+            <label class="compra__opcion">
+              <input type="radio" name="opcionEnvio" value="${i}" ${i === 0 ? 'checked' : ''} />
+              <span><strong>${esc(o.nombre)} · ${o.precio ? formatearPrecio(o.precio) : 'Gratis'}</strong>
+                <small>${o.precio ? esc(o.detalle) : 'En Tandil no pagás envío'}${o.llega ? `<br />Llega aprox. el ${formatoFecha.format(new Date(o.llega))}` : ''}</small></span>
+            </label>`).join('')
+        : '<p class="compra__ayuda">No pudimos calcular el costo para ese destino. Podés comprar igual: <strong>el envío no está incluido en el total</strong> y lo coordinamos por email.</p>';
+    } catch (e) {
+      if (numero !== pedidoDeCosto || signal.aborted) return;
+      cajaEnvios.innerHTML = `<p class="compra__error">${esc(e.message)}</p>
+        <button type="button" class="boton-enlace" data-recalcular>Calcular de nuevo</button>`;
+    }
+    mostrarTotal();
+  }
+  cajaEnvios.addEventListener('click', (evento) => {
+    if (evento.target.closest('[data-recalcular]')) calcularEnvio(true);
+  }, { signal });
+
+  function mostrarTotal() {
+    const entrega = formulario.elements.entrega.value;
+    const costo = entrega === 'envio' ? elegida?.precio ?? 0 : 0;
+    contenedor.querySelector('[data-envio]').textContent = entrega === 'retiro' ? 'Retiro'
+      : entrega === 'tandil' ? 'Gratis'
+        : opciones === null ? 'A calcular'
+          : !elegida ? 'A coordinar' : costo ? formatearPrecio(costo) : 'Gratis';
+    contenedor.querySelector('[data-total]').textContent = formatearPrecio(total + costo);
+  }
+
+  function mostrarEntrega(evento) {
+    if (evento?.target.name === 'opcionEnvio') elegida = opciones[Number(evento.target.value)];
     const entrega = formulario.elements.entrega.value;
     contenedor.querySelector('[data-direccion]').hidden = entrega === 'retiro';
-    contenedor.querySelector('[data-destino]').hidden = entrega !== 'coordinar';
+    contenedor.querySelector('[data-destino]').hidden = entrega !== 'envio';
+    cajaEnvios.hidden = entrega !== 'envio';
     formulario.elements.direccion.required = entrega !== 'retiro';
-    for (const nombre of ['localidad', 'provincia', 'codigoPostal']) {
-      formulario.elements[nombre].required = entrega === 'coordinar';
+    for (const nombre of ['localidad', 'provincia', 'codigoPostal', 'documento']) {
+      formulario.elements[nombre].required = entrega === 'envio';
+      formulario.elements[nombre].disabled = entrega !== 'envio';
     }
-    contenedor.querySelector('[data-envio]').textContent = { tandil: 'Gratis', retiro: 'Retiro', coordinar: 'A coordinar' }[entrega];
+    mostrarTotal();
+    if (entrega === 'envio') calcularEnvio();
   }
   formulario.addEventListener('change', mostrarEntrega, { signal });
   mostrarEntrega();
@@ -101,15 +169,22 @@ export function vistaComprar(contexto) {
   formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const datos = Object.fromEntries(new FormData(formulario));
+    const conEnvio = datos.entrega === 'envio';
+    if (conEnvio && opciones === null) {
+      error.textContent = 'Esperá a que se calcule el envío y elegí una opción.';
+      error.hidden = false;
+      return;
+    }
     const texto = boton.textContent;
     boton.disabled = true;
     boton.textContent = 'Preparando el pago…';
     error.hidden = true;
     try {
-      window.location.assign(await iniciarPago(piezas, datos));
+      window.location.assign(await iniciarPago(piezas, datos, conEnvio ? elegida : null));
     } catch (e) {
       error.textContent = e.message;
       error.hidden = false;
+      if (conEnvio) calcularEnvio(true); // por si cambió el costo
       boton.disabled = false;
       boton.textContent = texto;
     }

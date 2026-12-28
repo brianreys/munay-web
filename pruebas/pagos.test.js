@@ -6,7 +6,7 @@
 
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { armarOrden, atender, validarCompra } from '../supabase/functions/pagos/index.ts';
+import { armarOrden, atender, codigoPostalCorto, leerOpciones, validarCompra } from '../supabase/functions/pagos/index.ts';
 
 const WEB = 'https://munaypiezas.com.ar';
 const ENV = {
@@ -22,19 +22,30 @@ const pedidoBase = () => ({
   items: [{ producto_nombre: 'Collar', variante_nombre: 'Rosa', cantidad: 2, precio_unitario: 1250 }],
 });
 
+const DESTINO = { codigoPostal: 'C1425ABC', localidad: 'Palermo', provincia: 'Capital Federal' };
+const CON_ENVIO = { ...DATOS, ...DESTINO, entrega: 'envio', documento: '30.123.456' };
+const resultado = (code, precio, extra = {}) => ({
+  selectable: true, carrier: { id: 7, name: 'Correo X' }, service_type: { code, name: 'Entrega a domicilio' },
+  delivery_time: { estimated_delivery: '2027-01-08T00:00:00Z' }, amounts: { price_incl_tax: precio }, ...extra,
+});
+
 let pedido;
 let orden;
 let llamadas;
+let zipnova;
 
 beforeEach(() => {
   pedido = pedidoBase();
   orden = { id: 'ORD1', status: 'created', external_reference: CODIGO, checkout_url: 'https://mp.test/pagar', total_paid_amount: '2500.00' };
   llamadas = [];
+  zipnova = { results: { standard_delivery: resultado('standard_delivery', 7999.5) } };
   vi.stubGlobal('fetch', vi.fn(async (url, opciones = {}) => {
     const cuerpo = opciones.body ? JSON.parse(opciones.body) : undefined;
     llamadas.push({ url: String(url), metodo: opciones.method ?? 'GET', cuerpo });
     const dar = (datos, status = 200) => new Response(JSON.stringify(datos), { status });
     if (url.startsWith('https://api.mercadopago.com')) return orden.error ? dar({}, 500) : dar(orden);
+    if (url.includes('zipnova')) return zipnova ? dar(zipnova) : dar({}, 500);
+    if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
     if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
     return dar(null);
@@ -71,7 +82,7 @@ describe('crear', () => {
     expect((await enviar('crear', {}, 'https://otro.com')).status).toBe(403);
     expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: -1 }], datos: DATOS })).toThrow();
     expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, email: 'ana@' } })).toThrow(/email/);
-    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, entrega: 'coordinar' } })).toThrow(/localidad/);
+    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, entrega: 'envio' } })).toThrow(/localidad/);
   });
 
   it('no deja pagar de nuevo si el pago anterior ya se acreditó', async () => {
@@ -85,6 +96,55 @@ describe('crear', () => {
   it('el total de la orden es la suma de los ítems, con el envío', () => {
     const o = armarOrden({ ...pedidoBase(), envio: 300, total: 2800 }, WEB);
     expect(o.items.reduce((s, i) => s + Number(i.unit_price) * i.quantity, 0).toFixed(2)).toBe(o.total_amount);
+  });
+});
+
+describe('envíos', () => {
+  const ENV_Z = { ...ENV, ZIPNOVA_TOKEN: 't', ZIPNOVA_SECRET: 's', ZIPNOVA_CUENTA: '55' };
+  const pedir = (accion, cuerpo, env = ENV_Z) => atender(new Request(`https://base.test/pagos/${accion}`, {
+    method: 'POST', headers: { origin: WEB }, body: JSON.stringify({ items: [{ variante: VARIANTE, cantidad: 2 }], ...cuerpo }),
+  }), env);
+  const cotizar = async (destino, env) => (await (await pedir('cotizar', { destino }, env)).json()).opciones;
+
+  it('en Tandil es gratis, sin consultar a nadie', async () => {
+    expect(await cotizar({ ...DESTINO, codigoPostal: 'B7000XYZ' })).toMatchObject([{ precio: 0 }]);
+    expect(llamadas).toHaveLength(0);
+    expect(validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...CON_ENVIO, codigoPostal: '7000' } }).datos.entrega).toBe('tandil');
+  });
+
+  it('cotiza asegurando el valor real de las piezas', async () => {
+    expect(await cotizar(DESTINO)).toMatchObject([{ id: 'standard_delivery:7', precio: 8000 }]);
+    expect(llamo('zipnova')[0].cuerpo).toMatchObject({ account_id: 55, declared_value: 2500, destination: { zipcode: '1425' } });
+  });
+
+  it('si no responde o no está configurado, no ofrece opciones', async () => {
+    expect(await cotizar(DESTINO, ENV)).toEqual([]);
+    zipnova = null;
+    expect(await cotizar(DESTINO)).toEqual([]);
+  });
+
+  it('cobra lo que cotiza el servidor y rechaza un costo cambiado', async () => {
+    const mal = await pedir('crear', { datos: CON_ENVIO, envio: { id: 'standard_delivery:7', precio: 1 } });
+    expect(mal.status).toBe(409);
+    expect((await pedir('crear', { datos: CON_ENVIO })).status).toBe(409);
+    expect(llamo('crear_pedido')).toHaveLength(0);
+    await pedir('crear', { datos: CON_ENVIO, envio: { id: 'standard_delivery:7', precio: 8000 } });
+    expect(llamo('crear_pedido')[0].cuerpo.p_datos).toMatchObject({ entrega: 'envio', envio: 8000, documento: '30123456' });
+  });
+
+  it('sin cotización, el pedido queda a coordinar y no cobra envío', async () => {
+    await pedir('crear', { datos: CON_ENVIO }, ENV);
+    expect(llamo('crear_pedido')[0].cuerpo.p_datos).toMatchObject({ entrega: 'coordinar', envio: 0 });
+  });
+
+  it('separa las sucursales y descarta lo que no se puede elegir', () => {
+    const punto = (n) => ({ point_id: n, description: `Suc ${n}`, location: { city: 'Azul' } });
+    const o = leerOpciones({ results: {
+      pickup_point: resultado('pickup_point', 5000, { pickup_points: [punto(1), punto(2)] }),
+      standard_delivery: resultado('standard_delivery', 100, { selectable: false }),
+    } });
+    expect(o.map((x) => x.id)).toEqual(['pickup_point:7:1', 'pickup_point:7:2']);
+    expect(codigoPostalCorto('70')).toBe('');
   });
 });
 
