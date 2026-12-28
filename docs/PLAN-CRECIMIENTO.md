@@ -128,6 +128,8 @@ de ventas funcione.
 
 ### Fase 3 · Checkout: cobrar y enviar desde la web (semanas 6–12)
 
+Decisiones, opciones de envío y diseño del cobro: [CHECKOUT-Y-ENVIOS.md](CHECKOUT-Y-ENVIOS.md). **Los envíos en Tandil son gratis.**
+
 Se reemplaza la Etapa 3–4 del ROADMAP y se hace **en este orden**:
 
 1. **De "Mi consulta" a "Carrito":** ya existe la lista con cantidades. Se suman el cálculo del envío y el formulario de datos (nombre, DNI, dirección, teléfono, email).
