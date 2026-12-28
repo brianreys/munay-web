@@ -1,0 +1,124 @@
+/**
+ * Función `pagos` (supabase/functions/pagos): se simulan Mercado Pago y la
+ * base, y se comprueba que un pedido solo se confirme cuando corresponde.
+ * @vitest-environment node
+ */
+
+import { createHmac } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { armarOrden, atender, validarCompra } from '../supabase/functions/pagos/index.ts';
+
+const WEB = 'https://munaypiezas.com.ar';
+const ENV = {
+  SUPABASE_URL: 'https://base.test', SUPABASE_SERVICE_ROLE_KEY: 'servicio',
+  MP_ACCESS_TOKEN: 'token', MP_FIRMA_SECRETA: 'secreto', ORIGENES: `${WEB}, http://localhost:5173`,
+};
+const CODIGO = 'a'.repeat(64);
+const VARIANTE = '11111111-2222-3333-4444-555555555555';
+const DATOS = { nombre: 'Ana Prueba', email: 'ana@example.com', telefono: '249 400-0000', entrega: 'tandil', direccion: 'Calle 123' };
+const pedidoBase = () => ({
+  id: 'p1', numero: 1001, codigo: CODIGO, estado: 'pendiente', email: DATOS.email, telefono: DATOS.telefono, direccion: 'Calle 123',
+  entrega: 'tandil', envio: 0, total: 2500, mp_orden: 'ORD1', pagado_en: null,
+  items: [{ producto_nombre: 'Collar', variante_nombre: 'Rosa', cantidad: 2, precio_unitario: 1250 }],
+});
+
+let pedido;
+let orden;
+let llamadas;
+
+beforeEach(() => {
+  pedido = pedidoBase();
+  orden = { id: 'ORD1', status: 'created', external_reference: CODIGO, checkout_url: 'https://mp.test/pagar', total_paid_amount: '2500.00' };
+  llamadas = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, opciones = {}) => {
+    const cuerpo = opciones.body ? JSON.parse(opciones.body) : undefined;
+    llamadas.push({ url: String(url), metodo: opciones.method ?? 'GET', cuerpo });
+    const dar = (datos, status = 200) => new Response(JSON.stringify(datos), { status });
+    if (url.startsWith('https://api.mercadopago.com')) return orden.error ? dar({}, 500) : dar(orden);
+    if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
+    if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
+    return dar(null);
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const llamo = (parte) => llamadas.filter((l) => l.url.includes(parte));
+const enviar = (accion, cuerpo, origin = WEB) =>
+  atender(new Request(`https://base.test/functions/v1/pagos/${accion}`, {
+    method: 'POST', headers: { origin }, body: JSON.stringify(cuerpo),
+  }), ENV);
+const avisar = (id = 'ORD1', secreto = 'secreto') => {
+  const v1 = createHmac('sha256', secreto).update(`id:${id.toLowerCase()};request-id:r1;ts:123;`).digest('hex');
+  return atender(new Request(`https://base.test/functions/v1/pagos/aviso?data.id=${id}&type=order`, {
+    method: 'POST', headers: { 'x-signature': `ts=123,v1=${v1}`, 'x-request-id': 'r1' }, body: JSON.stringify({ data: { id } }),
+  }), ENV);
+};
+
+describe('crear', () => {
+  it('no manda a la base los precios que lleguen del navegador', async () => {
+    const r = await enviar('crear', { items: [{ variante: VARIANTE, cantidad: 2, precio: 1 }], datos: DATOS });
+    expect(await r.json()).toEqual({ codigo: CODIGO, numero: 1001, url: 'https://mp.test/pagar' });
+    expect(llamo('crear_pedido')[0].cuerpo.p_items).toEqual([{ variante: VARIANTE, cantidad: 2 }]);
+  });
+
+  it('devuelve las piezas si Mercado Pago falla', async () => {
+    orden.error = true;
+    expect((await enviar('crear', { items: [{ variante: VARIANTE, cantidad: 1 }], datos: DATOS })).status).toBe(502);
+    expect(llamo('liberar_pedido')).toHaveLength(1);
+  });
+
+  it('rechaza otros sitios y datos incompletos', async () => {
+    expect((await enviar('crear', {}, 'https://otro.com')).status).toBe(403);
+    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: -1 }], datos: DATOS })).toThrow();
+    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, email: 'ana@' } })).toThrow(/email/);
+    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, entrega: 'coordinar' } })).toThrow(/localidad/);
+  });
+
+  it('no deja pagar de nuevo si el pago anterior ya se acreditó', async () => {
+    Object.assign(orden, { status: 'processed', status_detail: 'accredited' });
+    const r = await enviar('crear', { items: [{ variante: VARIANTE, cantidad: 1 }], datos: DATOS, anterior: CODIGO });
+    expect(r.status).toBe(409);
+    expect(llamo('confirmar_pedido')).toHaveLength(1);
+    expect(llamo('crear_pedido')).toHaveLength(0);
+  });
+
+  it('el total de la orden es la suma de los ítems, con el envío', () => {
+    const o = armarOrden({ ...pedidoBase(), envio: 300, total: 2800 }, WEB);
+    expect(o.items.reduce((s, i) => s + Number(i.unit_price) * i.quantity, 0).toFixed(2)).toBe(o.total_amount);
+  });
+});
+
+describe('aviso de Mercado Pago', () => {
+  it('confirma solo si la orden está acreditada', async () => {
+    expect((await avisar()).status).toBe(200);
+    expect(llamo('confirmar_pedido')).toHaveLength(0);
+    Object.assign(orden, { status: 'processed', status_detail: 'accredited' });
+    await avisar();
+    expect(llamo('confirmar_pedido')[0].cuerpo).toEqual({ p_codigo: CODIGO, p_orden: 'ORD1', p_monto: 2500 });
+  });
+
+  it('rechaza una firma falsa sin consultar nada', async () => {
+    expect((await avisar('ORD1', 'otra')).status).toBe(401);
+    expect(llamadas).toHaveLength(0);
+  });
+
+  it('ignora órdenes ajenas y pide reintento si algo falla', async () => {
+    expect((await avisar('ORD9')).status).toBe(200);
+    orden.error = true;
+    expect((await avisar()).status).toBe(500);
+  });
+
+  it('suelta las piezas si el pago se rechazó', async () => {
+    orden.status = 'failed';
+    await avisar();
+    expect(llamo('liberar_pedido')[0].cuerpo.p_estado).toBe('cancelado');
+  });
+});
+
+describe('estado', () => {
+  it('no muestra los datos personales', async () => {
+    const texto = await (await enviar('estado', { codigo: CODIGO })).text();
+    expect(texto).toContain('Collar');
+    for (const dato of [DATOS.email, DATOS.telefono, DATOS.direccion]) expect(texto).not.toContain(dato);
+  });
+});

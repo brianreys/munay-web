@@ -1294,6 +1294,133 @@
   margin-top: 8px;
 }
 
+/* ----- Compra online: datos, resumen y página del pedido ----- */
+.compra {
+  max-width: 620px;
+}
+
+.compra__formulario,
+.compra__resumen,
+.compra__grupo {
+  display: grid;
+  gap: 16px;
+}
+
+.compra__formulario {
+  gap: 32px;
+}
+
+.compra__grupo {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.compra__grupo legend {
+  margin-bottom: 14px;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.compra__campo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+/* 16px: con menos, el iPhone agranda la página al tocar el campo */
+.compra__campo input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--color-beige-oscuro);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.compra__fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+}
+
+.compra [hidden] {
+  display: none;
+}
+
+.compra__opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.compra__opcion input {
+  flex: none;
+  margin-top: 4px;
+  accent-color: var(--color-chocolate);
+}
+
+.compra__opcion small {
+  display: block;
+  color: var(--color-texto-suave);
+}
+
+.compra__resumen {
+  text-align: center;
+}
+
+.compra__resumen ul {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--color-beige-oscuro);
+  list-style: none;
+}
+
+.compra__resumen li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.compra__resumen li span:last-child {
+  flex-shrink: 0;
+  max-width: 60%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.compra__resumen .compra__total {
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.compra__error {
+  color: var(--color-terracota);
+}
+
+.compra__simulador {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 16px;
+  border: 1px dashed var(--color-beige-oscuro);
+}
+
+.compra__simulador p {
+  flex-basis: 100%;
+}
+
 /* ----- Productos similares, debajo del detalle de un producto ----- */
 .similares {
   padding-bottom: var(--espacio-seccion);

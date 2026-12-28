@@ -18,9 +18,11 @@
 import { actualizarEncabezado } from './componentes/encabezado.js';
 import { vistaBusqueda } from './vistas/busqueda.js';
 import { vistaCatalogo } from './vistas/catalogo.js';
+import { vistaComprar } from './vistas/comprar.js';
 import { vistaConsulta } from './vistas/consulta.js';
 import { vistaInicio } from './vistas/inicio.js';
 import { vistaNoEncontrado } from './vistas/no-encontrado.js';
+import { vistaPedido } from './vistas/pedido.js';
 import { fotoPrincipalVisible, vistaProducto } from './vistas/producto.js';
 import { prefiereMenosMovimiento } from './utilidades/html.js';
 import { medirPagina } from './servicios/medicion.js';
@@ -49,6 +51,8 @@ const RUTAS = [
   { patron: /^contacto$/, vista: vistaInicio, ancla: 'contacto' },
   { patron: /^buscar\/(.+)$/, vista: vistaBusqueda },
   { patron: /^consulta$/, vista: vistaConsulta },
+  { patron: /^comprar$/, vista: vistaComprar },
+  { patron: new RegExp(`^pedido/${SEGMENTO}$`), vista: vistaPedido },
 ];
 
 /**

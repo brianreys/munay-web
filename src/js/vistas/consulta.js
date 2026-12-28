@@ -12,6 +12,7 @@ import {
   quitarDeConsulta,
   vaciarConsulta,
 } from '../servicios/consulta.js';
+import { PAGOS_ACTIVOS } from '../servicios/pagos.js';
 import { enlaceWhatsapp, rutaProducto } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
@@ -43,6 +44,7 @@ export function vistaConsulta({ contenedor, catalogo }) {
     const base = `${window.location.origin}${window.location.pathname}`;
     const mensaje = mensajeDeConsulta(piezas, base);
     const total = piezas.reduce((suma, p) => suma + p.variante.precio * p.cantidad, 0);
+    const comprar = PAGOS_ACTIVOS && piezas.some((p) => p.variante.enStock);
     const unidades = piezas.reduce((suma, p) => suma + p.cantidad, 0);
 
     contenedor.innerHTML = `
@@ -58,7 +60,8 @@ export function vistaConsulta({ contenedor, catalogo }) {
 
         <div class="consulta__envio">
           <p class="consulta__total">Total: <strong>${formatearPrecio(total)}</strong></p>
-          <a class="boton boton--ancho" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar data-medir-valor="${total}">
+          ${comprar ? '<a class="boton boton--ancho" href="#/comprar">Comprar online</a>' : ''}
+          <a class="boton boton--ancho${comprar ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener" data-enviar data-medir-valor="${total}">
             ${ICONOS.whatsapp}<span>Enviar consulta por WhatsApp</span>
           </a>
           <p class="detalle__nota" data-nota role="status" ${enviada ? '' : 'hidden'}>

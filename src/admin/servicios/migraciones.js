@@ -17,6 +17,7 @@ export const MIGRACIONES = [
   { numero: 10, archivo: '10-ventas-con-varios-productos.sql' },
   { numero: 11, archivo: '11-editar-ventas.sql' },
   { numero: 12, archivo: '12-movimientos-entre-medios.sql' },
+  { numero: 13, archivo: '13-pedidos-online.sql' },
 ];
 
 /**

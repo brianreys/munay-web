@@ -1,0 +1,4 @@
+# Mercado Pago llama a esta función sin sesión de Supabase: la seguridad la dan
+# la firma del aviso y la lista de orígenes (ver functions/pagos/index.ts).
+[functions.pagos]
+verify_jwt = false

@@ -1,6 +1,6 @@
 # Checkout y envíos · decisiones y diseño
 
-Estado al 28/12/2026: **diseño, todavía sin programar**. Es el detalle de la
+Estado al 28/12/2026: **base y pantallas programadas en dev; falta probarlas con Mercado Pago**. Es el detalle de la
 Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 
 ## 1. Decisiones
@@ -12,7 +12,7 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 | Info de compra | No se publica todavía | Decidido |
 | Agregador de envíos | Zipnova es el candidato | Munay consulta antes de decidir |
 | Envíos fuera de Tandil | Sin costo de integración ni abono mensual | Requisito |
-| Reserva de la pieza al pagar | 30 minutos | Propuesta |
+| Reserva de la pieza al pagar | 30 minutos para pagar, 40 de reserva | Programado |
 | Pago en efectivo (Rapipago, Pago Fácil) | No ofrecerlo al principio: se acredita tarde y la reserva vence antes | Propuesta |
 
 ## 2. Envíos
@@ -53,10 +53,10 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 ### Recorrido
 
 1. Carrito (sale de "Mi consulta") → datos de la clienta → entrega.
-2. La función `crear-pago` lee precios y stock de la base, calcula el envío,
+2. La función `pagos/crear` lee precios y stock de la base, calcula el envío,
    guarda el pedido, reserva las piezas y crea la orden en Mercado Pago.
 3. La clienta paga en Mercado Pago y vuelve a la web.
-4. La función `aviso-mercadopago` recibe el aviso, valida la firma, consulta la
+4. La función `pagos/aviso` recibe el aviso, valida la firma, consulta la
    orden y, si está pagada, confirma el pedido y registra la venta.
 5. El pedido aparece en la pestaña **Pedidos** del panel.
 
@@ -93,20 +93,43 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 - Aviso: evento "Order (Mercado Pago)", encabezado `x-signature`. Hay que responder
   200 o 201 en menos de 22 segundos.
 
-**A comprobar al programar:** el vencimiento mínimo permitido, el estado que toma
-una orden vencida, qué valor excluye el efectivo, si las direcciones de regreso
-aceptan `#` (la web lo usa en sus rutas), el armado exacto de la firma y el
-endpoint de devoluciones.
+- Firma del aviso: HMAC-SHA256 de `id:<data.id en minúsculas>;request-id:<x-request-id>;ts:<ts>;`.
+- Cancelar: `POST /v1/orders/{id}/cancel`. Devolver: `POST /v1/orders/{id}/refund` (hasta 180 días).
+- El regreso usa `/?pedido=CODIGO` (sin `#`) y la web lo pasa a `#/pedido/CODIGO`.
+
+**A comprobar en la prueba con Mercado Pago:** que acepte un vencimiento de 30
+minutos y los medios excluidos `ticket` y `atm`, que un pago rechazado se pueda
+reintentar, y que acepte `localhost` como dirección de regreso.
 
 ### Etapas
 
-1. **Base:** pedidos y reservas (migración 13), más las dos funciones.
-2. **Web:** carrito, datos, entrega (Tandil gratis, retiro o "a coordinar") y
-   pantallas de resultado.
-3. **Panel:** pestaña Pedidos (pagado → preparado → enviado → entregado).
-4. **Prueba completa** en un proyecto de Supabase aparte, con tarjetas de prueba.
-5. **Producción:** credenciales reales, una compra real chica y su devolución.
-6. **Envíos con cotización**, cuando esté elegido el proveedor.
+1. **Base:** migración 13 y función `pagos`. *Programado, sin probar con Mercado Pago.*
+2. **Web:** datos, entrega (Tandil gratis, retiro o a coordinar) y página del
+   pedido. *Programado; en dev el pago es simulado.*
+3. **Prueba completa** en un proyecto de Supabase aparte, con tarjetas de prueba.
+4. **Panel:** pestaña Pedidos (pagado → preparado → enviado → entregado).
+5. **Avisos:** email automático y WhatsApp (ver abajo).
+6. **Producción:** textos legales y botón de arrepentimiento, credenciales
+   reales, una compra real chica y su devolución.
+7. **Envíos con cotización**, cuando esté elegido el proveedor.
+
+### Avisos a la clienta
+
+- Email y WhatsApp, los dos. No hace falta cuenta ni contraseña para comprar.
+- WhatsApp empieza con un botón en el panel que abre el mensaje ya escrito (gratis).
+- Automático necesita la API de WhatsApp de Meta, que cobra por mensaje.
+
+### Puesta en marcha
+
+1. Supabase → SQL Editor: ejecutar `13-pedidos-online.sql`.
+2. Supabase → Edge Functions: crear la función `pagos` con el contenido de
+   `supabase/functions/pagos/index.ts` y **desactivar "Verify JWT"**.
+3. Edge Functions → Secrets: `MP_ACCESS_TOKEN`, `MP_FIRMA_SECRETA`, `ORIGENES`
+   (direcciones de la web separadas por coma, sin barra final) y, si se quiere
+   limitar las cuotas, `MP_CUOTAS`.
+4. Mercado Pago → Webhooks: `https://<proyecto>.supabase.co/functions/v1/pagos/aviso`,
+   evento "Order (Mercado Pago)".
+5. La compra aparece en la web solo si se compila con `VITE_PAGOS_ONLINE=si`.
 
 WhatsApp queda disponible en todo momento.
 

@@ -3,7 +3,7 @@
  * retomar y mandar su mensaje:
  *  - Ícono con la cantidad en el encabezado (solo si hay piezas).
  *  - Barra fija abajo "Tu consulta · N piezas · Ver y enviar" en todas las
- *    páginas menos la de la consulta misma.
+ *    páginas menos la de la consulta misma y las de la compra online.
  */
 
 import { cantidadEnConsulta, EVENTO_CONSULTA } from '../servicios/consulta.js';
@@ -17,7 +17,7 @@ export function iniciarAvisoConsulta() {
 
   function actualizar() {
     const cantidad = cantidadEnConsulta();
-    const enLaConsulta = window.location.hash.startsWith('#/consulta');
+    const enLaConsulta = /^#\/(consulta|comprar|pedido)/.test(window.location.hash);
     const piezas = `${cantidad} ${cantidad === 1 ? 'pieza' : 'piezas'}`;
 
     barra.hidden = !cantidad || enLaConsulta;
