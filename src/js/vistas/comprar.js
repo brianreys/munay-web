@@ -11,8 +11,8 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 
 const ENTREGAS = [
   { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis' },
-  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Coordinamos día y lugar por WhatsApp' },
-  { valor: 'coordinar', titulo: 'Envío al resto del país', detalle: 'El costo del envío no está incluido: lo coordinamos por WhatsApp' },
+  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Coordinamos día y lugar por email' },
+  { valor: 'coordinar', titulo: 'Envío al resto del país', detalle: 'El costo del envío no está incluido: lo coordinamos por email' },
 ];
 
 /** @type {import('../router.js').Vista} */
@@ -27,7 +27,7 @@ export function vistaComprar(contexto) {
     contenedor.innerHTML = `
       <section class="seccion contenedor vacio">
         <h1 class="seccion__titulo">No hay piezas para comprar</h1>
-        <p>Agregá a tu lista alguna pieza con stock y volvé a esta página.</p>
+        <p>Agregá al carrito alguna pieza con stock y volvé a esta página.</p>
         <a class="boton" href="#/productos">Ver productos</a>
       </section>`;
     return { titulo: 'Comprar · Munay', seccion: null };
@@ -46,10 +46,7 @@ export function vistaComprar(contexto) {
           ${campo('nombre', 'Nombre y apellido', 'required minlength="3" maxlength="100" autocomplete="name"')}
           ${campo('email', 'Email', 'type="email" required maxlength="128" autocomplete="email" inputmode="email"')}
           ${campo('telefono', 'Teléfono (con código de área)', 'type="tel" required maxlength="30" autocomplete="tel"')}
-          <label class="compra__opcion">
-            <input type="checkbox" name="avisarWhatsapp" checked />
-            <span>Quiero recibir las novedades de mi pedido por WhatsApp</span>
-          </label>
+          <p class="compra__ayuda">Te mandamos la confirmación y las novedades del pedido por email: revisá que esté bien escrito.</p>
         </fieldset>
 
         <fieldset class="compra__grupo">
@@ -79,7 +76,7 @@ export function vistaComprar(contexto) {
           <p class="compra__error" data-error role="alert" hidden></p>
           <button type="submit" class="boton boton--ancho" data-pagar>${PAGOS_SIMULADOS ? 'Pagar (simulado)' : 'Pagar con Mercado Pago'}</button>
           <p class="detalle__nota">Te apartamos las piezas mientras pagás. Tenés 30 minutos.</p>
-          <a class="boton-enlace" href="#/consulta">← Volver a mi lista</a>
+          <a class="boton-enlace" href="#/carrito">← Volver al carrito</a>
         </div>
       </form>
     </section>`;
@@ -104,7 +101,6 @@ export function vistaComprar(contexto) {
   formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const datos = Object.fromEntries(new FormData(formulario));
-    datos.avisarWhatsapp = formulario.elements.avisarWhatsapp.checked;
     const texto = boton.textContent;
     boton.disabled = true;
     boton.textContent = 'Preparando el pago…';

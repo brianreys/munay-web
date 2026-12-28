@@ -15,6 +15,9 @@ import { supabaseConfigurado } from './supabase-cliente.js';
 export const PAGOS_SIMULADOS = !supabaseConfigurado;
 export const PAGOS_ACTIVOS = PAGOS_SIMULADOS || import.meta.env.VITE_PAGOS_ONLINE === 'si';
 
+/** Con la compra encendida, la lista de consulta pasa a ser el carrito. */
+export const RUTA_LISTA = PAGOS_ACTIVOS ? '#/carrito' : '#/consulta';
+
 const CLAVE_PENDIENTE = 'munay-pedido-pendiente';
 const CLAVE_DEMO = 'munay-demo-pedidos';
 

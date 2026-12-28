@@ -50,7 +50,7 @@ const RUTAS = [
   { patron: /^sobre-munay$/, vista: vistaInicio, ancla: 'sobre-munay' },
   { patron: /^contacto$/, vista: vistaInicio, ancla: 'contacto' },
   { patron: /^buscar\/(.+)$/, vista: vistaBusqueda },
-  { patron: /^consulta$/, vista: vistaConsulta },
+  { patron: /^(?:consulta|carrito)$/, vista: vistaConsulta },
   { patron: /^comprar$/, vista: vistaComprar },
   { patron: new RegExp(`^pedido/${SEGMENTO}$`), vista: vistaPedido },
 ];

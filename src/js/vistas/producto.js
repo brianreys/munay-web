@@ -14,6 +14,9 @@
  *  - Agregar y seguir viendo: suma la pieza a la lista de consulta y vuelve
  *    al listado (con los filtros y la posición como estaban).
  *
+ * Con la compra online encendida hay un solo botón: "Agregar al carrito" (la
+ * persona se queda en la página) o, si no hay stock, "Consultar disponibilidad".
+ *
  * Debajo, "Productos similares": otros de la misma categoría.
  */
 
@@ -21,7 +24,8 @@ import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { tarjetaHtml } from '../componentes/tarjeta.js';
 import { abrirVisorDeFotos } from '../componentes/visor-fotos.js';
-import { agregarAConsulta, cantidadEnConsulta, estaEnConsulta } from '../servicios/consulta.js';
+import { agregarAConsulta, cambiarUnidades, cantidadEnConsulta, estaEnConsulta, unidadesEnConsulta } from '../servicios/consulta.js';
+import { PAGOS_ACTIVOS, RUTA_LISTA } from '../servicios/pagos.js';
 import { medirAgregadoAConsulta, medirCompartido, medirProductoVisto } from '../servicios/medicion.js';
 import { categoriaDeProducto, fotosDeVariante, productosSimilares } from '../servicios/catalogo.js';
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto, urlCompleta } from '../utilidades/enlaces.js';
@@ -93,7 +97,12 @@ export function vistaProducto(contexto) {
   }
   let fotos = [];
   let fotoActual = 0;
-  let cantidad = 1; // unidades elegidas (solo si hay más de una en stock)
+  let cantidad = unidadesIniciales(); // unidades elegidas (solo si hay más de una en stock)
+
+  /** Si la pieza ya está en el carrito, el selector arranca con esas unidades. */
+  function unidadesIniciales() {
+    return (PAGOS_ACTIVOS && unidadesEnConsulta(producto, variante)) || 1;
+  }
 
   function pintar() {
     cantidad = Math.min(cantidad, maximoUnidades(variante));
@@ -202,6 +211,7 @@ export function vistaProducto(contexto) {
     const paso = evento.target.closest('[data-cantidad-paso]');
     if (paso) {
       cantidad = Math.min(Math.max(cantidad + Number(paso.dataset.cantidadPaso), 1), maximoUnidades(variante));
+      if (PAGOS_ACTIVOS && estaEnConsulta(producto, variante)) cambiarUnidades(producto, variante, cantidad);
       actualizarCantidad();
       return;
     }
@@ -214,6 +224,10 @@ export function vistaProducto(contexto) {
     if (evento.target.closest('[data-agregar-consulta]')) {
       agregarAConsulta(producto, variante, cantidad);
       medirAgregadoAConsulta(producto, variante, cantidad);
+      if (PAGOS_ACTIVOS) {
+        actualizarBotones(evento.target.closest('[data-barra-producto]') ? barra : info);
+        return;
+      }
       // Vuelve al listado del que se vino (el router restaura filtros y posición).
       if (anterior && !anterior.startsWith('#/producto/') && !anterior.startsWith('#/consulta')) history.back();
       else window.location.hash = '#/productos';
@@ -221,7 +235,7 @@ export function vistaProducto(contexto) {
     }
     // WhatsApp con piezas ya juntadas: se suma esta y se va a la lista.
     // Si la lista está vacía, el enlace abre WhatsApp con esta pieza sola.
-    if (evento.target.closest('[data-whatsapp-pieza]') && cantidadEnConsulta() > 0) {
+    if (evento.target.closest('[data-whatsapp-pieza]') && !PAGOS_ACTIVOS && cantidadEnConsulta() > 0) {
       evento.preventDefault();
       agregarAConsulta(producto, variante, cantidad);
       medirAgregadoAConsulta(producto, variante, cantidad);
@@ -232,7 +246,7 @@ export function vistaProducto(contexto) {
     const botonVariante = evento.target.closest('[data-variante]');
     if (botonVariante) {
       variante = producto.variantes.find((v) => v.id === botonVariante.dataset.variante);
-      cantidad = 1;
+      cantidad = unidadesIniciales();
       medirProductoVisto(producto, variante);
       // replaceState cambia la URL sin recargar la vista (y sin sumar al historial).
       history.replaceState(history.state, '', rutaProducto(producto, variante));
@@ -245,6 +259,13 @@ export function vistaProducto(contexto) {
     if (miniatura) mostrarFoto(Number(miniatura.dataset.miniatura));
 
   }, { signal });
+
+  /** Después de agregar: los botones pasan a "Ver mi carrito" sin redibujar las fotos. */
+  function actualizarBotones(conFoco) {
+    info.querySelector('[data-acciones]').innerHTML = botonCarritoHtml(producto, variante);
+    barra.innerHTML = barraProductoHtml(producto, variante, cantidad);
+    conFoco.querySelector('[data-ver-carrito]')?.focus({ preventScroll: true });
+  }
 
   /** Cambia las unidades sin volver a dibujar todo (no salta la foto ni el foco). */
   function actualizarCantidad() {
@@ -384,11 +405,20 @@ function botonWhatsappHtml(producto, variante, clases = 'boton boton--ancho', te
     </a>`;
 }
 
+/** Con la compra encendida: agregar al carrito, o ir a verlo si la pieza ya está. */
+function botonCarritoHtml(producto, variante, clases = 'boton boton--ancho', textos = ['Agregar al carrito', 'Ver mi carrito']) {
+  return estaEnConsulta(producto, variante)
+    ? `<a class="${clases}" href="${RUTA_LISTA}" data-ver-carrito>${ICONOS.bolsa}<span>${textos[1]}</span></a>`
+    : `<button type="button" class="${clases}" data-agregar-consulta>${ICONOS.carrito}<span>${textos[0]}</span></button>`;
+}
+
 /** Barra fija abajo (celular), cuando los botones quedan fuera de la pantalla. */
 function barraProductoHtml(producto, variante, cantidad) {
   return `
     <p class="barra-producto__precio">${formatearPrecio(variante.precio)}</p>
-    ${botonWhatsappHtml(producto, variante, 'boton barra-producto__boton', 'Consultar', cantidad)}`;
+    ${PAGOS_ACTIVOS && variante.enStock
+      ? botonCarritoHtml(producto, variante, 'boton barra-producto__boton', ['Agregar', 'Ver carrito'])
+      : botonWhatsappHtml(producto, variante, 'boton barra-producto__boton', 'Consultar', cantidad)}`;
 }
 
 /** Hasta cuántas unidades se pueden pedir: las contadas en stock (si no se cuentan, 1). */
@@ -518,14 +548,17 @@ function infoHtml(producto, variante, cantidad = 1) {
     ${selector}
     ${cantidadHtml(variante, cantidad)}
 
-    <div class="detalle__acciones" data-acciones>
+    <div class="detalle__acciones${PAGOS_ACTIVOS ? ' detalle__acciones--uno' : ''}" data-acciones>
+      ${PAGOS_ACTIVOS ? (variante.enStock
+        ? botonCarritoHtml(producto, variante)
+        : botonWhatsappHtml(producto, variante, 'boton boton--ancho', 'Consultar disponibilidad', cantidad)) : `
       ${enLista
         ? '<a class="boton boton--ancho" href="#/consulta">Ver mi consulta</a>'
         : `<button type="button" class="boton boton--ancho" data-agregar-consulta>
              ${ICONOS.carrito}<span>Agregar a mi consulta</span>
            </button>`}
       ${botonWhatsappHtml(producto, variante, 'boton boton--contorno boton--ancho',
-        variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad', cantidad)}
+        variante.enStock ? 'Consultar por WhatsApp' : 'Consultar disponibilidad', cantidad)}`}
     </div>
 
     <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>

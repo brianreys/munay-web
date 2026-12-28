@@ -15,6 +15,7 @@
  * y el atributo `hidden`, así también son accesibles por teclado.
  */
 
+import { RUTA_LISTA } from '../servicios/pagos.js';
 import { SITIO } from '../../config.js';
 import { categoriasPrincipales, subcategorias } from '../servicios/catalogo.js';
 import { rutaCategoria } from '../utilidades/enlaces.js';
@@ -45,7 +46,7 @@ export function renderEncabezado(elemento, catalogo) {
 
       <div class="encabezado__iconos">
         <button type="button" class="encabezado__social encabezado__buscar" data-abrir-busqueda aria-label="Buscar productos">${ICONOS.lupa}</button>
-        <a href="#/consulta" class="encabezado__social encabezado__consulta" data-enlace-consulta hidden>
+        <a href="${RUTA_LISTA}" class="encabezado__social encabezado__consulta" data-enlace-consulta hidden>
           ${ICONOS.bolsa}<span class="encabezado__contador" data-contador-consulta>0</span>
         </a>
         <a href="${SITIO.instagram.url}" class="encabezado__social" target="_blank" rel="noopener"

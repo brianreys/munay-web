@@ -108,16 +108,15 @@ reintentar, y que acepte `localhost` como dirección de regreso.
    pedido. *Programado; en dev el pago es simulado.*
 3. **Prueba completa** en un proyecto de Supabase aparte, con tarjetas de prueba.
 4. **Panel:** pestaña Pedidos (pagado → preparado → enviado → entregado).
-5. **Avisos:** email automático y WhatsApp (ver abajo).
+5. **Avisos:** email automático (ver abajo).
 6. **Producción:** textos legales y botón de arrepentimiento, credenciales
    reales, una compra real chica y su devolución.
 7. **Envíos con cotización**, cuando esté elegido el proveedor.
 
 ### Avisos a la clienta
 
-- Email y WhatsApp, los dos. No hace falta cuenta ni contraseña para comprar.
-- WhatsApp empieza con un botón en el panel que abre el mensaje ya escrito (gratis).
-- Automático necesita la API de WhatsApp de Meta, que cobra por mensaje.
+- Solo por email. No hace falta cuenta ni contraseña para comprar.
+- WhatsApp se descartó: para que sea automático hay que pagar la API de Meta.
 
 ### Puesta en marcha
 
@@ -131,7 +130,8 @@ reintentar, y que acepte `localhost` como dirección de regreso.
    evento "Order (Mercado Pago)".
 5. La compra aparece en la web solo si se compila con `VITE_PAGOS_ONLINE=si`.
 
-WhatsApp queda disponible en todo momento.
+Con la compra encendida, el producto tiene un solo botón, "Agregar al carrito".
+Sin stock, queda "Consultar disponibilidad" por WhatsApp.
 
 ### Qué falta de parte de Munay
 

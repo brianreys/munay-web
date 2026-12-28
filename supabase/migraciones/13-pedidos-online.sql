@@ -31,7 +31,6 @@ create table if not exists public.pedidos (
   nombre           text not null,
   email            text not null,
   telefono         text not null,
-  avisar_whatsapp  boolean not null default false,
   entrega          text not null check (entrega in ('tandil', 'retiro', 'coordinar')),
   direccion        text not null default '',
   localidad        text not null default '',
@@ -160,10 +159,10 @@ begin
     raise exception 'Tenés varios pedidos sin pagar. Esperá unos minutos y probá de nuevo.' using errcode = 'P0001';
   end if;
 
-  insert into public.pedidos (id, nombre, email, telefono, avisar_whatsapp, entrega, direccion, localidad,
+  insert into public.pedidos (id, nombre, email, telefono, entrega, direccion, localidad,
                               provincia, codigo_postal, nota, subtotal, total, reserva_hasta, origen)
   values (v_id, trim(p_datos ->> 'nombre'), v_email, trim(p_datos ->> 'telefono'),
-          coalesce((p_datos ->> 'avisarWhatsapp')::boolean, false), v_entrega,
+          v_entrega,
           coalesce(p_datos ->> 'direccion', ''), coalesce(p_datos ->> 'localidad', ''),
           coalesce(p_datos ->> 'provincia', ''), coalesce(p_datos ->> 'codigoPostal', ''),
           coalesce(p_datos ->> 'nota', ''), 0, 1, now() + make_interval(mins => p_minutos), coalesce(p_origen, ''));

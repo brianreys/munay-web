@@ -82,7 +82,6 @@ export function validarCompra(cuerpo: any) {
     nombre: texto(c.nombre, 100),
     email: texto(c.email, 128),
     telefono: texto(c.telefono, 30),
-    avisarWhatsapp: c.avisarWhatsapp === true,
     entrega: texto(c.entrega, 20),
     direccion: texto(c.direccion, 200),
     localidad: texto(c.localidad, 80),

@@ -88,7 +88,7 @@ export function vistaPedido(contexto) {
             <li><span>Entrega</span><span>${ENTREGAS[pedido.entrega] ?? ''}${pedido.envio ? ` · ${formatearPrecio(pedido.envio)}` : ''}</span></li>
             <li class="compra__total"><span>Total</span><span>${formatearPrecio(pedido.total)}</span></li>
           </ul>
-          ${sinPagar ? '<a class="boton boton--ancho" href="#/consulta">Volver a mi lista</a>' : ''}
+          ${sinPagar ? '<a class="boton boton--ancho" href="#/carrito">Volver al carrito</a>' : ''}
           <a class="boton boton--ancho${sinPagar ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
             ${ICONOS.whatsapp}<span>Escribir por este pedido</span>
           </a>

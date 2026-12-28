@@ -67,6 +67,17 @@ export function unidadesPedidas(item, variante) {
   return variante?.enStock && variante.cantidad > 1 ? Math.min(pedidas, variante.cantidad) : 1;
 }
 
+/** Unidades de una pieza que ya está en la lista (null = no está). */
+export function unidadesEnConsulta(producto, variante) {
+  const item = actual().find((i) => mismo(i, producto, variante));
+  return item ? unidadesPedidas(item, variante) : null;
+}
+
+/** Cambia las unidades de una pieza que ya está en la lista. */
+export function cambiarUnidades(producto, variante, cantidad) {
+  guardar(actual().map((i) => (mismo(i, producto, variante) ? { ...i, cantidad } : i)));
+}
+
 export function quitarDeConsulta(slug, varianteId) {
   guardar(actual().filter((i) => !(i.slug === slug && i.varianteId === varianteId)));
 }

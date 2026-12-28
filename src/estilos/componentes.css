@@ -906,6 +906,11 @@
   }
 }
 
+/* Un solo botón (compra online): ocupa todo el renglón */
+.detalle__acciones--uno {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .detalle__nota {
   font-size: 0.8rem;
   color: var(--color-texto-suave);
@@ -1369,6 +1374,12 @@
 .compra__opcion small {
   display: block;
   color: var(--color-texto-suave);
+}
+
+/* Mismo color que las aclaraciones de la entrega */
+.compra__ayuda {
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
 }
 
 .compra__resumen {
