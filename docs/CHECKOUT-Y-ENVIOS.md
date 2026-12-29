@@ -64,6 +64,27 @@ de cada tipo, que fue siempre Correo Argentino:
 
 Para probar en la compu: `npx vite --mode pruebas` (usa `.env.pruebas.local`, que no se sube).
 
+### Andreani (tabla de precios)
+
+La cuenta pyme no ofrece credenciales para una web propia (solo WooCommerce y
+Tiendanube). Mientras Andreani responde, se usa una tabla en la función `pagos`
+(`ANDREANI`) con los precios finales del cotizador del 28/12/2026, desde Tandil:
+
+| Destino de la sucursal | Sucursal | Domicilio | Comprobado en |
+|---|---|---|---|
+| Buenos Aires, CABA y Córdoba | $11.387 | $14.703 | Olavarría, CABA (también 1 kg), Córdoba |
+| Río Negro | $12.493 | $16.028 | Bariloche |
+| Resto del país | $12.526 | $16.805 | Salta y Ushuaia |
+
+- Las provincias sin comprobar usan el precio más alto, para no cobrar de menos.
+- Las sucursales salen solas de la lista pública de Andreani: la que atiende el
+  código postal y hasta dos más a menos de 15 km. Si no hay cobertura, no se ofrece.
+- No muestra fecha de llegada: el cotizador no la dio.
+- El envío se carga y se paga a mano en andreani.com.
+- **Si Andreani aumenta, hay que actualizar la tabla** o la diferencia la paga Munay.
+- Para reemplazarla por precios automáticos (`GET apis.andreani.com/v1/tarifas`)
+  hacen falta número de cliente y de contrato; para crear envíos, usuario y contraseña de API.
+
 ### Paquete estándar
 
 - 20 × 15 × 5 cm y 300 g para todo el pedido. Falta confirmarlo con el embalaje real

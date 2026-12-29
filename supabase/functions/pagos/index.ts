@@ -14,7 +14,7 @@
  *   MP_CUOTAS          opcional: máximo de cuotas (1 a 36)
  *   ZIPNOVA_TOKEN, ZIPNOVA_SECRET, ZIPNOVA_CUENTA   para cotizar envíos (y
  *                      ZIPNOVA_ORIGEN, opcional: id del domicilio de despacho).
- *                      Sin ellos, el envío queda "a coordinar".
+ *                      Sin ellos, se ofrece solo Andreani.
  * SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase.
  *
  * Reglas: los precios salen de la base, nunca del navegador; y un pedido solo
@@ -215,7 +215,7 @@ async function soltar(ped: any, env: Entorno): Promise<boolean> {
   return true;
 }
 
-/* ----- Envíos (Zipnova) -------------------------------------------------------- */
+/* ----- Envíos (Andreani y Zipnova) ---------------------------------------------- */
 
 const CP_TANDIL = '7000';
 /** Embalaje estándar: cm y gramos. Confirmar con el paquete real. */
@@ -224,8 +224,20 @@ const PAQUETE = { length: 20, width: 15, height: 5, weight: 300 };
 export type Opcion = { id: string; nombre: string; detalle: string; precio: number; llega: string | null };
 
 /**
- * Opciones de envío para un destino. Si no hay servicio de cotización o no
- * responde, devuelve una lista vacía: la web ofrece coordinarlo por email.
+ * Precios finales de Andreani desde Tandil, según la provincia de destino.
+ * Sacados a mano del cotizador (pymes.andreani.com/cotizador) el 28/12/2026 con
+ * el paquete estándar; hasta 1 kg cuesta igual. Si Andreani aumenta, se cambian acá.
+ */
+const ANDREANI = [
+  { provincias: ['Buenos Aires', 'Cordoba'], sucursal: 11_387, domicilio: 14_703 }, // CABA figura como Buenos Aires
+  { provincias: ['Rio Negro'], sucursal: 12_493, domicilio: 16_028 },
+];
+/** Provincias sin confirmar: el precio más alto que vimos (Salta y Ushuaia), para no cobrar de menos. */
+const ANDREANI_RESTO = { sucursal: 12_526, domicilio: 16_805 };
+
+/**
+ * Opciones de envío para un destino, de la más barata a la más cara. Si ningún
+ * correo responde, la lista queda vacía: la web ofrece coordinarlo por email.
  */
 async function cotizar(cuerpo: any, env: Entorno): Promise<{ opciones: Opcion[] }> {
   const items = validarItems(cuerpo);
@@ -239,8 +251,56 @@ async function cotizar(cuerpo: any, env: Entorno): Promise<{ opciones: Opcion[] 
   if (destino.zipcode === CP_TANDIL) {
     return { opciones: [{ id: 'tandil', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }] };
   }
-  if (!env.ZIPNOVA_TOKEN || !env.ZIPNOVA_SECRET || !env.ZIPNOVA_CUENTA) return { opciones: [] };
+  const listas = await Promise.all([cotizarAndreani(destino.zipcode), cotizarZipnova(items, destino, env)]);
+  return { opciones: listas.flat().sort((a, b) => a.precio - b.precio) };
+}
 
+/** Precio de la tabla y sucursales de la lista pública de Andreani (no pide credenciales). */
+async function cotizarAndreani(codigoPostal: string): Promise<Opcion[]> {
+  try {
+    const respuesta = await fetch('https://apis.andreani.com/v2/sucursales?canal=B2C', { signal: AbortSignal.timeout(6_000) });
+    if (!respuesta.ok) throw new Error(`Andreani ${respuesta.status}`);
+    return opcionesAndreani(await respuesta.json(), codigoPostal);
+  } catch (error) {
+    console.error('andreani:', error);
+    return [];
+  }
+}
+
+/** La sucursal que atiende el código postal y hasta dos más a menos de 15 km. */
+export function opcionesAndreani(sucursales: any[] | null, codigoPostal: string): Opcion[] {
+  const abiertas = (sucursales ?? []).filter((s) =>
+    s.datosAdicionales?.entregaEnvios && s.direccion?.calle && s.direccion?.localidad && !/in house/i.test(s.descripcion));
+  const asignada = abiertas.find((s) => s.codigosPostalesAtendidos?.includes(codigoPostal));
+  if (!asignada) return []; // Andreani no informa cobertura para ese código postal
+
+  const km = (s: any) => {
+    if (s === asignada) return 0;
+    const [a, b] = [asignada, s].map((x) => [Number(x.coordenadas?.latitud), Number(x.coordenadas?.longitud)]);
+    if (![...a, ...b].every((n) => n)) return Infinity;
+    return Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos((a[0] * Math.PI) / 180)) * 111;
+  };
+  const provincia = asignada.direccion.provincia;
+  const { sucursal, domicilio } = ANDREANI.find((z) => z.provincias.includes(provincia)) ?? ANDREANI_RESTO;
+  const direccion = (s: any) => [s.direccion.calle.trim(), s.direccion.numero !== '0' && s.direccion.numero].filter(Boolean).join(' ');
+  const cercanas = abiertas.map((s) => ({ s, km: km(s) })).filter((x) => x.km < 15).sort((a, b) => a.km - b.km)
+    // La lista de Andreani repite algunas direcciones
+    .filter((x, i, todas) => todas.findIndex((y) => direccion(y.s) === direccion(x.s)) === i)
+    .slice(0, 3);
+  return [
+    ...cercanas.map(({ s }) => ({
+      id: `andreani:sucursal:${s.id}`,
+      nombre: 'Retiro en sucursal',
+      detalle: ['Andreani', direccion(s), s.direccion.localidad].join(' · '),
+      precio: sucursal,
+      llega: null,
+    })),
+    { id: 'andreani:domicilio', nombre: 'Entrega a domicilio', detalle: 'Andreani', precio: domicilio, llega: null },
+  ];
+}
+
+async function cotizarZipnova(items: { variante: string; cantidad: number }[], destino: Record<string, string>, env: Entorno): Promise<Opcion[]> {
+  if (!env.ZIPNOVA_TOKEN || !env.ZIPNOVA_SECRET || !env.ZIPNOVA_CUENTA) return [];
   try {
     // El seguro se calcula sobre el valor real de las piezas
     const filas = await base(`variantes?id=in.(${items.map((i) => i.variante).join(',')})&select=id,precio`, env);
@@ -271,10 +331,10 @@ async function cotizar(cuerpo: any, env: Entorno): Promise<{ opciones: Opcion[] 
     console.log('zipnova:', JSON.stringify((cotizacion.all_results ?? []).map((r: any) => [
       r.carrier?.name, r.service_type?.code, r.logistic_type, r.amounts?.price_incl_tax, r.selectable ? 'ok' : r.impediments,
     ])));
-    return { opciones: leerOpciones(cotizacion) };
+    return leerOpciones(cotizacion);
   } catch (error) {
-    console.error('cotizar:', error);
-    return { opciones: [] };
+    console.error('zipnova:', error);
+    return [];
   }
 }
 

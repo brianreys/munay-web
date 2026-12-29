@@ -6,7 +6,7 @@
 
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { armarOrden, atender, codigoPostalCorto, leerOpciones, validarCompra } from '../supabase/functions/pagos/index.ts';
+import { armarOrden, atender, codigoPostalCorto, leerOpciones, opcionesAndreani, validarCompra } from '../supabase/functions/pagos/index.ts';
 
 const WEB = 'https://munaypiezas.com.ar';
 const ENV = {
@@ -33,11 +33,13 @@ let pedido;
 let orden;
 let llamadas;
 let zipnova;
+let andreani;
 
 beforeEach(() => {
   pedido = pedidoBase();
   orden = { id: 'ORD1', status: 'created', external_reference: CODIGO, checkout_url: 'https://mp.test/pagar', total_paid_amount: '2500.00' };
   llamadas = [];
+  andreani = null;
   zipnova = { all_results: [resultado('standard_delivery', 7999.5)] };
   vi.stubGlobal('fetch', vi.fn(async (url, opciones = {}) => {
     const cuerpo = opciones.body ? JSON.parse(opciones.body) : undefined;
@@ -45,6 +47,7 @@ beforeEach(() => {
     const dar = (datos, status = 200) => new Response(JSON.stringify(datos), { status });
     if (url.startsWith('https://api.mercadopago.com')) return orden.error ? dar({}, 500) : dar(orden);
     if (url.includes('zipnova')) return zipnova ? dar(zipnova) : dar({}, 500);
+    if (url.includes('andreani')) return dar(andreani);
     if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
     if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
@@ -135,6 +138,39 @@ describe('envíos', () => {
   it('sin cotización, el pedido queda a coordinar y no cobra envío', async () => {
     await pedir('crear', { datos: CON_ENVIO }, ENV);
     expect(llamo('crear_pedido')[0].cuerpo.p_datos).toMatchObject({ entrega: 'coordinar', envio: 0 });
+  });
+
+  const sucursal = (id, provincia, lat, extra = {}) => ({
+    id, descripcion: `SUC ${id}`, direccion: { calle: 'Mitre ', numero: String(id), localidad: 'Centro', provincia },
+    coordenadas: { latitud: lat, longitud: '-60' }, datosAdicionales: { entregaEnvios: true }, codigosPostalesAtendidos: [], ...extra,
+  });
+
+  it('Andreani: precio por provincia y sucursales cercanas', () => {
+    const lista = [
+      sucursal(3, 'Buenos Aires', '-34.05'),
+      sucursal(1, 'Buenos Aires', '-34', { codigosPostalesAtendidos: ['1425'] }),
+      { ...sucursal(3, 'Buenos Aires', '-34.06'), id: 8 }, // misma dirección que la 3
+      sucursal(4, 'Buenos Aires', '-36'), // lejos
+      sucursal(5, 'Buenos Aires', ''), // sin ubicación
+      sucursal(6, 'Buenos Aires', '-34', { datosAdicionales: { entregaEnvios: false } }),
+      sucursal(7, 'Salta', '-24', { codigosPostalesAtendidos: ['4400'] }),
+    ];
+    const o = opcionesAndreani(lista, '1425');
+    expect(o.map((x) => [x.id, x.precio])).toEqual([
+      ['andreani:sucursal:1', 11387], ['andreani:sucursal:3', 11387], ['andreani:domicilio', 14703],
+    ]);
+    expect(o[0].detalle).toBe('Andreani · Mitre 1 · Centro');
+    expect(opcionesAndreani(lista, '4400').at(-1).precio).toBe(16805);
+    expect(opcionesAndreani(lista, '9999')).toEqual([]);
+  });
+
+  it('junta los dos correos, y si uno falla queda el otro', async () => {
+    andreani = [sucursal(1, 'Buenos Aires', '-34', { codigosPostalesAtendidos: ['1425'] })];
+    expect((await cotizar(DESTINO)).map((x) => x.id)).toEqual(['standard_delivery:7', 'andreani:sucursal:1', 'andreani:domicilio']);
+    zipnova = null;
+    expect((await cotizar(DESTINO)).map((x) => x.id)).toEqual(['andreani:sucursal:1', 'andreani:domicilio']);
+    await pedir('crear', { datos: CON_ENVIO, envio: { id: 'andreani:domicilio', precio: 14703 } });
+    expect(llamo('crear_pedido')[0].cuerpo.p_datos).toMatchObject({ envio: 14703, envioOpcion: { detalle: 'Andreani' } });
   });
 
   it('muestra todos los correos, sin repetir el mismo servicio', () => {
