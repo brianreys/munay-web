@@ -293,6 +293,9 @@ describe('emails', () => {
     await enviar('estado', { codigo: CODIGO }, WEB, CON_EMAIL);
     expect(mandados().sort()).toEqual([[DATOS.email, 'Recibimos tu compra · Pedido #1001'], ['munay@munay.test', 'Nueva venta · Pedido #1001 · $2.500']]);
     expect(llamo('resend')[0].cuerpo.html).toContain(`${WEB}/?pedido=${CODIGO}`);
+    const [clienta, munay] = [DATOS.email, 'munay@munay.test'].map((para) => llamo('resend').find((l) => l.cuerpo.to[0] === para).cuerpo.html);
+    expect(clienta).toContain('https://wa.me/5492266525892');
+    expect(munay).not.toContain('wa.me');
   });
 
   it('sin configurar no manda nada, y si falla el pedido sigue y se puede reintentar', async () => {

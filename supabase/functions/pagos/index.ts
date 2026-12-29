@@ -668,22 +668,26 @@ export function textoAviso(ped: any): { asunto: string; titulo: string; texto: s
       texto: `Recibimos tu pago. ${sigue[ped.entrega] ?? 'Estamos preparando tu pedido. Te avisamos por email cuando lo despachemos.'}` };
   }
   if (ped.estado === 'preparado' && ped.entrega === 'retiro') {
-    return { asunto: `Listo para retirar · ${n}`, titulo: 'Tu pedido está listo', texto: 'Ya podés retirarlo en Tandil. Respondé este email y coordinamos el día y el lugar.' };
+    return { asunto: `Listo para retirar · ${n}`, titulo: 'Tu pedido está listo', texto: 'Ya podés retirarlo en Tandil. Escribinos y coordinamos el día y el lugar.' };
   }
   if (ped.estado === 'enviado') {
     return { asunto: `En camino · ${n}`, titulo: 'Tu pedido está en camino',
       texto: sucursal ? 'Ya lo despachamos. Cuando llegue a la sucursal, retiralo con tu DNI.' : 'Ya lo despachamos.' };
   }
   if (ped.estado === 'entregado') {
-    return { asunto: `Entregado · ${n}`, titulo: 'Tu pedido fue entregado', texto: '¡Que lo disfrutes! Si algo no está bien, respondé este email y lo resolvemos.' };
+    return { asunto: `Entregado · ${n}`, titulo: 'Tu pedido fue entregado', texto: '¡Que lo disfrutes! Si algo no está bien, escribinos y lo resolvemos.' };
   }
   return null;
 }
 
 const direccionWeb = (env: Entorno) => (env.WEB || (env.ORIGENES ?? '').split(',')[0]).trim().replace(/\/$/, '');
 
+/** Pie de los emails a la clienta. El número es el mismo que el de la web (src/config.js). */
+const CONTACTO = `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">¿Alguna duda? Escribinos:<br>
+  WhatsApp <a href="https://wa.me/5492266525892" style="color:#93341d">2266-525892</a> · <a href="mailto:munaypiezas@gmail.com" style="color:#93341d">munaypiezas@gmail.com</a></p>`;
+
 /** Email con el detalle del pedido. Los estilos van en cada etiqueta: muchos correos ignoran las hojas de estilo. */
-export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: string; boton: string; link: string; pie?: string }) {
+export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: string; boton: string; link: string; contacto?: boolean }) {
   const fila = (a: string, b: string, fuerte = false) => `<tr>
     <td style="padding:10px 0;border-bottom:1px solid #e4ccbf;${fuerte ? 'font-weight:bold' : ''}">${a}</td>
     <td style="padding:10px 0 10px 16px;border-bottom:1px solid #e4ccbf;text-align:right;${fuerte ? 'font-weight:bold' : ''}">${b}</td></tr>`;
@@ -706,7 +710,7 @@ export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: 
   </table>
   ${donde && ped.entrega !== 'retiro' ? `<p style="margin:20px 0 0;font-size:14px"><strong>${sucursalDe(ped) ? 'Sucursal' : 'Entrega'}:</strong> ${escapar(donde)}</p>` : ''}
   <p style="margin:28px 0 0;text-align:center"><a href="${escapar(c.link)}" style="display:inline-block;padding:14px 28px;background:#63382c;color:#e4ccbf;text-decoration:none">${escapar(c.boton)}</a></p>
-  ${c.pie ? `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">${escapar(c.pie)}</p>` : ''}
+  ${c.contacto ? CONTACTO : ''}
 </td></tr></table></body></html>`;
 }
 
@@ -742,7 +746,7 @@ function mandarAClienta(ped: any, env: Entorno) {
   const t = textoAviso(ped);
   if (!t) throw new ErrorVisible('Ese estado no tiene un email para mandar.');
   return mandarEmail(ped.email, t.asunto, htmlEmail(ped, {
-    ...t, boton: 'Ver mi pedido', link: `${direccionWeb(env)}/?pedido=${ped.codigo}`, pie: '¿Alguna duda? Respondé este email.',
+    ...t, boton: 'Ver mi pedido', link: `${direccionWeb(env)}/?pedido=${ped.codigo}`, contacto: true,
   }), env.EMAIL_AVISOS, env);
 }
 

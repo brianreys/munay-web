@@ -203,6 +203,10 @@ el interés se suma a lo pagado y no cambia el valor del pedido.
    (`Munay <pedidos@munaypiezas.com.ar>`), `EMAIL_AVISOS` (casilla que recibe las ventas y las
    respuestas) y, si los links tienen que ir a otra web que la primera de `ORIGENES`, `WEB`.
 
+**Más adelante: recibir emails en el dominio.** `pedidos@munaypiezas.com.ar` hoy solo envía: lo que se
+escriba directo a esa dirección no llega. Cloudflare → Email Routing lo reenvía gratis a `munaypiezas@gmail.com`.
+Mientras tanto, los emails muestran el WhatsApp y el Gmail de Munay.
+
 **Los avisos de Zipnova.** También le escribe a quien recibe: al crear el envío, al despacharlo, al llegar
 a la sucursal y si cambia la fecha. Se encienden y apagan en Configuración → Opciones de cuenta. Para no
 repetir, conviene apagar "creado" y "despachado" y dejar "llegó al punto de retiro" y "cambió la fecha".
@@ -262,7 +266,7 @@ Sin stock, queda "Consultar disponibilidad" por WhatsApp.
 - [x] Aplicación creada en Mercado Pago Developers (Checkout Pro).
 - [x] Un segundo proyecto de Supabase, solo para pruebas.
 - [x] Access Token de prueba y firma secreta, cargados como secretos en Supabase.
-- [ ] Cuenta de Resend con el dominio verificado.
+- [x] Cuenta de Resend con el dominio verificado.
 - [ ] Comisión y plazo de acreditación elegidos en Mercado Pago.
 - [ ] Cuotas: cuántas, y si se ofrecen sin interés.
 - [ ] Unidades cargadas en los productos que se vendan online.
