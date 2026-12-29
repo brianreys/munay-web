@@ -3285,6 +3285,30 @@ details[open] > .categoria-admin__resumen::after {
   overflow-wrap: anywhere;
 }
 
+.pedido__editar summary {
+  width: fit-content;
+  padding: 10px 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pedido__editar form {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  max-width: 480px;
+  padding-top: 8px;
+}
+
+.pedido__editar .campo {
+  width: 100%;
+}
+
+.pedido__editar [readonly] {
+  opacity: 0.6;
+}
+
 .pedido__envio,
 .pedido__avanzar {
   display: flex;

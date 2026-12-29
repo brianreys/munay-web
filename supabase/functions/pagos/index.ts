@@ -6,6 +6,7 @@
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
  *   POST …/pagos/avisar  el panel manda el email del estado actual (solo administradoras)
+ *   POST …/pagos/editar  el panel corrige teléfono, email o dirección (solo administradoras)
  *   POST …/pagos/envio   el panel crea el envío en Zipnova, lo actualiza o baja la etiqueta
  *                        (solo administradoras)
  *   POST …/pagos/zipnova Zipnova avisa que un envío cambió de estado (webhook «status»)
@@ -70,6 +71,7 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
     if (accion === 'crear') return responder(await crear(cuerpo, origen, pedido, env));
     if (accion === 'estado') return responder(await estado(cuerpo, env));
     if (accion === 'avisar') return responder(await avisar(cuerpo, pedido, env));
+    if (accion === 'editar') return responder(await editar(cuerpo, pedido, env));
     if (accion === 'envio') return responder(await gestionarEnvio(cuerpo, pedido, env));
     return responder({ error: 'No existe.' }, 404);
   } catch (error) {
@@ -119,9 +121,7 @@ export function validarCompra(cuerpo: any) {
   const calle = texto(c.calle, 100);
   const numero = texto(c.numero, 15);
   if (!/\S{2,}\s+\S{2,}/.test(datos.nombre)) throw new ErrorVisible('Escribí tu nombre y apellido.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.email)) throw new ErrorVisible('Revisá tu email: parece incompleto.');
-  const digitos = datos.telefono.replace(/\D/g, '').length;
-  if (digitos < 10 || digitos > 15) throw new ErrorVisible('Revisá tu teléfono: va con código de área, 10 números en total.');
+  validarContacto(datos);
   if (!['tandil', 'retiro', 'envio'].includes(datos.entrega)) throw new ErrorVisible('Elegí cómo querés recibir el pedido.');
   if (datos.entrega === 'envio') {
     validarDestino(datos);
@@ -132,12 +132,22 @@ export function validarCompra(cuerpo: any) {
   // Para retirar (en Tandil o en una sucursal del correo) no hace falta la dirección
   let domicilio = null; // la calle y el número por separado: así los pide el correo
   if (datos.entrega === 'tandil' || (datos.entrega === 'envio' && !esSucursal(cuerpo.envio?.id))) {
-    if (calle.length < 2) throw new ErrorVisible('Escribí la calle de entrega.');
-    if (!/\d|^s\/?n$/i.test(numero)) throw new ErrorVisible('Escribí el número de la dirección (o S/N si no tiene).');
+    validarCalle(calle, numero);
     domicilio = { calle, numero, piso: texto(c.piso, 40) };
     datos.direccion = [`${calle} ${numero}`, domicilio.piso].filter(Boolean).join(', ');
   }
   return { items, datos, domicilio };
+}
+
+function validarContacto({ email, telefono }: { email: string; telefono: string }) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new ErrorVisible('Revisá tu email: parece incompleto.');
+  const digitos = telefono.replace(/\D/g, '').length;
+  if (digitos < 10 || digitos > 15) throw new ErrorVisible('Revisá tu teléfono: va con código de área, 10 números en total.');
+}
+
+function validarCalle(calle: string, numero: string) {
+  if (calle.length < 2) throw new ErrorVisible('Escribí la calle de entrega.');
+  if (!/\d|^s\/?n$/i.test(numero)) throw new ErrorVisible('Escribí el número de la dirección (o S/N si no tiene).');
 }
 
 const PROVINCIAS = ['Buenos Aires', 'Capital Federal', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos',
@@ -476,6 +486,42 @@ export function armarEnvio(ped: any, env: Entorno) {
     },
     packages: [paqueteZipnova(ped.items)],
   };
+}
+
+/**
+ * Desde el panel: corrige teléfono, email y dirección. La localidad, el código
+ * postal y la sucursal no se tocan, porque definen el costo que ya se pagó.
+ */
+async function editar(cuerpo: any, pedido: Request, env: Entorno) {
+  if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  await exigirAdmin(pedido, env);
+  const ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);
+  if (!ped) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  if (!['revisar', 'pagado', 'preparado', 'enviado'].includes(ped.estado)) throw new ErrorVisible('Los datos de este pedido ya no se pueden cambiar.', 409);
+
+  const d = cuerpo.datos ?? {};
+  const cambios: Record<string, unknown> = { email: texto(d.email, 128).toLowerCase(), telefono: texto(d.telefono, 30), direccion: ped.direccion };
+  validarContacto(cambios as any);
+  if (ped.envio_opcion?.domicilio) {
+    const domicilio = { calle: texto(d.calle, 100), numero: texto(d.numero, 15), piso: texto(d.piso, 40) };
+    validarCalle(domicilio.calle, domicilio.numero);
+    cambios.direccion = [`${domicilio.calle} ${domicilio.numero}`, domicilio.piso].filter(Boolean).join(', ');
+    cambios.envio_opcion = { ...ped.envio_opcion, domicilio };
+  } else if (ped.direccion) {
+    cambios.direccion = texto(d.direccion, 160);
+    if (!/\S{2,}/.test(cambios.direccion as string)) throw new ErrorVisible('Escribí la dirección de entrega.');
+  }
+
+  // El correo ya tiene estos datos: cambiarlos solo acá haría creer que se corrigieron
+  if (cambios.telefono !== ped.telefono || cambios.direccion !== ped.direccion) {
+    const guia = ped.envio_opcion?.guia;
+    if (ped.estado === 'enviado') throw new ErrorVisible('El pedido ya se despachó: solo se puede cambiar el email.', 409);
+    if (guia && !ANULADOS.includes(guia.estado)) {
+      throw new ErrorVisible('El envío ya está creado en Zipnova con los datos anteriores. Anulalo ahí, tocá «Actualizar envío» y después cambiá los datos.', 409);
+    }
+  }
+  await base(`pedidos?id=eq.${ped.id}`, env, { method: 'PATCH', body: JSON.stringify(cambios) });
+  return { guardado: true };
 }
 
 /** Desde el panel. `hacer`: "crear" (descuenta del saldo de Zipnova), "actualizar" o "etiqueta". */

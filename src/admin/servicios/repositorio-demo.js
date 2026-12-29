@@ -683,7 +683,7 @@ export async function listarPedidos() {
   return Object.entries(leerPedidos())
     .filter(([, p]) => p.cliente) // los de versiones anteriores no tienen los datos
     .map(([id, p]) => ({
-      motivo: '', avisos: [], guia: null, ...p, id, codigo: id, porZipnova: p.entrega === 'envio',
+      motivo: '', avisos: [], guia: null, domicilio: null, ...p, id, codigo: id, porZipnova: p.entrega === 'envio',
       ...Object.fromEntries(['nombre', 'email', 'telefono', 'documento', 'direccion', 'localidad', 'provincia', 'codigoPostal', 'nota'].map((n) => [n, p.cliente[n] ?? ''])),
     }))
     .sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
@@ -691,6 +691,10 @@ export async function listarPedidos() {
 
 export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   cambiarPedido(id, { estado, ...(seguimiento === null || seguimiento === undefined ? {} : { seguimiento }) });
+}
+
+export async function editarPedido(pedido, { email, telefono, direccion = pedido.direccion }) {
+  cambiarPedido(pedido.id, { cliente: { ...leerPedidos()[pedido.id].cliente, email, telefono, direccion } });
 }
 
 /** Envío simulado: cada «actualizar» lo adelanta un paso. */

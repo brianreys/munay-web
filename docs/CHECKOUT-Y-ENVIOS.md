@@ -211,6 +211,11 @@ Mientras tanto, los emails muestran el WhatsApp y el Gmail de Munay.
 a la sucursal y si cambia la fecha. Se encienden y apagan en Configuración → Opciones de cuenta. Para no
 repetir, conviene apagar "creado" y "despachado" y dejar "llegó al punto de retiro" y "cambió la fecha".
 
+**Corregir datos** (pestaña Pedidos). Quien compra no puede cambiar su pedido: escribe por WhatsApp y se corrige
+desde el panel. Se pueden cambiar email, teléfono y dirección. La localidad, el código postal y la sucursal no,
+porque definen el costo que ya se pagó. Con el envío creado en Zipnova o ya despachado, solo el email: Zipnova
+no permite cambiar los datos, hay que anular el envío, corregir y crear otro.
+
 **Crear el envío en Zipnova** (pestaña Pedidos). *Programado; falta probarlo con un envío real.*
 
 - "Crear envío en Zipnova" usa el correo, la sucursal o dirección, las medidas y el valor que se cotizaron.

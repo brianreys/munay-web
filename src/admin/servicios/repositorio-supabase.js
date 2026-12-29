@@ -803,6 +803,7 @@ export async function listarPedidos() {
       seguimiento: p.seguimiento,
       porZipnova: p.entrega === 'envio' && /^\w+:\d+(:|$)/.test(p.envio_opcion?.id ?? ''),
       guia: p.envio_opcion?.guia ?? null,
+      domicilio: p.envio_opcion?.domicilio ?? null, // calle, número y piso por separado
       total: Number(p.total),
       creadoEn: p.creado_en,
       avisos: p.pedido_avisos.map((a) => a.tipo),
@@ -820,6 +821,8 @@ export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
 /** Lo manda la función `pagos`, que comprueba la sesión del panel. */
 export const avisarPedido = async (pedido, { repetir = false } = {}) =>
   (await llamarPagos('avisar', { codigo: pedido.codigo, repetir })).enviado;
+
+export const editarPedido = (pedido, datos) => llamarPagos('editar', { codigo: pedido.codigo, datos });
 
 export const gestionarEnvio = (pedido, hacer) => llamarPagos('envio', { codigo: pedido.codigo, hacer });
 

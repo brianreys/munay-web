@@ -331,6 +331,37 @@ describe('emails', () => {
   });
 });
 
+describe('corregir datos desde el panel', () => {
+  const editar = (datos) => enviar('editar', { codigo: CODIGO, datos: { email: 'Nuevo@Example.com', telefono: DATOS.telefono, ...datos } });
+  beforeEach(() => Object.assign(pedido, { estado: 'pagado', entrega: 'envio', envio_opcion: { id: 'standard_delivery:7', domicilio: { calle: 'Mitre', numero: '12', piso: '' } }, direccion: 'Mitre 12' }));
+
+  it('cambia el contacto y la dirección, solo una administradora', async () => {
+    esAdmin = false;
+    expect((await editar({ calle: 'Mitre', numero: '15' })).status).toBe(403);
+    esAdmin = true;
+    expect((await editar({ calle: 'Mitre', numero: '' })).status).toBe(400);
+    expect((await editar({ calle: 'Mitre', numero: '15', piso: '1 A' })).status).toBe(200);
+    expect(pedido).toMatchObject({ email: 'nuevo@example.com', direccion: 'Mitre 15, 1 A', envio_opcion: { id: 'standard_delivery:7', domicilio: { numero: '15' } } });
+  });
+
+  it('en Tandil la dirección es un solo texto', async () => {
+    Object.assign(pedido, { entrega: 'tandil', envio_opcion: null });
+    await editar({ direccion: 'Pinto 400' });
+    expect(pedido).toMatchObject({ direccion: 'Pinto 400', envio_opcion: null });
+  });
+
+  it('con el envío ya creado solo deja cambiar el email', async () => {
+    pedido.envio_opcion.guia = { id: 900, estado: 'documentation_ready' };
+    expect((await editar({ calle: 'Mitre', numero: '15' })).status).toBe(409);
+    expect((await editar({ calle: 'Mitre', numero: '12' })).status).toBe(200);
+    expect(pedido.envio_opcion.guia.id).toBe(900);
+    pedido.envio_opcion.guia.estado = 'cancelled';
+    expect((await editar({ calle: 'Mitre', numero: '15' })).status).toBe(200);
+    pedido.estado = 'entregado';
+    expect((await editar({ calle: 'Mitre', numero: '15' })).status).toBe(409);
+  });
+});
+
 describe('envío creado en Zipnova', () => {
   const ENV_Z = { ...ENV, ZIPNOVA_TOKEN: 't', ZIPNOVA_SECRET: 's', ZIPNOVA_CUENTA: '55', RESEND_API_KEY: 'r', EMAIL_REMITENTE: 'a@munay.test' };
   const envio = (hacer) => enviar('envio', { codigo: CODIGO, hacer }, WEB, ENV_Z);
