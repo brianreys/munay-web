@@ -16,10 +16,10 @@ export const TANDIL = { nombre: 'Tandil', provincia: 'Buenos Aires', id: '067910
  */
 export async function localidadesDe(cp) {
   const archivo = cp[0];
+  if (archivo === '0') return []; // ninguno empieza con 0
   if (!archivos.has(archivo)) {
     const pedido = fetch(`${import.meta.env.BASE_URL}cp/${archivo}.json`).then((r) => {
       if (r.ok) return r.json();
-      if (r.status === 404) return {}; // no hay códigos que empiecen con ese número
       throw new Error(String(r.status));
     });
     archivos.set(archivo, pedido);
