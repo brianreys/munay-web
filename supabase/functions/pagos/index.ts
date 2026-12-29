@@ -289,7 +289,8 @@ export function leerOpciones(respuesta: any): Opcion[] {
           ...comun,
           id: `${id}:${p.point_id}`,
           nombre: 'Retiro en sucursal',
-          detalle: [correo, p.description, [l.street, l.street_number].filter(Boolean).join(' '), l.city].filter(Boolean).join(' · '),
+          // La descripción suele repetir el correo: "Correo Argentino - Olavarria"
+          detalle: [correo, (p.description ?? '').replace(`${correo} - `, ''), [l.street, l.street_number].filter(Boolean).join(' '), l.city].filter(Boolean).join(' · '),
         });
       }
     } else {

@@ -138,12 +138,13 @@ describe('envíos', () => {
   });
 
   it('separa las sucursales y descarta lo que no se puede elegir', () => {
-    const punto = (n) => ({ point_id: n, description: `Suc ${n}`, location: { city: 'Azul' } });
+    const punto = (n) => ({ point_id: n, description: `Correo X - Suc ${n}`, location: { city: 'Azul' } });
     const o = leerOpciones({ results: {
       pickup_point: resultado('pickup_point', 5000, { pickup_points: [punto(1), punto(2)] }),
       standard_delivery: resultado('standard_delivery', 100, { selectable: false }),
     } });
     expect(o.map((x) => x.id)).toEqual(['pickup_point:7:1', 'pickup_point:7:2']);
+    expect(o[0].detalle).toBe('Correo X · Suc 1 · Azul');
     expect(codigoPostalCorto('70')).toBe('');
   });
 });

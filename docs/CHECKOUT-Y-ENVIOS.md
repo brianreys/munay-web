@@ -10,7 +10,7 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 | **Envíos en Tandil (CP 7000)** | **Gratis, siempre.** No se consulta a ningún correo. | Decidido |
 | Medio de cobro | Mercado Pago Checkout Pro | Decidido |
 | Info de compra | No se publica todavía | Decidido |
-| Agregador de envíos | Zipnova: cotización programada, sin probar con una cuenta real | Falta abrir la cuenta y confirmar condiciones |
+| Agregador de envíos | Zipnova: cotiza con precios reales en el proyecto de pruebas | Faltan condiciones y embalaje |
 | Envíos fuera de Tandil | Sin costo de integración ni abono mensual | Requisito |
 | Reserva de la pieza al pagar | 30 minutos para pagar, 40 de reserva | Programado |
 | Pago en efectivo (Rapipago, Pago Fácil) | No ofrecerlo al principio: se acredita tarde y la reserva vence antes | Propuesta |
@@ -49,8 +49,17 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 webhooks, en Zipnova): `ZIPNOVA_TOKEN`, `ZIPNOVA_SECRET`, `ZIPNOVA_CUENTA` (número de
 cuenta) y, si hay más de un domicilio de despacho, `ZIPNOVA_ORIGEN`.
 
-**A comprobar con la cuenta:** los nombres de provincia (sobre todo Capital Federal), la
-clasificación `default` del paquete y que las opciones se puedan despachar desde Tandil.
+**Primeras cotizaciones reales** (28/12/2026, desde Tandil, 300 g, pieza de $16.000, con
+impuestos). Solo aparece Correo Argentino:
+
+| Destino | Sucursal | Domicilio | Llega |
+|---|---|---|---|
+| Olavarría (7400) | $12.995 | $18.067 | 6/1 |
+| Palermo, CABA (1425) | $12.995 | $18.067 | 6/1 |
+| Córdoba (5000) | $12.995 | $18.067 | 8/1 |
+| Ushuaia (9410) | $13.500 | $18.185 | 13/1 |
+
+Para probar en la compu: `npx vite --mode pruebas` (usa `.env.pruebas.local`, que no se sube).
 
 ### Paquete estándar
 
@@ -130,7 +139,7 @@ reintentar, y que acepte `localhost` como dirección de regreso.
 5. **Avisos:** email automático (ver abajo).
 6. **Producción:** textos legales y botón de arrepentimiento, credenciales
    reales, una compra real chica y su devolución.
-7. **Envíos con cotización.** *Programado; falta la cuenta de Zipnova. En dev los costos son inventados.*
+7. **Envíos con cotización.** *Probado con Zipnova en el proyecto de pruebas. En dev (tanda-2) los costos son inventados.*
 
 ### Avisos a la clienta
 
