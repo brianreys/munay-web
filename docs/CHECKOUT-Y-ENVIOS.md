@@ -199,7 +199,7 @@ el interés se suma a lo pagado y no cambia el valor del pedido.
 2. Tocar "Sign in to Cloudflare" y autorizar: carga los registros DNS solo (el dominio ya usa Cloudflare).
 3. API Keys → crear una con permiso de envío.
 4. Supabase → Edge Functions → Secrets: `RESEND_API_KEY`, `EMAIL_REMITENTE`
-   (`Munay <pedidos@munaypiezas.com.ar>`), `EMAIL_AVISOS` (casilla que recibe las ventas y las
+   (`Pedidos Munay <pedidos@munaypiezas.com.ar>`), `EMAIL_AVISOS` (casilla que recibe las ventas y las
    respuestas) y, si los links tienen que ir a otra web que la primera de `ORIGENES`, `WEB`.
 
 **Más adelante: recibir emails en el dominio.** `pedidos@munaypiezas.com.ar` hoy solo envía: lo que se

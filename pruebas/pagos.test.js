@@ -324,7 +324,9 @@ describe('emails', () => {
       envio_opcion: { id: 'pickup_point:233:1504', nombre: 'Retiro en sucursal', detalle: 'Correo Argentino · Olavarria · Gral Paz 2973' },
     };
     const html = htmlEmail(ped, { ...textoAviso(ped), boton: 'Ver', link: WEB });
-    expect(html).toContain('Olavarria · Gral Paz 2973');
+    expect(html).toContain('Retiro en sucursal Correo Argentino: Olavarria - Gral Paz 2973');
+    const domicilio = { ...ped, direccion: 'Mitre 12, 2 B', localidad: 'Azul', envio_opcion: { id: 'standard_delivery:233', nombre: 'Entrega', detalle: 'Correo Argentino' } };
+    expect(htmlEmail(domicilio, { titulo: '', texto: '', boton: '', link: WEB })).toContain('Envío a domicilio: Mitre 12, 2 B - Azul');
     expect(html).not.toContain('<b>AR1');
     expect(textoAviso(ped).texto).toMatch(/DNI/);
     expect(textoAviso({ ...ped, estado: 'preparado' })).toBeNull();
