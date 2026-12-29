@@ -38,7 +38,7 @@ beforeEach(() => {
   pedido = pedidoBase();
   orden = { id: 'ORD1', status: 'created', external_reference: CODIGO, checkout_url: 'https://mp.test/pagar', total_paid_amount: '2500.00' };
   llamadas = [];
-  zipnova = { results: { standard_delivery: resultado('standard_delivery', 7999.5) } };
+  zipnova = { all_results: [resultado('standard_delivery', 7999.5)] };
   vi.stubGlobal('fetch', vi.fn(async (url, opciones = {}) => {
     const cuerpo = opciones.body ? JSON.parse(opciones.body) : undefined;
     llamadas.push({ url: String(url), metodo: opciones.method ?? 'GET', cuerpo });
@@ -137,12 +137,21 @@ describe('envíos', () => {
     expect(llamo('crear_pedido')[0].cuerpo.p_datos).toMatchObject({ entrega: 'coordinar', envio: 0 });
   });
 
+  it('muestra todos los correos, sin repetir el mismo servicio', () => {
+    const o = leerOpciones({ all_results: [
+      resultado('standard_delivery', 9000),
+      resultado('standard_delivery', 8000),
+      resultado('standard_delivery', 8500, { carrier: { id: 9, name: 'Correo Y' } }),
+    ] });
+    expect(o.map((x) => [x.detalle, x.precio])).toEqual([['Correo X', 8000], ['Correo Y', 8500]]);
+  });
+
   it('separa las sucursales y descarta lo que no se puede elegir', () => {
     const punto = (n) => ({ point_id: n, description: `Correo X - Suc ${n}`, location: { city: 'Azul' } });
-    const o = leerOpciones({ results: {
-      pickup_point: resultado('pickup_point', 5000, { pickup_points: [punto(1), punto(2)] }),
-      standard_delivery: resultado('standard_delivery', 100, { selectable: false }),
-    } });
+    const o = leerOpciones({ all_results: [
+      resultado('pickup_point', 5000, { pickup_points: [punto(1), punto(2)] }),
+      resultado('standard_delivery', 100, { selectable: false }),
+    ] });
     expect(o.map((x) => x.id)).toEqual(['pickup_point:7:1', 'pickup_point:7:2']);
     expect(o[0].detalle).toBe('Correo X · Suc 1 · Azul');
     expect(codigoPostalCorto('70')).toBe('');

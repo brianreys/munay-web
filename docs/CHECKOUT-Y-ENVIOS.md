@@ -39,7 +39,9 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 ### Cómo funciona
 
 - `pagos/cotizar` consulta a Zipnova con el destino, el paquete estándar y el valor
-  de las piezas (para el seguro). Muestra la mejor opción a domicilio y hasta 3 sucursales.
+  de las piezas (para el seguro). Muestra todos los correos que ofrezca la cuenta, cada uno a
+  domicilio y con hasta 3 sucursales. En los registros de la función queda qué ofreció
+  Zipnova y por qué se descartó alguno.
 - Al pagar se vuelve a cotizar en el servidor: si el costo cambió, se avisa y no se cobra.
 - Se cobra el precio con impuestos, redondeado al peso hacia arriba.
 - Se pide el DNI de quien recibe porque Zipnova lo exige para crear el envío.
@@ -50,7 +52,8 @@ webhooks, en Zipnova): `ZIPNOVA_TOKEN`, `ZIPNOVA_SECRET`, `ZIPNOVA_CUENTA` (núm
 cuenta) y, si hay más de un domicilio de despacho, `ZIPNOVA_ORIGEN`.
 
 **Primeras cotizaciones reales** (28/12/2026, desde Tandil, 300 g, pieza de $16.000, con
-impuestos). Solo aparece Correo Argentino:
+impuestos). Muestran solo la opción más barata
+de cada tipo, que fue siempre Correo Argentino:
 
 | Destino | Sucursal | Domicilio | Llega |
 |---|---|---|---|

@@ -266,21 +266,31 @@ async function cotizar(cuerpo: any, env: Entorno): Promise<{ opciones: Opcion[] 
       }),
     });
     if (!respuesta.ok) throw new Error(`Zipnova ${respuesta.status}: ${(await respuesta.text()).slice(0, 500)}`);
-    return { opciones: leerOpciones(await respuesta.json()) };
+    const cotizacion = await respuesta.json();
+    // Queda en los registros de la función: qué correos ofrece la cuenta y por qué se descarta alguno
+    console.log('zipnova:', JSON.stringify((cotizacion.all_results ?? []).map((r: any) => [
+      r.carrier?.name, r.service_type?.code, r.logistic_type, r.amounts?.price_incl_tax, r.selectable ? 'ok' : r.impediments,
+    ])));
+    return { opciones: leerOpciones(cotizacion) };
   } catch (error) {
     console.error('cotizar:', error);
     return { opciones: [] };
   }
 }
 
-/** De la respuesta de Zipnova a lo que se muestra: la mejor de cada servicio, de la más barata a la más cara. */
+/** De la respuesta de Zipnova a lo que se muestra: cada correo con sus servicios, de la más barata a la más cara. */
 export function leerOpciones(respuesta: any): Opcion[] {
   const opciones: Opcion[] = [];
-  for (const r of Object.values<any>(respuesta?.results ?? {})) {
+  // El mismo correo y servicio puede venir varias veces (según cómo se despacha): queda el más barato
+  const costo = (r: any) => Number(r?.amounts?.price_incl_tax) || Infinity;
+  const vistos = new Set<string>();
+  for (const r of [...(respuesta?.all_results ?? [])].sort((a, b) => costo(a) - costo(b))) {
     const precio = Math.ceil(Number(r?.amounts?.price_incl_tax));
     if (!r?.selectable || !(precio > 0)) continue;
     const comun = { precio, llega: r.delivery_time?.estimated_delivery ?? null };
     const id = `${r.service_type?.code}:${r.carrier?.id}`;
+    if (vistos.has(id)) continue;
+    vistos.add(id);
     const correo = r.carrier?.name ?? '';
     if (r.service_type?.code === 'pickup_point') {
       for (const p of r.pickup_points ?? []) {
