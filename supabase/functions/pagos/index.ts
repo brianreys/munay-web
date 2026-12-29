@@ -248,8 +248,12 @@ async function soltar(ped: any, env: Entorno): Promise<boolean> {
 /* ----- Envíos (Andreani y Zipnova) ---------------------------------------------- */
 
 const CP_TANDIL = '7000';
-/** Embalaje estándar: cm y gramos. Confirmar con el paquete real. */
-const PAQUETE = { length: 20, width: 15, height: 5, weight: 300 };
+/** Peso en gramos del paquete cerrado con 1, 2, 3, 4 y 5 piezas. */
+const PESOS = [500, 500, 700, 800, 1000];
+/** Medidas (cm) y peso del paquete según cuántas piezas lleva. Con más de 5, la caja grande. */
+export const paqueteDe = (piezas: number) => (piezas <= PESOS.length
+  ? { length: 20, width: 10, height: 5, weight: PESOS[piezas - 1] }
+  : { length: 20, width: 10, height: 10, weight: 1500 });
 
 /** `tipo` le dice a la web si hace falta pedir la dirección. */
 export type Opcion = { id: string; tipo: 'sucursal' | 'domicilio'; nombre: string; detalle: string; precio: number; llega: string | null };
@@ -355,7 +359,7 @@ async function cotizarZipnova(items: { variante: string; cantidad: number }[], d
         source: 'munay-web',
         declared_value: valor,
         destination: destino,
-        packages: [{ ...PAQUETE, classification_id: 'default', description_1: 'Bijouterie' }],
+        packages: [{ ...paqueteDe(items.reduce((suma, i) => suma + i.cantidad, 0)), classification_id: 'default', description_1: 'Bijouterie' }],
         pickup_points_limit: 3,
       }),
     });

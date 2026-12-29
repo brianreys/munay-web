@@ -11,7 +11,7 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 | **Envíos en Tandil (CP 7000)** | **Gratis, siempre.** No se consulta a ningún correo. | Decidido |
 | Medio de cobro | Mercado Pago Checkout Pro | Decidido |
 | Info de compra | No se publica todavía | Decidido |
-| Agregador de envíos | Zipnova: cotiza con precios reales en el proyecto de pruebas | Faltan condiciones y embalaje |
+| Agregador de envíos | Zipnova: cotiza con precios reales en el proyecto de pruebas | Integrado para cotizar |
 | Correos que se ofrecen | Solo Correo Argentino, con precios reales de Zipnova. Andreani apagado | Decidido |
 | Envíos fuera de Tandil | Sin costo de integración ni abono mensual | Requisito |
 | Reserva de la pieza al pagar | 30 minutos para pagar, 40 de reserva | Programado |
@@ -92,14 +92,22 @@ Tiendanube). Mientras Andreani responde, se usa una tabla en la función `pagos`
 
 ### Paquete estándar
 
-- 20 × 15 × 5 cm y 300 g para todo el pedido. Falta confirmarlo con el embalaje real
-  (se cambia en `PAQUETE`, en la función `pagos`).
-- No duplicar el alto automáticamente desde 5 piezas: con el divisor habitual de
-  5.000, 20 × 15 × 10 cm cuenta como 0,6 kg y puede pasar de escala.
+Medidas del paquete cerrado, según las piezas del pedido (`paqueteDe`, en la función `pagos`):
+
+| Piezas | Medidas | Peso |
+|---|---|---|
+| 1 o 2 | 20 × 10 × 5 cm | 500 g |
+| 3 | 20 × 10 × 5 cm | 700 g |
+| 4 | 20 × 10 × 5 cm | 800 g |
+| 5 | 20 × 10 × 5 cm | 1 kg |
+| 6 a 10 | 20 × 10 × 10 cm | 1,5 kg |
+
+- Con más de 10 piezas se cotiza igual que con 10.
+- Al cargar el envío a mano en Zipnova hay que poner estas mismas medidas.
 
 ### Preguntas para Zipnova
 
-- [ ] ¿El plan Starter cobra comisión por envío o pide saldo mínimo?
+- [x] ¿El plan Starter cobra comisión por envío? No: descuenta el envío del saldo cargado en la cuenta.
 - [ ] ¿Qué correos incluye despachando desde Tandil (CP 7000)?
 - [ ] ¿Se pueden llevar los paquetes a una sucursal, sin mínimo de envíos?
 - [ ] ¿El seguro cubre joyas? ¿Cuánto cuesta y hasta qué monto?

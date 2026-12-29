@@ -6,7 +6,7 @@
 
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { armarOrden, atender, codigoPostalCorto, htmlEmail, leerOpciones, opcionesAndreani, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
+import { armarOrden, atender, codigoPostalCorto, htmlEmail, leerOpciones, opcionesAndreani, paqueteDe, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
 
 const WEB = 'https://munaypiezas.com.ar';
 const ENV = {
@@ -140,7 +140,12 @@ describe('envíos', () => {
 
   it('cotiza asegurando el valor real de las piezas', async () => {
     expect(await cotizar(DESTINO)).toMatchObject([{ id: 'standard_delivery:7', precio: 8000 }]);
-    expect(llamo('zipnova')[0].cuerpo).toMatchObject({ account_id: 55, declared_value: 2500, destination: { zipcode: '1425' } });
+    expect(llamo('zipnova')[0].cuerpo).toMatchObject({ account_id: 55, declared_value: 2500, destination: { zipcode: '1425' }, packages: [{ height: 5, weight: 500 }] });
+  });
+
+  it('el paquete depende de la cantidad de piezas', () => {
+    expect([1, 2, 3, 4, 5, 6, 10].map((n) => paqueteDe(n).weight)).toEqual([500, 500, 700, 800, 1000, 1500, 1500]);
+    expect([paqueteDe(5), paqueteDe(6)].map((p) => [p.length, p.width, p.height])).toEqual([[20, 10, 5], [20, 10, 10]]);
   });
 
   it('si no responde o no está configurado, no ofrece opciones', async () => {
