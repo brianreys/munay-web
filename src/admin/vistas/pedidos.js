@@ -261,6 +261,7 @@ function pedidoHtml(p) {
         <small>${formatoFecha.format(new Date(p.creadoEn))}</small>
       </header>
       ${p.motivo ? `<p class="pedido__motivo">${esc(p.motivo)}</p>` : ''}
+      ${p.avisos.includes('arrepentimiento') ? '<p class="pedido__motivo">Pidió cancelar la compra con el botón de arrepentimiento. Coordiná la devolución, devolvé el pago en Mercado Pago y anulá la venta.</p>' : ''}
       <ul class="pedido__items">
         ${p.items.map((i) => `<li><span><strong>${i.cantidad} ×</strong> ${esc(i.nombre)}${i.variante && i.variante !== 'Único' ? ` (${esc(i.variante)})` : ''}</span><span>${formatearPrecio(i.precio * i.cantidad)}</span></li>`).join('')}
         ${p.envio ? `<li><span>Envío</span><span>${formatearPrecio(p.envio)}</span></li>` : ''}

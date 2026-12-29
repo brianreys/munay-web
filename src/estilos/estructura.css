@@ -793,6 +793,25 @@
   gap: 10px;
 }
 
+/* La ley pide que el botón de arrepentimiento esté a la vista */
+.pie__compra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 28px;
+  padding-bottom: 32px;
+  font-size: 0.85rem;
+}
+
+.pie__arrepentimiento {
+  padding: 12px 20px;
+  border: 1px solid currentcolor;
+  border-radius: var(--radio);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .pie__legal {
   padding: 18px var(--margen-lateral);
   border-top: 1px solid rgb(228 204 191 / 0.15);

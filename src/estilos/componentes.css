@@ -1419,6 +1419,36 @@
   grid-template-columns: 1fr 1.4fr;
 }
 
+.compra__ayuda a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.arrepentimiento h1 + p {
+  margin-top: 12px;
+}
+
+.terminos h2 {
+  margin: 32px 0 10px;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.terminos p {
+  margin-bottom: 12px;
+}
+
+.terminos li {
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.terminos li a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Ciudades que coinciden con lo escrito, pegadas debajo del campo */
 .compra__ciudades {
   margin: 6px 0 0;

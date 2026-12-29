@@ -100,6 +100,20 @@ export async function consultarPedido(codigo) {
   return pedido;
 }
 
+/**
+ * Botón de arrepentimiento.
+ * @returns {Promise<{ gestion: string }>} código para seguir el trámite
+ */
+export async function pedirArrepentimiento(numero, email) {
+  if (!PAGOS_SIMULADOS) return llamar('arrepentimiento', { numero, email });
+  const pedidos = pedidosDemo();
+  const [codigo, pedido] = Object.entries(pedidos).find(([, p]) => p.numero === numero && p.pagado && p.cliente?.email.toLowerCase() === email.toLowerCase()) ?? [];
+  if (!pedido) throw new Error('No encontramos una compra con ese número y ese email.');
+  pedidos[codigo] = { ...pedido, avisos: [...new Set([...(pedido.avisos ?? []), 'arrepentimiento'])] };
+  localStorage.setItem(CLAVE_DEMO, JSON.stringify(pedidos));
+  return { gestion: `ARR-${numero}-DEMO` };
+}
+
 async function llamar(accion, cuerpo) {
   const clave = import.meta.env.VITE_SUPABASE_ANON_KEY;
   let respuesta;

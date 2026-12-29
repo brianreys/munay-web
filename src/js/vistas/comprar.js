@@ -111,6 +111,7 @@ export function vistaComprar(contexto) {
           <p class="compra__error" data-error role="alert" hidden></p>
           <button type="submit" class="boton boton--ancho" data-pagar>${PAGOS_SIMULADOS ? 'Ir a pagar (simulado)' : 'Ir a pagar con Mercado Pago'}</button>
           <p class="compra__ayuda">El pago se hace en Mercado Pago: Munay no ve los datos de tu tarjeta. Te apartamos las piezas por 30 minutos.</p>
+          <p class="compra__ayuda">Tenés 10 días desde que lo recibís para arrepentirte. Al pagar aceptás los <a href="#/terminos">términos de compra</a>.</p>
           <a class="boton-enlace" href="#/carrito">← Volver al carrito</a>
         </aside>
       </form>

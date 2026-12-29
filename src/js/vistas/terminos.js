@@ -1,0 +1,56 @@
+/**
+ * Términos de compra: quién vende, pago, envíos, devoluciones y garantía.
+ * Los datos de quien vende están en src/config.js (`titular`). Ruta: #/terminos
+ */
+
+import { SITIO } from '../../config.js';
+import { PAGOS_ACTIVOS } from '../servicios/pagos.js';
+import { enlaceWhatsapp } from '../utilidades/enlaces.js';
+import { esc } from '../utilidades/html.js';
+import { vistaNoEncontrado } from './no-encontrado.js';
+
+const dato = (valor) => (valor ? esc(valor) : '<em>(falta completar)</em>');
+
+/** @type {import('../router.js').Vista} */
+export function vistaTerminos(contexto) {
+  if (!PAGOS_ACTIVOS) return vistaNoEncontrado(contexto);
+  const { nombre, cuit, domicilio, email, atencion } = SITIO.titular;
+  contexto.contenedor.innerHTML = `
+    <section class="seccion contenedor compra terminos">
+      <header class="seccion__encabezado">
+        <h1 class="seccion__titulo">Términos de compra</h1>
+      </header>
+
+      <h2>Quién vende</h2>
+      <ul>
+        <li>Munay, de ${dato(nombre)}</li>
+        <li>CUIT: ${dato(cuit)}</li>
+        <li>Domicilio: ${dato(domicilio)}</li>
+        <li>Atención: <a href="mailto:${esc(email)}">${esc(email)}</a> o
+          <a href="${enlaceWhatsapp()}" target="_blank" rel="noopener">WhatsApp ${esc(SITIO.whatsapp.visible)}</a></li>
+        <li>Horario de atención: ${dato(atencion)}</li>
+      </ul>
+
+      <h2>Precios y pago</h2>
+      <p>Los precios están en pesos argentinos e incluyen impuestos. Antes de pagar ves el total, con el costo del envío por separado.</p>
+      <p>El pago se hace en Mercado Pago. Si pagás en cuotas, ahí ves el valor de cada una y el costo financiero total. Munay no recibe los datos de tu tarjeta.</p>
+      <p>Al ir a pagar te apartamos las piezas por 30 minutos. La compra queda confirmada cuando Mercado Pago acredita el pago.</p>
+
+      <h2>Envíos</h2>
+      <p>En Tandil, el envío y el retiro son gratis: coordinamos el día por email. Al resto del país enviamos por correo, a domicilio o a una sucursal. El costo y la fecha estimada se calculan según tu código postal.</p>
+      <p>La fecha es una estimación del correo. Cuando despachamos el pedido te mandamos un email con el seguimiento.</p>
+
+      <h2>Arrepentimiento</h2>
+      <p>Tenés 10 días corridos desde que recibís el pedido para arrepentirte de la compra, sin dar motivos. Las piezas tienen que estar sin uso.</p>
+      <p>Te devolvemos lo que pagaste, incluido el envío, por el mismo medio de pago. El envío de vuelta lo paga Munay.</p>
+      <p><a class="boton boton--contorno" href="#/arrepentimiento">Botón de arrepentimiento</a></p>
+
+      <h2>Cambios y garantía</h2>
+      <p>Si la pieza llegó con una falla o no es la que compraste, escribinos y lo resolvemos sin costo. Las piezas tienen la garantía legal de 6 meses desde la entrega.</p>
+      <p>Para cambiar una pieza por otra, escribinos y vemos qué opciones hay.</p>
+
+      <h2>Tus datos</h2>
+      <p>Usamos tus datos para cobrar, preparar y entregar el pedido. Los compartimos solo con los servicios que hacen falta para eso, como Mercado Pago, el correo y las plataformas de envíos y de emails. Podés pedirnos verlos, corregirlos o borrarlos por email.</p>
+    </section>`;
+  return { titulo: 'Términos de compra · Munay', seccion: null };
+}

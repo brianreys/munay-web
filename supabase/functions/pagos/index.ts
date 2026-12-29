@@ -4,6 +4,7 @@
  *   POST …/pagos/cotizar costo y plazo del envío según el código postal
  *   POST …/pagos/crear   la web inicia una compra → { codigo, url } para pagar
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
+ *   POST …/pagos/arrepentimiento  botón de arrepentimiento: registra el pedido de cancelación
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
  *   POST …/pagos/avisar  el panel manda el email del estado actual (solo administradoras)
  *   POST …/pagos/editar  el panel corrige los datos de quien compró (solo administradoras)
@@ -70,6 +71,7 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
     if (accion === 'cotizar') return responder(await cotizar(cuerpo, env));
     if (accion === 'crear') return responder(await crear(cuerpo, origen, pedido, env));
     if (accion === 'estado') return responder(await estado(cuerpo, env));
+    if (accion === 'arrepentimiento') return responder(await arrepentimiento(cuerpo, env));
     if (accion === 'avisar') return responder(await avisar(cuerpo, pedido, env));
     if (accion === 'editar') return responder(await editar(cuerpo, pedido, env));
     if (accion === 'envio') return responder(await gestionarEnvio(cuerpo, pedido, env));
@@ -754,11 +756,13 @@ function detalleEntrega(ped: any): string {
 }
 
 /** Pie de los emails a la clienta. El número es el mismo que el de la web (src/config.js). */
-const CONTACTO = `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">¿Alguna duda? Escribinos:<br>
-  WhatsApp <a href="https://wa.me/5492266525892" style="color:#93341d">2266-525892</a> · <a href="mailto:munaypiezas@gmail.com" style="color:#93341d">munaypiezas@gmail.com</a></p>`;
+const contacto = (web: string) => `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">¿Alguna duda? Escribinos:<br>
+  WhatsApp <a href="https://wa.me/5492266525892" style="color:#93341d">2266-525892</a> · <a href="mailto:munaypiezas@gmail.com" style="color:#93341d">munaypiezas@gmail.com</a></p>
+  <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#7d5446">Tenés 10 días corridos desde que recibís el pedido para arrepentirte de la compra, sin costo:
+  <a href="${escapar(web)}/#/arrepentimiento" style="color:#93341d">botón de arrepentimiento</a>.</p>`;
 
 /** Email con el detalle del pedido. Los estilos van en cada etiqueta: muchos correos ignoran las hojas de estilo. */
-export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: string; boton: string; link: string; contacto?: boolean }) {
+export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: string; boton: string; link: string; web?: string }) {
   const fila = (a: string, b: string, fuerte = false) => `<tr>
     <td style="padding:10px 0;border-bottom:1px solid #e4ccbf;${fuerte ? 'font-weight:bold' : ''}">${a}</td>
     <td style="padding:10px 0 10px 16px;border-bottom:1px solid #e4ccbf;text-align:right;vertical-align:top;white-space:nowrap;${fuerte ? 'font-weight:bold' : ''}">${b}</td></tr>`;
@@ -778,7 +782,7 @@ export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: 
     ${fila('Total', pesos(ped.total), true)}
   </table>
   <p style="margin:28px 0 0;text-align:center"><a href="${escapar(c.link)}" style="display:inline-block;padding:14px 28px;background:#63382c;color:#e4ccbf;text-decoration:none">${escapar(c.boton)}</a></p>
-  ${c.contacto ? CONTACTO : ''}
+  ${c.web ? contacto(c.web) : ''}
 </td></tr></table></body></html>`;
 }
 
@@ -814,7 +818,7 @@ function mandarAClienta(ped: any, env: Entorno) {
   const t = textoAviso(ped);
   if (!t) throw new ErrorVisible('Ese estado no tiene un email para mandar.');
   return mandarEmail(ped.email, t.asunto, htmlEmail(ped, {
-    ...t, boton: 'Ver mi pedido', link: `${direccionWeb(env)}/?pedido=${ped.codigo}`, contacto: true,
+    ...t, boton: 'Ver mi pedido', link: `${direccionWeb(env)}/?pedido=${ped.codigo}`, web: direccionWeb(env),
   }), env.EMAIL_AVISOS, env);
 }
 
@@ -842,6 +846,40 @@ async function avisarCompra(ped: any, env: Entorno) {
         boton: 'Abrir en el panel', link: `${direccionWeb(env)}/admin.html#/pedidos`,
       }), ped.email, env)) : null,
   ]);
+}
+
+/**
+ * Botón de arrepentimiento (Disposición 954/2025): sin registro, y con un código
+ * de gestión. Queda anotado aunque los emails no salgan; repetirlo da el mismo código.
+ */
+async function arrepentimiento(cuerpo: any, env: Entorno) {
+  const email = texto(cuerpo.email, 128).toLowerCase();
+  const [encontrado] = Number.isSafeInteger(cuerpo.numero) && email
+    ? (await base(`pedidos?numero=eq.${cuerpo.numero}&email=eq.${encodeURIComponent(email)}&pagado_en=not.is.null&select=codigo`, env)) ?? [] : [];
+  if (!encontrado) throw new ErrorVisible('No encontramos una compra con ese número y ese email. Revisalos o escribinos por WhatsApp.', 404);
+  const ped = await rpc('pedido_completo', { p_codigo: encontrado.codigo }, env);
+  const gestion = `ARR-${ped.numero}-${ped.codigo.slice(0, 6).toUpperCase()}`;
+  await base('pedido_avisos?on_conflict=pedido_id,tipo', env, {
+    method: 'POST', body: JSON.stringify({ pedido_id: ped.id, tipo: 'arrepentimiento' }), headers: { Prefer: 'resolution=ignore-duplicates' },
+  });
+
+  if (emailsListos(env)) {
+    const web = direccionWeb(env);
+    const resultados = await Promise.allSettled([
+      unaSolaVez(ped, 'arrepentimiento-email', env, () => mandarEmail(ped.email, `Recibimos tu cancelación · Pedido #${ped.numero}`, htmlEmail(ped, {
+        titulo: 'Recibimos tu pedido de cancelación',
+        texto: `Tu código de gestión es ${gestion}. Te escribimos para coordinar la devolución.`,
+        boton: 'Ver mi pedido', link: `${web}/?pedido=${ped.codigo}`, web,
+      }), env.EMAIL_AVISOS, env)),
+      env.EMAIL_AVISOS ? unaSolaVez(ped, 'arrepentimiento-munay', env, () => mandarEmail(env.EMAIL_AVISOS!, `⚠ Arrepentimiento · Pedido #${ped.numero}`, htmlEmail(ped, {
+        titulo: 'Pidieron cancelar una compra',
+        texto: `${ped.nombre} usó el botón de arrepentimiento. Código de gestión: ${gestion}. Escribile a ${ped.email} o al ${ped.telefono}.`,
+        boton: 'Abrir en el panel', link: `${web}/admin.html#/pedidos`,
+      }), ped.email, env)) : null,
+    ]);
+    for (const r of resultados) if (r.status === 'rejected') console.error('email arrepentimiento:', r.reason);
+  }
+  return { gestion };
 }
 
 /** Quién es lo decide la base, con la sesión del panel. */

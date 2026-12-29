@@ -23,6 +23,18 @@ export const SITIO = {
   },
 
   /**
+   * Quién vende: la ley pide mostrarlo antes de la compra (página "Términos de
+   * compra"). Completar antes de encender la compra online.
+   */
+  titular: {
+    nombre: '', // nombre y apellido o razón social
+    cuit: '',
+    domicilio: '',
+    email: 'munaypiezas@gmail.com',
+    atencion: '', // ej: 'lunes a viernes de 9 a 17'
+  },
+
+  /**
    * Medición (ver src/js/servicios/medicion.js). Vacío = apagado.
    *  - googleAnalytics: "ID de medición" de GA4, empieza con G- (ej: 'G-ABC123XYZ').
    *  - metaPixel: número del píxel de Meta (Administrador de eventos).

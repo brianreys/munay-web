@@ -3,6 +3,7 @@
  */
 
 import { SITIO } from '../../config.js';
+import { PAGOS_ACTIVOS } from '../servicios/pagos.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { ICONOS } from './iconos.js';
 
@@ -45,6 +46,12 @@ export function renderPie(elemento, { conSobre = true } = {}) {
         </ul>
       </div>
     </div>
+
+    ${PAGOS_ACTIVOS ? `
+    <p class="pie__compra contenedor">
+      <a class="pie__arrepentimiento" href="#/arrepentimiento">Botón de arrepentimiento</a>
+      <a href="#/terminos">Términos de compra</a>
+    </p>` : ''}
 
     <p class="pie__legal">© ${anio} Munay · Todos los derechos reservados</p>
   `;

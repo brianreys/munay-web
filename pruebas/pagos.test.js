@@ -69,6 +69,7 @@ beforeEach(() => {
     if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
     if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
+    if (url.includes('/pedidos?numero=')) return dar(url.includes(`=eq.${pedido.numero}&email=eq.${encodeURIComponent(pedido.email)}&`) && pedido.pagado_en ? [{ codigo: CODIGO }] : []);
     if (url.includes('envio_opcion->guia')) return dar(conGuia ? [{ codigo: CODIGO }] : []);
     if (opciones.method === 'PATCH' && url.includes('&estado=in.(')) {
       if (!url.match(/in\.\((.*)\)/)[1].split(',').includes(pedido.estado)) return dar([]);
@@ -295,6 +296,7 @@ describe('emails', () => {
     expect(llamo('resend')[0].cuerpo.html).toContain(`${WEB}/?pedido=${CODIGO}`);
     const [clienta, munay] = [DATOS.email, 'munay@munay.test'].map((para) => llamo('resend').find((l) => l.cuerpo.to[0] === para).cuerpo.html);
     expect(clienta).toContain('https://wa.me/5492266525892');
+    expect(clienta).toContain(`${WEB}/#/arrepentimiento`);
     expect(munay).not.toContain('wa.me');
   });
 
@@ -305,6 +307,26 @@ describe('emails', () => {
     resend = 500;
     expect((await avisar('ORD1', 'secreto', CON_EMAIL)).status).toBe(200);
     expect(avisos).toEqual([]);
+  });
+
+  it('arrepentimiento: da un código, avisa una vez y no revela compras ajenas', async () => {
+    const pedir = (numero, email) => enviar('arrepentimiento', { numero, email }, WEB, CON_EMAIL);
+    expect((await pedir(1001, DATOS.email)).status).toBe(404); // sin pagar
+    cobrar();
+    expect((await pedir(1001, 'otra@example.com')).status).toBe(404);
+    expect((await pedir('1001&x=1', DATOS.email)).status).toBe(404);
+    expect(mandados()).toEqual([]);
+    expect(await (await pedir(1001, ' Ana@Example.com ')).json()).toEqual({ gestion: 'ARR-1001-AAAAAA' });
+    expect(await (await pedir(1001, DATOS.email)).json()).toEqual({ gestion: 'ARR-1001-AAAAAA' });
+    expect(mandados().map(([para]) => para).sort()).toEqual([DATOS.email, 'munay@munay.test']);
+    expect(avisos).toContain('arrepentimiento');
+  });
+
+  it('el arrepentimiento queda anotado aunque el email falle', async () => {
+    cobrar();
+    resend = 500;
+    expect((await enviar('arrepentimiento', { numero: 1001, email: DATOS.email }, WEB, CON_EMAIL)).status).toBe(200);
+    expect(llamo('pedido_avisos').some((l) => l.metodo === 'POST' && l.cuerpo.tipo === 'arrepentimiento')).toBe(true);
   });
 
   it('desde el panel, solo una administradora', async () => {

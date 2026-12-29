@@ -274,7 +274,7 @@ Sin stock, queda "Consultar disponibilidad" por WhatsApp.
 - [ ] Comisión y plazo de acreditación elegidos en Mercado Pago.
 - [ ] Cuotas: cuántas, y si se ofrecen sin interés.
 - [ ] Unidades cargadas en los productos que se vendan online.
-- [ ] Textos de envíos, cambios y devoluciones, antes de cobrar online.
+- [ ] Datos de quien vende y aprobación de los Términos de compra, antes de cobrar online.
 - [ ] Facturación de las ventas online, a consultar con quien lleve la contabilidad.
 
 ## Fuentes

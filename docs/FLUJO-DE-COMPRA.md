@@ -109,6 +109,7 @@ Lo que **no** hace:
 | Preparado | Listo para retirar (solo retiro en Tandil) | – | Al marcarlo en el panel |
 | En camino | En camino, con el seguimiento | – | Solo con Zipnova, o al marcarlo |
 | Entregado | Entregado | – | Solo con Zipnova, o al marcarlo |
+| Botón de arrepentimiento | Código de gestión | Pidieron cancelar una compra | Solo |
 
 - Salen de `pedidos@munaypiezas.com.ar` con Resend, hasta 100 por día gratis. Muestran el WhatsApp y el Gmail de Munay.
 - Zipnova manda los suyos aparte. Los de "creado" y "despachado" repiten los nuestros: conviene apagarlos.
@@ -119,6 +120,18 @@ Lo que **no** hace:
 Cada compra tiene un link privado, que va en los emails. Muestra el recorrido (pago, preparado, en camino,
 entregado), el detalle y el botón de seguimiento de Zipnova. No muestra dirección, teléfono ni email. Los pasos
 intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de Zipnova.
+
+### 9. Arrepentimiento y términos
+
+- El pie de la web tiene el **Botón de arrepentimiento** y los **Términos de compra**. Aparecen solo con la compra encendida.
+- Se pide el número de pedido y el email, sin registrarse. Da un código de gestión (ARR-…) en el momento y por email.
+- El pedido queda señalado en el panel. **No devuelve la plata solo:** hay que coordinar la devolución, devolver
+  el pago en Mercado Pago y anular la venta.
+- La ley da 10 días corridos desde que se recibe la pieza, y el envío de vuelta lo paga Munay. El sistema no
+  controla el plazo: lo revisa Munay.
+- Normas: [Disposición 954/2025](https://www.boletinoficial.gob.ar/detalleAviso/primera/330827/20250904) (reemplazó
+  a la Resolución 424/2020), [Ley 24.240](https://servicios.infoleg.gob.ar/infolegInternet/anexos/0-4999/638/texact.htm),
+  art. 34, y [Resolución 270/2020](https://www.argentina.gob.ar/normativa/nacional/norma-341933/texto), datos de quien vende.
 
 ## Con qué funciona
 
@@ -149,6 +162,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Corregir datos con el lápiz | Probado en modo demo; falta con la función publicada |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
 | Pago rechazado y nuevo intento; devolución | Falta probar |
+| Botón de arrepentimiento | Probado en modo demo; falta con la función publicada |
 
 ## Qué falta para vender
 
@@ -164,11 +178,12 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 
 **3. Preparar la web**
 
-- [ ] Textos de envíos, cambios y devoluciones, y botón de arrepentimiento.
+- [x] Términos de compra y botón de arrepentimiento.
+- [ ] Completar los datos de quien vende (`titular` en `src/config.js`) y aprobar los textos.
 - [ ] Unidades cargadas en todos los productos que se vendan online.
 - [ ] Registro DMARC en Cloudflare, para que los emails no caigan en spam.
 
-**4. Encender en producción**
+**4. Encender en producción:** paso a paso en [ENCENDER-PRODUCCION.md](ENCENDER-PRODUCCION.md).
 
 - [ ] Ejecutar las migraciones 13 y 14 en el proyecto real.
 - [ ] Crear ahí la función `pagos` y cargar los secretos, con las claves reales de Mercado Pago.
