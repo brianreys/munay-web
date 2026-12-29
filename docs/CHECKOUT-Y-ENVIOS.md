@@ -76,6 +76,7 @@ Tiendanube). Mientras Andreani responde, se usa una tabla en la función `pagos`
 | Río Negro | $12.493 | $16.028 | Bariloche |
 | Resto del país | $12.526 | $16.805 | Salta y Ushuaia |
 
+- Se cotizó declarando $30.000. Falta ver si un valor mayor cambia el precio.
 - Las provincias sin comprobar usan el precio más alto, para no cobrar de menos.
 - Las sucursales salen solas de la lista pública de Andreani: la que atiende el
   código postal y hasta dos más a menos de 15 km. Si no hay cobertura, no se ofrece.
