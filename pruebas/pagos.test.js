@@ -6,7 +6,7 @@
 
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { armarOrden, atender, codigoPostalCorto, htmlEmail, leerOpciones, opcionesAndreani, paqueteDe, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
+import { armarEnvio, armarOrden, atender, codigoPostalCorto, htmlEmail, leerOpciones, opcionesAndreani, paqueteDe, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
 
 const WEB = 'https://munaypiezas.com.ar';
 const ENV = {
@@ -37,6 +37,7 @@ let andreani;
 let avisos; // tipos de email ya anotados
 let esAdmin;
 let resend;
+let conGuia; // ¿la base encuentra un pedido con ese envío?
 
 beforeEach(() => {
   pedido = pedidoBase();
@@ -46,13 +47,16 @@ beforeEach(() => {
   avisos = [];
   esAdmin = true;
   resend = 200;
+  conGuia = true;
   zipnova = { all_results: [resultado('standard_delivery', 7999.5)] };
   vi.stubGlobal('fetch', vi.fn(async (url, opciones = {}) => {
     const cuerpo = opciones.body ? JSON.parse(opciones.body) : undefined;
     llamadas.push({ url: String(url), metodo: opciones.method ?? 'GET', cuerpo });
     const dar = (datos, status = 200) => new Response(JSON.stringify(datos), { status });
     if (url.startsWith('https://api.mercadopago.com')) return orden.error ? dar({}, 500) : dar(orden);
-    if (url.includes('zipnova')) return zipnova ? dar(zipnova) : dar({}, 500);
+    if (url.includes('/label.pdf')) return dar({ format: 'pdf', body: 'JVBERi0x' });
+    if (url.includes('/document.pdf')) return dar({}, 404);
+    if (url.includes('zipnova')) return zipnova?.error ? dar({ message: 'x' }, zipnova.error) : zipnova ? dar(zipnova) : dar({}, 500);
     if (url.includes('andreani')) return dar(andreani);
     if (url.includes('resend')) return dar({}, resend);
     if (url.includes('/rpc/es_admin')) return dar(esAdmin);
@@ -65,6 +69,13 @@ beforeEach(() => {
     if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
     if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
+    if (url.includes('envio_opcion->guia')) return dar(conGuia ? [{ codigo: CODIGO }] : []);
+    if (opciones.method === 'PATCH' && url.includes('&estado=in.(')) {
+      if (!url.match(/in\.\((.*)\)/)[1].split(',').includes(pedido.estado)) return dar([]);
+      Object.assign(pedido, cuerpo);
+      return dar([pedido]);
+    }
+    if (opciones.method === 'PATCH') Object.assign(pedido, cuerpo);
     return dar(null);
   }));
 });
@@ -314,5 +325,90 @@ describe('emails', () => {
     expect(html).not.toContain('<b>AR1');
     expect(textoAviso(ped).texto).toMatch(/DNI/);
     expect(textoAviso({ ...ped, estado: 'preparado' })).toBeNull();
+  });
+});
+
+describe('envío creado en Zipnova', () => {
+  const ENV_Z = { ...ENV, ZIPNOVA_TOKEN: 't', ZIPNOVA_SECRET: 's', ZIPNOVA_CUENTA: '55', RESEND_API_KEY: 'r', EMAIL_REMITENTE: 'a@munay.test' };
+  const envio = (hacer) => enviar('envio', { codigo: CODIGO, hacer }, WEB, ENV_Z);
+  const avisoZ = (cuerpo) => atender(new Request('https://base.test/pagos/zipnova', { method: 'POST', body: JSON.stringify(cuerpo) }), ENV_Z);
+  const creados = () => llamadas.filter((l) => l.url.endsWith('/v2/shipments') && l.metodo === 'POST');
+
+  beforeEach(() => {
+    Object.assign(pedido, {
+      estado: 'pagado', pagado_en: '2026-12-29T12:00:00Z', entrega: 'envio', envio: 8000, nombre: 'Ana Prueba', documento: '30123456',
+      localidad: 'Azul', provincia: 'Buenos Aires', codigo_postal: '7300',
+      envio_opcion: { id: 'standard_delivery:7', nombre: 'Entrega', detalle: 'Correo X', despacho: 'carrier_dropoff', domicilio: { calle: 'Mitre', numero: '12', piso: '2 B' } },
+    });
+    zipnova = { id: 900, status: 'documentation_ready', status_name: 'Pendiente', price_incl_tax: 7999.5, tracking: 'https://zipnova.test/900' };
+  });
+
+  it('usa el correo, el paquete y la dirección que se cotizaron', () => {
+    expect(armarEnvio(pedido, ENV_Z)).toMatchObject({
+      external_id: 'munay-1001-aaaaaaaa', prevent_duplicates: true, service_type: 'standard_delivery', carrier_id: 7, logistic_type: 'carrier_dropoff',
+      declared_value: 2500, destination: { street: 'Mitre', street_number: '12', street_extras: '2 B', zipcode: '7300' }, packages: [{ weight: 500 }],
+    });
+    pedido.envio_opcion.id = 'pickup_point:233:1407';
+    expect(armarEnvio(pedido, ENV_Z).destination).toEqual({ name: 'Ana Prueba', document: '30123456', email: DATOS.email, phone: DATOS.telefono, point_id: 1407 });
+    expect(() => armarEnvio({ ...pedido, entrega: 'retiro' }, ENV_Z)).toThrow(/no va por Zipnova/);
+    expect(() => armarEnvio({ ...pedido, envio_opcion: { id: 'andreani:domicilio' } }, ENV_Z)).toThrow(/no va por Zipnova/);
+  });
+
+  it('la compra guarda la calle y el número por separado', async () => {
+    zipnova = { all_results: [resultado('standard_delivery', 8000, { logistic_type: 'carrier_dropoff' })] };
+    await enviar('crear', { items: [{ variante: VARIANTE, cantidad: 2 }], datos: CON_ENVIO, envio: { id: 'standard_delivery:7', precio: 8000 } }, WEB, ENV_Z);
+    expect(llamo('crear_pedido')[0].cuerpo.p_datos.envioOpcion).toMatchObject({ despacho: 'carrier_dropoff', domicilio: { calle: 'Calle', numero: '123' } });
+  });
+
+  it('solo una administradora, y solo un pedido pagado', async () => {
+    esAdmin = false;
+    expect((await envio('crear')).status).toBe(403);
+    esAdmin = true;
+    pedido.pagado_en = null;
+    expect((await envio('crear')).status).toBe(409);
+    expect(creados()).toHaveLength(0);
+  });
+
+  it('no crea dos veces, salvo que el anterior se haya anulado', async () => {
+    expect(await (await envio('crear')).json()).toEqual({ guia: { id: 900, estado: 'documentation_ready', nombre: 'Pendiente', costo: 7999.5 } });
+    expect(pedido).toMatchObject({ estado: 'pagado', seguimiento: 'https://zipnova.test/900', envio_opcion: { id: 'standard_delivery:7' } });
+    await envio('crear');
+    expect(creados()).toHaveLength(1);
+    zipnova.status = 'cancelled';
+    await envio('crear');
+    expect(creados()).toHaveLength(2);
+  });
+
+  it('baja la etiqueta aunque no haya guía de despacho', async () => {
+    expect((await envio('etiqueta')).status).toBe(409);
+    await envio('crear');
+    expect(await (await envio('etiqueta')).json()).toEqual({ etiqueta: 'JVBERi0x', documento: null });
+  });
+
+  it('el aviso hace avanzar el pedido una sola vez y nunca hacia atrás', async () => {
+    await envio('crear');
+    // Lo que diga el aviso no importa: vale lo que responde Zipnova
+    await avisoZ({ data: { shipment_id: 900, status_code: 'delivered' } });
+    expect(pedido.estado).toBe('pagado');
+    zipnova.status = 'admitted';
+    await avisoZ({ data: { shipment_id: 900 } });
+    await avisoZ({ data: { shipment_id: 900 } });
+    expect(pedido.estado).toBe('enviado');
+    expect(llamo('resend').map((l) => l.cuerpo.subject)).toEqual(['En camino · Pedido #1001']);
+    zipnova.status = 'delivered';
+    await avisoZ({ data: { shipment_id: 900 } });
+    zipnova.status = 'in_transit';
+    await avisoZ({ data: { shipment_id: 900 } });
+    expect(pedido.estado).toBe('entregado');
+  });
+
+  it('ignora envíos ajenos sin consultar a Zipnova, y pide reintento si algo falla', async () => {
+    conGuia = false;
+    expect((await avisoZ({ data: { shipment_id: 5 } })).status).toBe(200);
+    expect((await avisoZ({ data: { shipment_id: '5&x=1' } })).status).toBe(200);
+    expect(llamo('zipnova.com.ar')).toHaveLength(0);
+    conGuia = true;
+    zipnova = { error: 500 };
+    expect((await avisoZ({ data: { shipment_id: 900 } })).status).toBe(500);
   });
 });

@@ -3285,6 +3285,7 @@ details[open] > .categoria-admin__resumen::after {
   overflow-wrap: anywhere;
 }
 
+.pedido__envio,
 .pedido__avanzar {
   display: flex;
   flex-wrap: wrap;

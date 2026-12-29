@@ -801,6 +801,8 @@ export async function listarPedidos() {
       envioNombre: p.envio_opcion ? `${p.envio_opcion.nombre} (${detalle[0]})` : '',
       sucursal: /^pickup_point:|:sucursal:/.test(p.envio_opcion?.id ?? '') ? detalle.slice(1).join(' · ') : '',
       seguimiento: p.seguimiento,
+      porZipnova: p.entrega === 'envio' && /^\w+:\d+(:|$)/.test(p.envio_opcion?.id ?? ''),
+      guia: p.envio_opcion?.guia ?? null,
       total: Number(p.total),
       creadoEn: p.creado_en,
       avisos: p.pedido_avisos.map((a) => a.tipo),
@@ -816,21 +818,26 @@ export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
 }
 
 /** Lo manda la función `pagos`, que comprueba la sesión del panel. */
-export async function avisarPedido(pedido, { repetir = false } = {}) {
+export const avisarPedido = async (pedido, { repetir = false } = {}) =>
+  (await llamarPagos('avisar', { codigo: pedido.codigo, repetir })).enviado;
+
+export const gestionarEnvio = (pedido, hacer) => llamarPagos('envio', { codigo: pedido.codigo, hacer });
+
+async function llamarPagos(accion, cuerpo) {
   const { data: { session } } = await supabase.auth.getSession();
   let respuesta;
   try {
-    respuesta = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/pagos/avisar`, {
+    respuesta = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/pagos/${accion}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${session?.access_token ?? ''}` },
-      body: JSON.stringify({ codigo: pedido.codigo, repetir }),
+      body: JSON.stringify(cuerpo),
     });
   } catch {
-    throw new Error('No hay conexión con el servidor de emails.');
+    throw new Error('No hay conexión con el servidor.');
   }
   const datos = await respuesta.json().catch(() => ({}));
-  if (!respuesta.ok) throw new Error(datos.error ?? 'No se pudo mandar el email.');
-  return datos.enviado;
+  if (!respuesta.ok) throw new Error(datos.error ?? 'No se pudo completar. Probá de nuevo.');
+  return datos;
 }
 
 /* -------------------------------------------------------------------------- */

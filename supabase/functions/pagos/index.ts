@@ -6,6 +6,9 @@
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
  *   POST …/pagos/avisar  el panel manda el email del estado actual (solo administradoras)
+ *   POST …/pagos/envio   el panel crea el envío en Zipnova, lo actualiza o baja la etiqueta
+ *                        (solo administradoras)
+ *   POST …/pagos/zipnova Zipnova avisa que un envío cambió de estado (webhook «status»)
  *
  * Secretos (Supabase → Edge Functions → Secrets). Nunca van en el código:
  *   MP_ACCESS_TOKEN    Access Token de la aplicación de Mercado Pago
@@ -13,7 +16,7 @@
  *   ORIGENES           webs que pueden usarla, separadas por coma
  *                      (ej: https://munaypiezas.com.ar,http://localhost:5173)
  *   MP_CUOTAS          opcional: máximo de cuotas (1 a 36)
- *   ZIPNOVA_TOKEN, ZIPNOVA_SECRET, ZIPNOVA_CUENTA   para cotizar envíos (y
+ *   ZIPNOVA_TOKEN, ZIPNOVA_SECRET, ZIPNOVA_CUENTA   para cotizar y crear envíos (y
  *                      ZIPNOVA_ORIGEN, opcional: id del domicilio de despacho).
  *                      Sin ellos, el envío queda a coordinar.
  *   ANDREANI           opcional: "si" para ofrecer también Andreani, con la tabla de precios
@@ -46,6 +49,7 @@ class ErrorVisible extends Error {
 export async function atender(pedido: Request, env: Entorno): Promise<Response> {
   const accion = new URL(pedido.url).pathname.replace(/\/+$/, '').split('/').pop();
   if (accion === 'aviso') return atenderAviso(pedido, env);
+  if (accion === 'zipnova') return atenderZipnova(pedido, env);
 
   const origen = pedido.headers.get('origin') ?? '';
   const permitido = (env.ORIGENES ?? '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean).includes(origen);
@@ -66,6 +70,7 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
     if (accion === 'crear') return responder(await crear(cuerpo, origen, pedido, env));
     if (accion === 'estado') return responder(await estado(cuerpo, env));
     if (accion === 'avisar') return responder(await avisar(cuerpo, pedido, env));
+    if (accion === 'envio') return responder(await gestionarEnvio(cuerpo, pedido, env));
     return responder({ error: 'No existe.' }, 404);
   } catch (error) {
     if (error instanceof ErrorVisible) return responder({ error: error.message }, error.codigoHttp);
@@ -125,12 +130,14 @@ export function validarCompra(cuerpo: any) {
   }
   if (datos.entrega === 'tandil') Object.assign(datos, { localidad: 'Tandil', provincia: 'Buenos Aires', codigoPostal: '7000' });
   // Para retirar (en Tandil o en una sucursal del correo) no hace falta la dirección
+  let domicilio = null; // la calle y el número por separado: así los pide el correo
   if (datos.entrega === 'tandil' || (datos.entrega === 'envio' && !esSucursal(cuerpo.envio?.id))) {
     if (calle.length < 2) throw new ErrorVisible('Escribí la calle de entrega.');
     if (!/\d|^s\/?n$/i.test(numero)) throw new ErrorVisible('Escribí el número de la dirección (o S/N si no tiene).');
-    datos.direccion = [`${calle} ${numero}`, texto(c.piso, 40)].filter(Boolean).join(', ');
+    domicilio = { calle, numero, piso: texto(c.piso, 40) };
+    datos.direccion = [`${calle} ${numero}`, domicilio.piso].filter(Boolean).join(', ');
   }
-  return { items, datos };
+  return { items, datos, domicilio };
 }
 
 const PROVINCIAS = ['Buenos Aires', 'Capital Federal', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos',
@@ -180,7 +187,7 @@ export function armarOrden(ped: any, web: string, cuotas?: string) {
 }
 
 async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
-  const { items, datos } = validarCompra(cuerpo);
+  const { items, datos, domicilio } = validarCompra(cuerpo);
 
   // El costo del envío se vuelve a cotizar acá: el que manda la web solo se usa para comparar
   let envio = 0;
@@ -212,7 +219,7 @@ async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
 
   const ip = (pedido.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
   const huella = ip ? (await hmac(env.SUPABASE_SERVICE_ROLE_KEY ?? '', ip)).slice(0, 32) : '';
-  const ped = await rpc('crear_pedido', { p_items: items, p_datos: { ...datos, envio, envioOpcion }, p_origen: huella, p_minutos: MINUTOS_DE_RESERVA }, env);
+  const ped = await rpc('crear_pedido', { p_items: items, p_datos: { ...datos, envio, envioOpcion: envioOpcion && { ...envioOpcion, domicilio } }, p_origen: huella, p_minutos: MINUTOS_DE_RESERVA }, env);
 
   try {
     const orden = await mp('', env, { method: 'POST', body: JSON.stringify(armarOrden(ped, web, env.MP_CUOTAS)) }, ped.codigo);
@@ -255,8 +262,8 @@ export const paqueteDe = (piezas: number) => (piezas <= PESOS.length
   ? { length: 20, width: 10, height: 5, weight: PESOS[piezas - 1] }
   : { length: 20, width: 10, height: 10, weight: 1500 });
 
-/** `tipo` le dice a la web si hace falta pedir la dirección. */
-export type Opcion = { id: string; tipo: 'sucursal' | 'domicilio'; nombre: string; detalle: string; precio: number; llega: string | null };
+/** `tipo` le dice a la web si hace falta pedir la dirección; `despacho` es cómo se entrega el paquete al correo (Zipnova). */
+export type Opcion = { id: string; tipo: 'sucursal' | 'domicilio'; nombre: string; detalle: string; precio: number; llega: string | null; despacho?: string };
 
 /**
  * Precios finales de Andreani desde Tandil, según la provincia de destino.
@@ -345,26 +352,15 @@ async function cotizarZipnova(items: { variante: string; cantidad: number }[], d
     const precios = new Map((filas ?? []).map((f: any) => [f.id, Number(f.precio)]));
     const valor = items.reduce((suma, i) => suma + Number(precios.get(i.variante.toLowerCase()) ?? 0) * i.cantidad, 0);
 
-    const respuesta = await fetch('https://api.zipnova.com.ar/v2/shipments/quote', {
-      method: 'POST',
-      signal: AbortSignal.timeout(6_000),
-      headers: {
-        Authorization: `Basic ${btoa(`${env.ZIPNOVA_TOKEN}:${env.ZIPNOVA_SECRET}`)}`,
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        account_id: Number(env.ZIPNOVA_CUENTA),
-        ...(env.ZIPNOVA_ORIGEN ? { origin_id: Number(env.ZIPNOVA_ORIGEN) } : {}),
-        source: 'munay-web',
-        declared_value: valor,
-        destination: destino,
-        packages: [{ ...paqueteDe(items.reduce((suma, i) => suma + i.cantidad, 0)), classification_id: 'default', description_1: 'Bijouterie' }],
-        pickup_points_limit: 3,
-      }),
+    const cotizacion = await zipnova('/quote', env, 6_000, {
+      account_id: Number(env.ZIPNOVA_CUENTA),
+      ...(env.ZIPNOVA_ORIGEN ? { origin_id: Number(env.ZIPNOVA_ORIGEN) } : {}),
+      source: 'munay-web',
+      declared_value: valor,
+      destination: destino,
+      packages: [paqueteZipnova(items)],
+      pickup_points_limit: 3,
     });
-    if (!respuesta.ok) throw new Error(`Zipnova ${respuesta.status}: ${(await respuesta.text()).slice(0, 500)}`);
-    const cotizacion = await respuesta.json();
     // Queda en los registros de la función: qué correos ofrece la cuenta y por qué se descarta alguno
     console.log('zipnova:', JSON.stringify((cotizacion.all_results ?? []).map((r: any) => [
       r.carrier?.name, r.service_type?.code, r.logistic_type, r.amounts?.price_incl_tax, r.selectable ? 'ok' : r.impediments,
@@ -376,6 +372,30 @@ async function cotizarZipnova(items: { variante: string; cantidad: number }[], d
   }
 }
 
+const paqueteZipnova = (items: { cantidad: number }[]) =>
+  ({ ...paqueteDe(items.reduce((suma, i) => suma + i.cantidad, 0)), classification_id: 'default', description_1: 'Bijouterie' });
+
+class ErrorZipnova extends Error {
+  constructor(public status: number, public detalle: string) {
+    super(`Zipnova ${status}: ${detalle}`);
+  }
+}
+
+/** Con `cuerpo` es un POST; sin él, un GET. */
+async function zipnova(ruta: string, env: Entorno, espera: number, cuerpo?: unknown) {
+  const respuesta = await fetch(`https://api.zipnova.com.ar/v2/shipments${ruta}`, {
+    ...(cuerpo ? { method: 'POST', body: JSON.stringify(cuerpo) } : {}),
+    signal: AbortSignal.timeout(espera),
+    headers: {
+      Authorization: `Basic ${btoa(`${env.ZIPNOVA_TOKEN}:${env.ZIPNOVA_SECRET}`)}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+  });
+  if (!respuesta.ok) throw new ErrorZipnova(respuesta.status, (await respuesta.text()).slice(0, 500));
+  return respuesta.json();
+}
+
 /** De la respuesta de Zipnova a lo que se muestra: cada correo con sus servicios, de la más barata a la más cara. */
 export function leerOpciones(respuesta: any): Opcion[] {
   const opciones: Opcion[] = [];
@@ -385,7 +405,7 @@ export function leerOpciones(respuesta: any): Opcion[] {
   for (const r of [...(respuesta?.all_results ?? [])].sort((a, b) => costo(a) - costo(b))) {
     const precio = Math.ceil(Number(r?.amounts?.price_incl_tax));
     if (!r?.selectable || !(precio > 0)) continue;
-    const comun = { precio, llega: r.delivery_time?.estimated_delivery ?? null };
+    const comun = { precio, llega: r.delivery_time?.estimated_delivery ?? null, despacho: r.logistic_type };
     const id = `${r.service_type?.code}:${r.carrier?.id}`;
     if (vistos.has(id)) continue;
     vistos.add(id);
@@ -407,6 +427,145 @@ export function leerOpciones(respuesta: any): Opcion[] {
     }
   }
   return opciones.sort((a, b) => a.precio - b.precio);
+}
+
+/* ----- Envíos creados en Zipnova --------------------------------------------------- */
+
+/** Lo que se guarda del envío, dentro de `pedidos.envio_opcion`. */
+const guiaDe = (e: any) => ({ id: e.id, estado: e.status, nombre: e.status_name ?? e.status, costo: Number(e.price_incl_tax) || null });
+
+/** Estados de Zipnova que hacen avanzar el pedido. Los demás solo se muestran en el panel. */
+const EN_CAMINO = ['shipped', 'in_transit_to_crossdock', 'admitted', 'xd_pending', 'crossdock', 'in_transit_to_carrier',
+  'received_by_carrier', 'in_transit', 'delivery_attempt', 'out_for_delivery', 'available_for_pickup'];
+const ENTREGADOS = ['delivered', 'delivered_with_damage'];
+/** El envío ya no sirve: se puede crear otro. */
+const ANULADOS = ['cancelled', 'expired'];
+
+/** Cuerpo para crear el envío: lo mismo que se cotizó y se cobró. */
+export function armarEnvio(ped: any, env: Entorno) {
+  const opcion = ped.envio_opcion ?? {};
+  const [servicio, correo, punto] = String(opcion.id ?? '').split(':');
+  if (ped.entrega !== 'envio' || !/^\d+$/.test(correo ?? '')) throw new ErrorVisible('Este pedido no va por Zipnova.', 409);
+  if (servicio !== 'pickup_point' && !opcion.domicilio) {
+    throw new ErrorVisible('Este pedido es anterior a los envíos automáticos. Cargalo a mano en Zipnova.', 409);
+  }
+  return {
+    account_id: Number(env.ZIPNOVA_CUENTA),
+    origin_id: env.ZIPNOVA_ORIGEN || 'auto',
+    // El número se repite entre el proyecto de pruebas y el real; con el código, no
+    external_id: `munay-${ped.numero}-${ped.codigo.slice(0, 8)}`,
+    prevent_duplicates: true,
+    source: 'munay-web',
+    service_type: servicio,
+    carrier_id: Number(correo),
+    ...(opcion.despacho ? { logistic_type: opcion.despacho } : {}),
+    declared_value: ped.items.reduce((suma: number, i: any) => suma + Number(i.precio_unitario) * i.cantidad, 0),
+    destination: {
+      name: ped.nombre,
+      document: ped.documento,
+      email: ped.email,
+      phone: ped.telefono,
+      ...(servicio === 'pickup_point' ? { point_id: Number(punto) } : {
+        street: opcion.domicilio.calle,
+        street_number: opcion.domicilio.numero,
+        street_extras: opcion.domicilio.piso,
+        city: ped.localidad,
+        state: ped.provincia,
+        zipcode: ped.codigo_postal,
+      }),
+    },
+    packages: [paqueteZipnova(ped.items)],
+  };
+}
+
+/** Desde el panel. `hacer`: "crear" (descuenta del saldo de Zipnova), "actualizar" o "etiqueta". */
+async function gestionarEnvio(cuerpo: any, pedido: Request, env: Entorno) {
+  if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  await exigirAdmin(pedido, env);
+  if (!env.ZIPNOVA_TOKEN || !env.ZIPNOVA_SECRET || !env.ZIPNOVA_CUENTA) throw new ErrorVisible('Zipnova todavía no está configurado.', 409);
+  const ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);
+  if (!ped) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  const guia = ped.envio_opcion?.guia;
+
+  try {
+    if (cuerpo.hacer === 'crear') {
+      if (!ped.pagado_en || !['pagado', 'preparado'].includes(ped.estado)) throw new ErrorVisible('Solo se crea el envío de un pedido pagado y sin despachar.', 409);
+      // Si ya hay uno vigente, no se paga otro
+      const vigente = guia && await zipnova(`/${guia.id}`, env, 10_000);
+      const envio = vigente && !ANULADOS.includes(vigente.status) ? vigente : await zipnova('', env, 25_000, armarEnvio(ped, env));
+      return { guia: await anotarEnvio(ped, envio, env) };
+    }
+    if (!guia) throw new ErrorVisible('Este pedido todavía no tiene un envío creado.', 409);
+    if (cuerpo.hacer === 'actualizar') return { guia: await anotarEnvio(ped, await zipnova(`/${guia.id}`, env, 10_000), env) };
+    if (cuerpo.hacer === 'etiqueta') {
+      const etiqueta = pdfDe(await zipnova(`/${guia.id}/label.pdf`, env, 20_000));
+      if (!etiqueta) throw new ErrorVisible('Zipnova no devolvió la etiqueta. Bajala desde su web.', 502);
+      // No todos los correos usan guía de despacho
+      const documento = await zipnova(`/${guia.id}/document.pdf`, env, 10_000).then(pdfDe).catch(() => null);
+      return { etiqueta, documento };
+    }
+  } catch (error) {
+    if (error instanceof ErrorVisible) throw error;
+    console.error('zipnova:', error);
+    if (error instanceof ErrorZipnova) {
+      if (error.status === 409) throw new ErrorVisible('Zipnova todavía lo está procesando. Probá de nuevo en un minuto. Si sigue igual, revisá que tengas saldo.', 409);
+      throw new ErrorVisible(`Zipnova rechazó el pedido: ${error.detalle.slice(0, 300)}`, 502);
+    }
+    throw new ErrorVisible('No pudimos conectar con Zipnova. Probá de nuevo: si el envío llegó a crearse, no se duplica.', 502);
+  }
+  throw new ErrorVisible('No existe.', 404);
+}
+
+/** El PDF viene en base64 dentro de la respuesta ("JVBER" = "%PDF"). */
+const pdfDe = (respuesta: any): string | null =>
+  Object.values({ ...respuesta, ...respuesta?.data }).find((v): v is string => typeof v === 'string' && v.startsWith('JVBER')) ?? null;
+
+/** Guarda cómo está el envío y, si avanzó, pasa el pedido a enviado o entregado y le avisa a quien compró. */
+async function anotarEnvio(ped: any, envio: any, env: Entorno) {
+  const guia = guiaDe(envio);
+  await base(`pedidos?id=eq.${ped.id}`, env, {
+    method: 'PATCH',
+    body: JSON.stringify({ envio_opcion: { ...ped.envio_opcion, guia }, ...(envio.tracking ? { seguimiento: envio.tracking } : {}) }),
+  });
+
+  const estado = ENTREGADOS.includes(guia.estado) ? 'entregado' : EN_CAMINO.includes(guia.estado) ? 'enviado' : null;
+  if (!estado) return guia;
+  // Nunca hacia atrás, y solo una vez aunque lleguen dos avisos juntos
+  const previos = estado === 'entregado' ? 'pagado,preparado,enviado' : 'pagado,preparado';
+  const avanzo = await base(`pedidos?id=eq.${ped.id}&estado=in.(${previos})`, env, {
+    method: 'PATCH',
+    body: JSON.stringify({ estado, [`${estado}_en`]: new Date().toISOString() }),
+    headers: { Prefer: 'return=representation' },
+  });
+  if (avanzo?.length && emailsListos(env)) {
+    try {
+      const actual = await rpc('pedido_completo', { p_codigo: ped.codigo }, env);
+      await unaSolaVez(actual, estado, env, () => mandarAClienta(actual, env));
+    } catch (error) {
+      console.error(`email ${estado}:`, error); // desde el panel se puede mandar de nuevo
+    }
+  }
+  return guia;
+}
+
+/**
+ * Zipnova no firma sus avisos: del contenido solo se usa el número de envío, y
+ * el estado se le pregunta a Zipnova con la clave de la cuenta.
+ */
+async function atenderZipnova(pedido: Request, env: Entorno): Promise<Response> {
+  if (pedido.method !== 'POST') return new Response('Método no permitido', { status: 405 });
+  try {
+    const id = Number((await pedido.json().catch(() => null))?.data?.shipment_id);
+    if (!Number.isSafeInteger(id) || id <= 0) return new Response('Sin envío', { status: 200 });
+    const [encontrado] = (await base(`pedidos?envio_opcion->guia->>id=eq.${id}&select=codigo`, env)) ?? [];
+    if (!encontrado) return new Response('Envío desconocido', { status: 200 }); // cargado a mano, o de otra web
+    const ped = await rpc('pedido_completo', { p_codigo: encontrado.codigo }, env);
+    await anotarEnvio(ped, await zipnova(`/${id}`, env, 10_000), env);
+    return new Response('ok', { status: 200 });
+  } catch (error) {
+    console.error('aviso de zipnova:', error);
+    return new Response('Error', { status: 500 }); // Zipnova vuelve a intentar cada hora
+  }
 }
 
 /* ----- Estado ---------------------------------------------------------------- */
@@ -613,15 +772,19 @@ async function avisarCompra(ped: any, env: Entorno) {
   ]);
 }
 
-/** Desde el panel: manda a la clienta el email del estado actual. Con `repetir`, aunque ya haya salido. */
-async function avisar(cuerpo: any, pedido: Request, env: Entorno) {
-  if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
-  // Quién es lo decide la base, con la sesión del panel
+/** Quién es lo decide la base, con la sesión del panel. */
+async function exigirAdmin(pedido: Request, env: Entorno) {
   const sesion = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/es_admin`, {
     method: 'POST', body: '{}',
     headers: { apikey: pedido.headers.get('apikey') ?? '', Authorization: pedido.headers.get('authorization') ?? '', 'Content-Type': 'application/json' },
   });
-  if (!sesion.ok || (await sesion.json()) !== true) throw new ErrorVisible('Tu cuenta no tiene permiso para mandar emails.', 403);
+  if (!sesion.ok || (await sesion.json()) !== true) throw new ErrorVisible('Tu cuenta no tiene permiso para esto.', 403);
+}
+
+/** Desde el panel: manda a la clienta el email del estado actual. Con `repetir`, aunque ya haya salido. */
+async function avisar(cuerpo: any, pedido: Request, env: Entorno) {
+  if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  await exigirAdmin(pedido, env);
   if (!emailsListos(env)) throw new ErrorVisible('Los emails todavía no están configurados (falta la cuenta de Resend).', 409);
 
   const ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);

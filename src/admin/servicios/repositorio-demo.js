@@ -683,7 +683,7 @@ export async function listarPedidos() {
   return Object.entries(leerPedidos())
     .filter(([, p]) => p.cliente) // los de versiones anteriores no tienen los datos
     .map(([id, p]) => ({
-      motivo: '', avisos: [], ...p, id, codigo: id,
+      motivo: '', avisos: [], guia: null, ...p, id, codigo: id, porZipnova: p.entrega === 'envio',
       ...Object.fromEntries(['nombre', 'email', 'telefono', 'documento', 'direccion', 'localidad', 'provincia', 'codigoPostal', 'nota'].map((n) => [n, p.cliente[n] ?? ''])),
     }))
     .sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
@@ -691,6 +691,17 @@ export async function listarPedidos() {
 
 export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   cambiarPedido(id, { estado, ...(seguimiento === null || seguimiento === undefined ? {} : { seguimiento }) });
+}
+
+/** Envío simulado: cada «actualizar» lo adelanta un paso. */
+export async function gestionarEnvio(pedido, hacer) {
+  if (hacer === 'etiqueta') throw new Error('En el modo demo no hay etiqueta para descargar.');
+  const pasos = [['documentation_ready', 'Pendiente de preparación'], ['in_transit', 'En camino', 'enviado'], ['delivered', 'Entregado', 'entregado']];
+  const actual = pasos.findIndex(([codigo]) => codigo === pedido.guia?.estado);
+  const [estado, nombre, pasaA] = pasos[Math.min(actual + 1, pasos.length - 1)];
+  const guia = { id: 1, estado, nombre, costo: pedido.envio };
+  cambiarPedido(pedido.id, { guia, ...(pasaA ? { estado: pasaA } : {}) });
+  return { guia };
 }
 
 /** En el modo demo no se manda nada: solo se anota. */

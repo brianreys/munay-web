@@ -4,6 +4,7 @@
  * Cada pedido muestra qué preparar, a quién y a dónde va. El botón principal
  * lo pasa al estado siguiente y, si corresponde, le avisa por email a quien
  * compró. No toca el stock ni las ventas: eso ya pasó al acreditarse el pago.
+ * Los que van por correo se crean en Zipnova desde acá, y su estado avanza solo.
  */
 
 import { mostrarAviso } from '../componentes/avisos.js';
@@ -33,6 +34,15 @@ export function vecinos({ estado, entrega }) {
   const pasos = pasosDe(entrega).map((p) => p.estado);
   const i = pasos.indexOf(estado);
   return i < 0 ? { siguiente: null, anterior: null } : { siguiente: pasos[i + 1] ?? null, anterior: pasos[i - 1] ?? null };
+}
+
+/** El envío de Zipnova sigue en pie (si se anuló o venció, se puede crear otro). */
+const guiaVigente = (p) => Boolean(p.guia) && !['cancelled', 'expired'].includes(p.guia.estado);
+
+function descargarPdf(base64, nombre) {
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'application/pdf' }));
+  Object.assign(document.createElement('a'), { href: url, download: nombre }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 /** @param {{ contenedor: HTMLElement, repositorio: Object }} contexto */
@@ -95,6 +105,18 @@ export async function vistaPedidos({ contenedor, repositorio }) {
     return enviado ? `Le mandamos el email a ${pedido.email}.` : 'Ese email ya se había mandado.';
   }
 
+  /** Crear, actualizar o bajar la etiqueta. Devuelve el mensaje para mostrar. */
+  async function gestionarEnvio(pedido, hacer) {
+    const { guia, etiqueta, documento } = await repositorio.gestionarEnvio(pedido, hacer);
+    if (hacer === 'etiqueta') {
+      descargarPdf(etiqueta, `etiqueta-${pedido.numero}.pdf`);
+      if (documento) descargarPdf(documento, `guia-${pedido.numero}.pdf`);
+      return documento ? 'Se descargaron la etiqueta y la guía de despacho.' : 'Se descargó la etiqueta.';
+    }
+    if (hacer === 'actualizar') return `Zipnova: ${guia.nombre}.`;
+    return `Envío creado.${guia.costo ? ` Costo en Zipnova: ${formatearPrecio(guia.costo)}.` : ''}`;
+  }
+
   contenedor.addEventListener('click', (evento) => {
     const boton = evento.target.closest('button');
     if (!boton) return;
@@ -118,6 +140,11 @@ export async function vistaPedidos({ contenedor, repositorio }) {
         await repositorio.cambiarEstadoPedido(pedido.id, boton.dataset.volver);
         return `Pedido #${pedido.numero}: ${ESTADOS[boton.dataset.volver].toLowerCase()}.`;
       });
+    }
+    if (boton.dataset.envio) {
+      if (boton.dataset.envio === 'crear' && !confirm(`¿Crear el envío del pedido #${pedido.numero} en Zipnova? Se descuenta de tu saldo (cobraste ${formatearPrecio(pedido.envio)} de envío). Revisá antes los datos: después no se pueden cambiar.`)) return;
+      boton.disabled = true;
+      hacer(() => gestionarEnvio(pedido, boton.dataset.envio));
     }
     if ('reenviar' in boton.dataset) {
       const repetir = pedido.avisos.includes(pedido.estado);
@@ -161,6 +188,7 @@ function pedidoHtml(p) {
     ['Contacto', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a> · <a href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">${esc(p.telefono)}</a>`],
     ['Aclaraciones', esc(p.nota)],
     ['Seguimiento', enlace ? `<a href="${esc(p.seguimiento)}" target="_blank" rel="noopener">Abrir el seguimiento</a>` : esc(p.seguimiento)],
+    ['Zipnova', p.guia ? `Envío ${esc(p.guia.id)} · ${esc(p.guia.nombre)}${p.guia.costo ? ` · ${formatearPrecio(p.guia.costo)}` : ''}` : ''],
     ['Emails', p.avisos.filter((a) => ESTADOS[a]).map((a) => ({ pagado: 'compra recibida', preparado: 'listo para retirar', enviado: 'en camino', entregado: 'entregado' })[a]).filter(Boolean).join(', ')],
   ].filter(([, valor]) => valor);
 
@@ -178,6 +206,13 @@ function pedidoHtml(p) {
         <li><strong>Total</strong><strong>${formatearPrecio(p.total)}</strong></li>
       </ul>
       <dl class="pedido__datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      ${p.porZipnova && (['pagado', 'preparado'].includes(p.estado) || (p.estado === 'enviado' && guiaVigente(p))) ? `
+        <div class="pedido__envio">
+          ${guiaVigente(p) ? `
+            <button type="button" class="boton boton--chico" data-envio="etiqueta">Descargar etiqueta</button>
+            <button type="button" class="boton boton--contorno boton--chico" data-envio="actualizar">Actualizar envío</button>`
+            : '<button type="button" class="boton boton--chico" data-envio="crear">Crear envío en Zipnova</button>'}
+        </div>` : ''}
       ${siguiente ? `
         <form class="pedido__avanzar" data-avanzar="${esc(p.id)}" data-estado="${siguiente}">
           ${siguiente === 'enviado' ? `

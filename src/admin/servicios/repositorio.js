@@ -55,6 +55,9 @@
  *   cambiarEstadoPedido(id, estado, seguimiento) → solo pedidos pagados; no toca stock ni ventas
  *   avisarPedido(pedido, { repetir })     → email del estado actual a quien compró; false = ya
  *                                           había salido
+ *   gestionarEnvio(pedido, hacer)         → envío en Zipnova. "crear" (descuenta del saldo) y
+ *                                           "actualizar" → { guia }; "etiqueta" → { etiqueta,
+ *                                           documento } en base64
  *   listarHistorial({ antesDe, limite })  → cambios, los más nuevos primero
  *   migracionesAplicadas()                → números de migración ejecutados (null = sin registro)
  *

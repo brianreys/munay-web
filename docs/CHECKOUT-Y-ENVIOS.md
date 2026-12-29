@@ -47,7 +47,7 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 - Al pagar se vuelve a cotizar en el servidor: si el costo cambió, se avisa y no se cobra.
 - Se cobra el precio con impuestos, redondeado al peso hacia arriba.
 - Se pide el DNI de quien recibe porque Zipnova lo exige para crear el envío.
-- La etiqueta se genera a mano en el panel de Zipnova; crearla sola queda para después.
+- El envío y la etiqueta se crean con un botón en Pedidos (ver «Crear el envío en Zipnova»).
 
 **Secretos en Supabase** (Configuración → Integraciones → Gestionar credenciales y
 webhooks, en Zipnova): `ZIPNOVA_TOKEN`, `ZIPNOVA_SECRET`, `ZIPNOVA_CUENTA` (número de
@@ -103,7 +103,7 @@ Medidas del paquete cerrado, según las piezas del pedido (`paqueteDe`, en la fu
 | 6 a 10 | 20 × 10 × 10 cm | 1,5 kg |
 
 - Con más de 10 piezas se cotiza igual que con 10.
-- Al cargar el envío a mano en Zipnova hay que poner estas mismas medidas.
+- El envío se crea en Zipnova con estas mismas medidas. Si se carga a mano, hay que ponerlas igual.
 
 ### Preguntas para Zipnova
 
@@ -207,8 +207,19 @@ el interés se suma a lo pagado y no cambia el valor del pedido.
 a la sucursal y si cambia la fecha. Se encienden y apagan en Configuración → Opciones de cuenta. Para no
 repetir, conviene apagar "creado" y "despachado" y dejar "llegó al punto de retiro" y "cambió la fecha".
 
-**El envío se carga a mano en Zipnova**, y su link de seguimiento se pega en el panel al marcar "enviado".
-Zipnova tiene API para crear el envío y webhooks de estado: se puede automatizar más adelante.
+**Crear el envío en Zipnova** (pestaña Pedidos). *Programado; falta probarlo con un envío real.*
+
+- "Crear envío en Zipnova" usa el correo, la sucursal o dirección, las medidas y el valor que se cotizaron.
+  **Se descuenta del saldo**, y después los datos no se pueden cambiar: hay que anularlo en Zipnova y crear otro.
+- Un segundo clic no crea otro envío. Sí se puede crear otro si el anterior se anuló o venció (18 días sin despachar).
+- "Descargar etiqueta" baja el PDF y, si el correo la usa, la guía de despacho.
+- Cuando el correo recibe el paquete, el pedido pasa solo a "enviado", y al entregarse, a "entregado". Sale
+  nuestro email en cada paso. Para eso hay que cargar el webhook: Zipnova → Configuración → Integraciones →
+  Gestionar credenciales y webhooks → tópico `status`, URL `https://<proyecto>.supabase.co/functions/v1/pagos/zipnova`.
+  Sin webhook, el botón "Actualizar envío" hace lo mismo.
+- Los avisos de Zipnova no vienen firmados: solo se usa el número de envío, y el estado se le pregunta a Zipnova.
+- No hay modo de prueba: cada envío creado es real. El costo queda a la vista en el pedido.
+- Lo que va por Tandil o "a coordinar" no pasa por Zipnova.
 
 ### Validaciones de la compra
 
