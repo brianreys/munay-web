@@ -1,6 +1,7 @@
 /**
  * Genera public/cp/<1-9>.json: localidades por código postal, para el checkout.
  * Se ejecuta a mano, solo para actualizar los datos: node scripts/generar-localidades.mjs
+ * y public/cp/ciudades.json: los códigos de cada localidad, para buscar por ciudad.
  *
  * Fuentes públicas: localidades de Andreani (código postal) y Georef, del Estado
  * argentino (nombres oficiales, con acentos).
@@ -76,7 +77,26 @@ for (const [cp, mapa] of [...porCp].sort(([a], [b]) => a - b)) {
     .sort((a, b) => a.peso - b.peso || a.nombre.localeCompare(b.nombre, 'es'));
   if (lista.length) (archivos[cp[0]] ??= {})[cp] = lista.map((l) => [l.nombre, l.provincia, ...(l.id ? [l.id] : [])]);
 }
+// { "Buenos Aires": [["Olavarría", "7400 7436", 1], …] }: 1 = localidad oficial; "5000-5024" = son muchos
+const ciudades = {};
+const codigosDe = new Map();
+for (const datos of Object.values(archivos)) {
+  for (const [cp, lista] of Object.entries(datos)) {
+    for (const [nombre, provincia, id] of lista) {
+      if (nombre === 'Tandil' && cp !== '7000') continue; // el envío gratis en Tandil va con el 7000
+      const k = `${provincia}|${nombre}`;
+      if (!codigosDe.has(k)) codigosDe.set(k, { nombre, provincia, cps: [], oficial: false });
+      const c = codigosDe.get(k);
+      c.cps.push(cp);
+      c.oficial ||= Boolean(id);
+    }
+  }
+}
+for (const { nombre, provincia, cps, oficial } of codigosDe.values()) {
+  (ciudades[provincia] ??= []).push([nombre, cps.length > 4 ? `${cps[0]}-${cps.at(-1)}` : cps.join(' '), ...(oficial ? [1] : [])]);
+}
 await mkdir('public/cp', { recursive: true });
+await writeFile('public/cp/ciudades.json', JSON.stringify(ciudades));
 for (const [n, datos] of Object.entries(archivos)) {
   await writeFile(`public/cp/${n}.json`, JSON.stringify(datos));
   console.log(`${n}: ${Object.keys(datos).length} códigos`);

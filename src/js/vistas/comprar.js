@@ -8,7 +8,7 @@
  */
 
 import { nombrePieza, piezasDeConsulta } from '../servicios/consulta.js';
-import { existeCalle, localidadesDe, TANDIL } from '../servicios/direcciones.js';
+import { buscarCiudades, existeCalle, localidadesDe, TANDIL } from '../servicios/direcciones.js';
 import { borrador, cotizarEnvio, iniciarPago, PAGOS_ACTIVOS, PAGOS_SIMULADOS } from '../servicios/pagos.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
@@ -20,7 +20,7 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 
 const ENTREGAS = [
   { valor: 'envio', titulo: 'Envío a todo el país', detalle: 'Por Correo Argentino, a tu casa o a una sucursal' },
-  { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis, a tu casa' },
+  { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis, a tu casa. Coordinamos día y horario por email' },
   { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Gratis. Coordinamos día y lugar por email' },
 ];
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -72,7 +72,10 @@ export function vistaComprar(contexto) {
 
             <div class="compra__grupo" data-destino hidden>
               <div class="compra__fila">
-                ${campo('codigoPostal', 'Código postal', 'maxlength="8" autocomplete="postal-code" autocapitalize="characters" placeholder="Ej: 7400"')}
+                <div>
+                  ${campo('codigoPostal', 'Código postal o ciudad', 'maxlength="60" autocomplete="postal-code" spellcheck="false" placeholder="Ej: 7400 u Olavarría"')}
+                  <ul class="compra__ciudades" data-ciudades aria-label="Ciudades encontradas" hidden></ul>
+                </div>
                 <div class="compra__campo" data-localidad hidden>
                   <label for="compra-localidad">Localidad</label>
                   <select id="compra-localidad" name="localidad" aria-describedby="error-localidad"></select>
@@ -131,7 +134,7 @@ export function vistaComprar(contexto) {
     otraLocalidad: (v) => (v.trim().length > 2 ? '' : 'Escribí tu localidad.'),
     calle: errorDeCalle, numero: errorDeNumero, documento: errorDeDocumento,
   };
-  let errorCodigoPostal = 'Escribí tu código postal: 4 números.';
+  let errorCodigoPostal = 'Escribí tu código postal o tu ciudad.';
 
   /** Los campos que cuentan son los que se ven. */
   const seUsa = (nombre) => !campos[nombre].closest('[hidden]');
@@ -173,7 +176,7 @@ export function vistaComprar(contexto) {
     campos.localidad.innerHTML = '';
     $('[data-localidad]').hidden = true;
     $('[data-otra]').hidden = true;
-    errorCodigoPostal = 'El código postal son 4 números.';
+    errorCodigoPostal = 'El código postal son 4 números. También podés buscar por ciudad.';
     mostrarAviso('codigoPostal', '');
     calcularEnvio();
     if (!cp) return;
@@ -204,10 +207,69 @@ export function vistaComprar(contexto) {
       ${principales.map(opcion).join('')}
       ${principales.length && otras.length ? `<optgroup label="Barrios y parajes">${otras.map(opcion).join('')}</optgroup>` : otras.map(opcion).join('')}
       ${[...new Set(localidades.map((l) => l.provincia))].map((p) => `<option value="otra:${esc(p)}">Otra localidad de ${esc(p)}</option>`).join('')}`;
+    // Si buscó por ciudad, ya se sabe cuál es
+    const pedida = localidades.findIndex((l) => l.nombre === ciudadPedida?.nombre && l.provincia === ciudadPedida.provincia);
+    if (pedida >= 0) campos.localidad.value = String(pedida);
     $('[data-localidad]').hidden = false;
     mostrarError('localidad', '');
     calcularEnvio();
   }
+
+  /* ----- Ciudad → código postal: el mismo campo acepta el nombre ----- */
+
+  const cajaCiudades = $('[data-ciudades]');
+  let ciudadPedida = null;
+  let ciudadesHalladas = [];
+
+  function pintarCiudades(lista) {
+    ciudadesHalladas = lista;
+    cajaCiudades.hidden = !lista.length;
+    cajaCiudades.innerHTML = lista.map((c, i) => `
+      <li><button type="button" data-ciudad="${i}">${esc(c.nombre)}, ${esc(c.provincia)}
+        <small>${c.cp.includes('-') ? 'varios códigos' : `CP ${c.cp}`}</small></button></li>`).join('');
+  }
+
+  async function buscarPorCiudad() {
+    const texto = campos.codigoPostal.value.trim();
+    // "B7400" es un código postal; "Bahía" es una ciudad
+    if (!/^[^\d]{3,}/.test(texto)) {
+      pintarCiudades([]);
+      return;
+    }
+    let lista = null;
+    try {
+      lista = await buscarCiudades(texto);
+    } catch { /* sin conexión: se avisa abajo */ }
+    if (signal.aborted || texto !== campos.codigoPostal.value.trim()) return;
+    pintarCiudades(lista ?? []);
+    errorCodigoPostal = !lista ? 'No pudimos buscar la ciudad. Escribí tu código postal.'
+      : lista.length ? 'Elegí tu ciudad de la lista.' : 'No encontramos esa ciudad. Probá con tu código postal.';
+    if (!lista?.length || campos.codigoPostal.getAttribute('aria-invalid') === 'true') mostrarError('codigoPostal', errorCodigoPostal);
+  }
+
+  function elegirCiudad(ciudad) {
+    ciudadPedida = ciudad;
+    pintarCiudades([]);
+    const varios = ciudad.cp.includes('-');
+    campos.codigoPostal.value = varios ? '' : ciudad.cp;
+    mostrarError('codigoPostal', '');
+    buscarCodigoPostal();
+    if (varios) {
+      errorCodigoPostal = `Escribí tu código postal de ${ciudad.nombre}.`;
+      mostrarAviso('codigoPostal', `${esc(ciudad.nombre)} tiene varios códigos postales. Escribí el de tu calle. Si no lo sabés, <a href="https://www.correoargentino.com.ar/formularios/cpa" target="_blank" rel="noopener">buscalo en Correo Argentino</a>.`);
+      campos.codigoPostal.focus();
+    } else {
+      campos.localidad.focus();
+    }
+    guardarBorrador();
+  }
+  // Que tocar la lista no saque el foco del campo: mostraría un error y correría los botones
+  cajaCiudades.addEventListener('mousedown', (evento) => evento.preventDefault(), { signal });
+  campos.codigoPostal.addEventListener('keydown', (evento) => {
+    if (evento.key !== 'Enter' || !ciudadesHalladas.length) return;
+    evento.preventDefault();
+    elegirCiudad(ciudadesHalladas[0]);
+  }, { signal });
 
   /* ----- Costo del envío: se calcula solo al tener la localidad ----- */
 
@@ -248,7 +310,7 @@ export function vistaComprar(contexto) {
     cajaEnvios.innerHTML = opciones.length
       ? `<div class="compra__opciones">${opciones.map((o) => opcionHtml(
         'opcionEnvio', o.id, o.nombre,
-        [o.precio ? o.detalle : 'En Tandil no pagás envío', o.llega && `Llega aprox. el ${formatoFecha.format(new Date(o.llega))}`].filter(Boolean),
+        [o.precio ? o.detalle : 'Coordinamos día y horario por email', o.llega && `Llega aprox. el ${formatoFecha.format(new Date(o.llega))}`].filter(Boolean),
         o.precio ? formatearPrecio(o.precio) : 'Gratis',
         o === elegida,
       )).join('')}</div>`
@@ -291,7 +353,10 @@ export function vistaComprar(contexto) {
   formulario.addEventListener('input', (evento) => {
     const { name } = evento.target;
     errorGeneral.hidden = true;
-    if (name === 'codigoPostal') buscarCodigoPostal();
+    if (name === 'codigoPostal') {
+      buscarCodigoPostal();
+      buscarPorCiudad();
+    }
     if (name === 'email') mostrarAviso('email', '');
     // Con un error a la vista, se corrige mientras escribe
     if (REGLAS[name] && evento.target.getAttribute('aria-invalid') === 'true') revisar(name);
@@ -315,6 +380,8 @@ export function vistaComprar(contexto) {
 
   formulario.addEventListener('click', (evento) => {
     if (evento.target.closest('[data-recalcular]')) calcularEnvio(true);
+    const ciudad = evento.target.closest('[data-ciudad]');
+    if (ciudad) elegirCiudad(ciudadesHalladas[Number(ciudad.dataset.ciudad)]);
     const corregir = evento.target.closest('[data-corregir]');
     if (corregir) {
       campos.email.value = corregir.dataset.corregir;

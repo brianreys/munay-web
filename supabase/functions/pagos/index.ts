@@ -498,6 +498,7 @@ export function textoAviso(ped: any): { asunto: string; titulo: string; texto: s
   if (ped.estado === 'pagado') {
     const sigue: Record<string, string> = {
       retiro: 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el lugar de retiro.',
+      tandil: 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el horario de entrega.',
       coordinar: 'Estamos preparando tu pedido. El costo del envío no está incluido: te escribimos por email para coordinarlo.',
     };
     return { asunto: `Recibimos tu compra · ${n}`, titulo: '¡Gracias por tu compra!',

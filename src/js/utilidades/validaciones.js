@@ -14,14 +14,19 @@ export function errorDeEmail(texto) {
   return /^[^\s@,;]+@[^\s@,;]+\.[^\s@.,;]{2,}$/.test(texto.trim()) ? '' : 'Revisá el email. Tiene que ser como nombre@gmail.com';
 }
 
-/** Celular o fijo argentino: 10 números con el código de área, sin contar +54, 9, 0 ni 15. */
+/**
+ * Celular o fijo argentino: siempre 10 números con el código de área, sin contar
+ * +54, 9, 0 ni 15. Los códigos de área son el 11 o empiezan con 2 o 3.
+ */
 export function errorDeTelefono(texto) {
   let n = soloNumeros(texto);
   if (/^54/.test(n) && n.length > 10) n = n.slice(2);
   if (/^9/.test(n) && n.length > 10) n = n.slice(1);
   n = n.replace(/^0/, '');
   if (n.length === 12 && /^\d{2,4}15/.test(n)) n = n.replace(/^(\d{2,4}?)15/, '$1');
-  return n.length === 10 ? '' : 'Escribilo con código de área: 10 números, sin 0 ni 15. Por ejemplo, 249 4123456';
+  if (n.length !== 10) return 'Escribilo con código de área: 10 números, sin 0 ni 15. Por ejemplo, 249 4123456';
+  if (!/^(11|[23])/.test(n)) return 'Revisá el código de área: es 11 o empieza con 2 o 3. Por ejemplo, 249.';
+  return /(\d)\1{5}$/.test(n) ? 'Ese teléfono no parece real. Revisalo.' : '';
 }
 
 export function errorDeDocumento(texto) {

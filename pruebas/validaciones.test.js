@@ -1,7 +1,8 @@
 /** Validaciones de la compra y datos de códigos postales. */
 
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { buscarCiudades } from '../src/js/servicios/direcciones.js';
 import {
   codigoPostalCorto, errorDeDocumento, errorDeEmail, errorDeNombre, errorDeNumero, errorDeTelefono, sugerirEmail,
 } from '../src/js/utilidades/validaciones.js';
@@ -11,7 +12,7 @@ describe('validaciones de la compra', () => {
     for (const t of ['2494123456', '249 412-3456', '0249 154123456', '+54 9 249 4123456', '5492494123456', '11 4123 4567', '011 15 4123-4567', '2266 525892']) {
       expect([t, errorDeTelefono(t)]).toEqual([t, '']);
     }
-    for (const t of ['4123456', '15 4123456', '', '24941234567']) expect(errorDeTelefono(t)).not.toBe('');
+    for (const t of ['4123456', '15 4123456', '', '24941234567', '4491234567', '2491111111', '1111111111']) expect(errorDeTelefono(t)).not.toBe('');
   });
 
   it('nombre, email, DNI y número', () => {
@@ -34,6 +35,18 @@ describe('validaciones de la compra', () => {
 });
 
 describe('códigos postales', () => {
+  it('busca por ciudad, sin acentos', async () => {
+    vi.stubGlobal('fetch', async () => new Response(readFileSync('public/cp/ciudades.json')));
+    const primera = async (t) => { const [c] = await buscarCiudades(t); return c && `${c.nombre}, ${c.provincia} ${c.cp}`; };
+    expect(await primera('olavarria')).toBe('Olavarría, Buenos Aires 7400');
+    expect(await primera('Tandil')).toBe('Tandil, Buenos Aires 7000');
+    expect(await primera('carlos paz')).toBe('Villa Carlos Paz, Córdoba 5152');
+    expect(await primera('caba')).toMatch(/^Ciudad de Buenos Aires, Capital Federal 1\d{3}-14\d\d$/);
+    expect(await primera('cordoba')).toMatch(/^Córdoba, Córdoba 5000-/);
+    expect(await primera('zzzz')).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
   const localidades = (cp) => JSON.parse(readFileSync(`public/cp/${cp[0]}.json`, 'utf8'))[cp];
 
   it('la localidad principal va primero', () => {

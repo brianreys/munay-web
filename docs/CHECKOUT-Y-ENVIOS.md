@@ -208,8 +208,8 @@ Zipnova tiene API para crear el envío y webhooks de estado: se puede automatiza
 |---|---|---|
 | Email | Formato, y sugerencia si el dominio parece mal escrito | Formato sí, sugerencia no |
 | Nombre | Nombre y apellido, sin números | Sí |
-| Teléfono | 10 números con código de área (acepta +54, 9, 0 y 15) | Sí |
-| Código postal | Tiene que existir (`public/cp`) | Sí, con link a WhatsApp |
+| Teléfono | 10 números con código de área, que es 11 o empieza con 2 o 3 (acepta +54, 9, 0 y 15) | Sí |
+| Código postal | Tiene que existir (`public/cp`). El mismo campo busca por ciudad | Sí, con link a WhatsApp |
 | Localidad y provincia | Se eligen de la lista de ese código postal, o "Otra localidad" | Sí |
 | Calle | Se busca en Georef, el servicio de direcciones del Estado | No: le faltan calles, solo avisa |
 | Número | Un número o S/N | Sí |

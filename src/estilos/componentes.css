@@ -1419,6 +1419,42 @@
   grid-template-columns: 1fr 1.4fr;
 }
 
+/* Ciudades que coinciden con lo escrito, pegadas debajo del campo */
+.compra__ciudades {
+  margin: 6px 0 0;
+  border: 1px solid var(--color-texto-suave);
+  border-radius: var(--radio);
+}
+
+.compra__ciudades li + li {
+  border-top: 1px solid var(--color-beige-oscuro);
+}
+
+.compra__ciudades button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  background: var(--color-beige-claro);
+  color: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.compra__ciudades button:hover,
+.compra__ciudades button:focus-visible {
+  background: var(--color-beige-oscuro);
+}
+
+.compra__ciudades small {
+  flex: none;
+  color: var(--color-texto-suave);
+}
+
 /* Opciones: una tarjeta por cada una, con el precio a la derecha */
 .compra__opciones {
   display: grid;
