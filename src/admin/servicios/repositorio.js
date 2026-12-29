@@ -55,8 +55,9 @@
  *   cambiarEstadoPedido(id, estado, seguimiento) → solo pedidos pagados; no toca stock ni ventas
  *   avisarPedido(pedido, { repetir })     → email del estado actual a quien compró; false = ya
  *                                           había salido
- *   editarPedido(pedido, { email, telefono, … }) → con `domicilio`: calle, numero y piso; si no,
- *                                           direccion. Con el envío creado, solo el email
+ *   editarPedido(pedido, datos)           → solo lo que cambia: nombre, documento, email, telefono y
+ *                                           direccion (o calle, numero y piso si hay `domicilio`).
+ *                                           Con el envío creado, solo el email
  *   gestionarEnvio(pedido, hacer)         → envío en Zipnova. "crear" (descuenta del saldo) y
  *                                           "actualizar" → { guia }; "etiqueta" → { etiqueta,
  *                                           documento } en base64

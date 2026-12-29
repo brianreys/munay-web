@@ -82,6 +82,8 @@ munay-web/
 | -------------------------------------------------- | ---------------------------------------------------- |
 | [GUIA-ADMIN.md](docs/GUIA-ADMIN.md)                | Cómo usar el panel (para las administradoras)        |
 | [ARQUITECTURA.md](docs/ARQUITECTURA.md)            | Cómo está armada la web y por qué                    |
+| [FLUJO-DE-COMPRA.md](docs/FLUJO-DE-COMPRA.md)      | La compra online de punta a punta y qué falta        |
+| [CHECKOUT-Y-ENVIOS.md](docs/CHECKOUT-Y-ENVIOS.md)  | Detalle técnico de pagos, envíos y emails            |
 | [MODELO-DE-DATOS.md](docs/MODELO-DE-DATOS.md)      | Productos, variantes, fotos, categorías y stock      |
 | [SUPABASE.md](docs/SUPABASE.md)                    | Crear la base de datos y los usuarios administradores |
 | [PUBLICAR.md](docs/PUBLICAR.md)                    | Publicar la web y conectar el dominio                |

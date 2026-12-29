@@ -11,7 +11,7 @@ import { mostrarAviso } from '../componentes/avisos.js';
 import { pasosDe } from '../../js/servicios/pagos.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
 import { esc } from '../../js/utilidades/html.js';
-import { errorDeEmail, errorDeTelefono } from '../../js/utilidades/validaciones.js';
+import { errorDeCalle, errorDeDocumento, errorDeEmail, errorDeNombre, errorDeNumero, errorDeTelefono } from '../../js/utilidades/validaciones.js';
 
 const FILTROS = [
   { id: 'activos', texto: 'En curso', estados: ['revisar', 'pagado', 'preparado', 'enviado'] },
@@ -132,6 +132,18 @@ export async function vistaPedidos({ contenedor, repositorio }) {
     }
     const pedido = pedidos.find((p) => p.id === boton.closest('[data-pedido]')?.dataset.pedido);
     if (!pedido) return;
+    if (boton.dataset.lapiz) {
+      const caja = boton.closest('dd');
+      caja.innerHTML = edicionHtml(pedido, boton.dataset.lapiz);
+      caja.querySelector('input').select();
+      return;
+    }
+    if ('cancelar' in boton.dataset) {
+      const { editar } = boton.form.dataset;
+      pintar();
+      contenedor.querySelector(`[data-pedido="${CSS.escape(pedido.id)}"] [data-lapiz="${editar}"]`)?.focus();
+      return;
+    }
     if (boton.dataset.volver) {
       const pregunta = pedido.estado === 'revisar'
         ? `¿Pasar el pedido #${pedido.numero} a preparar? La venta y el stock no se registran solos: cargalos en Ventas si hace falta.`
@@ -156,18 +168,19 @@ export async function vistaPedidos({ contenedor, repositorio }) {
 
   contenedor.addEventListener('submit', (evento) => {
     evento.preventDefault();
-    if (evento.target.dataset.editar) {
-      const editado = pedidos.find((p) => p.id === evento.target.dataset.editar);
+    const { editar: dato } = evento.target.dataset;
+    if (dato) {
+      const editado = pedidos.find((p) => p.id === evento.target.closest('[data-pedido]').dataset.pedido);
       const datos = Object.fromEntries([...new FormData(evento.target)].map(([campo, valor]) => [campo, valor.trim()]));
-      const error = errorDeEmail(datos.email) || errorDeTelefono(datos.telefono);
+      const error = EDITABLES[dato].error(datos);
       if (error) {
         mostrarAviso(error, 'error');
         return;
       }
       hacer(async () => {
         await repositorio.editarPedido(editado, datos);
-        const otroEmail = datos.email.toLowerCase() !== editado.email.toLowerCase() && editado.avisos.includes(editado.estado);
-        return `Datos del pedido #${editado.numero} guardados.${otroEmail ? ' Reenviale el email: el anterior fue a la otra dirección.' : ''}`;
+        const reenviar = dato === 'email' && editado.avisos.includes(editado.estado);
+        return `${EDITABLES[dato].nombre} del pedido #${editado.numero}: guardado.${reenviar ? ' Reenviale el email: el anterior fue a la otra dirección.' : ''}`;
       });
       return;
     }
@@ -193,30 +206,34 @@ export async function vistaPedidos({ contenedor, repositorio }) {
   return { limpiar: () => control.abort() };
 }
 
-/** Corregir lo que avisa quien compró. Lo que ya tiene el correo queda bloqueado. */
-function edicionHtml(p) {
-  const bloqueado = p.estado === 'enviado' || guiaVigente(p);
-  const campo = (name, etiqueta, valor, { atributos = 'required', fijo = bloqueado } = {}) => `
-    <label class="campo">
-      <span class="campo__etiqueta">${etiqueta}</span>
-      <input class="campo__control" name="${name}" value="${esc(valor)}" autocomplete="off" ${atributos} ${fijo ? 'readonly' : ''} />
-    </label>`;
+/** Datos que se corrigen con el lápiz: qué campos abre cada uno y cómo se controlan. */
+const EDITABLES = {
+  nombre: { nombre: 'Nombre', campos: [['nombre', 'Nombre y apellido', 100]], error: (d) => errorDeNombre(d.nombre) },
+  documento: { nombre: 'DNI', campos: [['documento', 'DNI', 15]], error: (d) => errorDeDocumento(d.documento) },
+  email: { nombre: 'Email', campos: [['email', 'Email', 128]], error: (d) => errorDeEmail(d.email) },
+  telefono: { nombre: 'Teléfono', campos: [['telefono', 'Teléfono', 30]], error: (d) => errorDeTelefono(d.telefono) },
+  direccion: { nombre: 'Dirección', campos: [['direccion', 'Dirección', 160]], error: (d) => (d.direccion ? '' : 'Escribí la dirección.') },
+  domicilio: {
+    nombre: 'Dirección',
+    campos: [['calle', 'Calle', 100], ['numero', 'Número', 15], ['piso', 'Piso, depto. o referencia', 40]],
+    error: (d) => errorDeCalle(d.calle) || errorDeNumero(d.numero),
+  },
+};
+const LAPIZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19l-4 1zM14 7l3 3"/></svg>';
+
+/** Con el envío creado o despachado, el correo ya tiene los datos: solo queda el email. */
+const datosFijos = (p) => p.estado === 'enviado' || guiaVigente(p);
+const sePuedeEditar = (p, dato) => FILTROS[0].estados.includes(p.estado) && (dato === 'email' || !datosFijos(p));
+
+function edicionHtml(p, dato) {
+  const valores = dato === 'domicilio' ? p.domicilio : p;
   return `
-    <details class="pedido__editar">
-      <summary>Corregir datos</summary>
-      <form data-editar="${esc(p.id)}">
-        ${bloqueado ? `<p class="campo__ayuda">${p.estado === 'enviado' ? 'Ya se despachó: solo se puede cambiar el email.'
-          : 'El envío ya está creado en Zipnova. Para cambiar el teléfono o la dirección, anulalo ahí y tocá «Actualizar envío».'}</p>` : ''}
-        ${campo('email', 'Email', p.email, { atributos: 'required type="email" maxlength="128"', fijo: false })}
-        ${campo('telefono', 'Teléfono', p.telefono, { atributos: 'required type="tel" maxlength="30"' })}
-        ${p.domicilio ? `
-          ${campo('calle', 'Calle', p.domicilio.calle, { atributos: 'required maxlength="100"' })}
-          ${campo('numero', 'Número', p.domicilio.numero, { atributos: 'required maxlength="15"' })}
-          ${campo('piso', 'Piso, depto. o referencia', p.domicilio.piso, { atributos: 'maxlength="40"' })}`
-          : p.direccion ? campo('direccion', 'Dirección', p.direccion, { atributos: 'required maxlength="160"' }) : ''}
-        <button type="submit" class="boton boton--chico">Guardar datos</button>
-      </form>
-    </details>`;
+    <form class="pedido__editar" data-editar="${dato}" novalidate>
+      ${EDITABLES[dato].campos.map(([name, etiqueta, largo]) => `
+        <input class="campo__control" name="${name}" value="${esc(valores[name])}" maxlength="${largo}" autocomplete="off" aria-label="${etiqueta}" placeholder="${etiqueta}" />`).join('')}
+      <button type="submit" class="boton-texto">Guardar</button>
+      <button type="button" class="boton-texto" data-cancelar>Cancelar</button>
+    </form>`;
 }
 
 function pedidoHtml(p) {
@@ -225,9 +242,11 @@ function pedidoHtml(p) {
   const enlace = /^https:\/\//.test(p.seguimiento);
   const datos = [
     ['Entrega', esc(p.envioNombre || ENTREGAS[p.entrega])],
-    [p.sucursal ? 'Sucursal' : 'Dirección', p.entrega === 'retiro' ? '' : esc(destino)],
-    ['Recibe', `${esc(p.nombre)}${p.documento ? ` · DNI ${esc(p.documento)}` : ''}`],
-    ['Contacto', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a> · <a href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">${esc(p.telefono)}</a>`],
+    [p.sucursal ? 'Sucursal' : 'Dirección', p.entrega === 'retiro' ? '' : esc(destino), p.sucursal ? '' : p.domicilio ? 'domicilio' : 'direccion'],
+    ['Recibe', esc(p.nombre), 'nombre'],
+    ['DNI', esc(p.documento), 'documento'],
+    ['Email', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`, 'email'],
+    ['Teléfono', `<a href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">${esc(p.telefono)}</a>`, 'telefono'],
     ['Aclaraciones', esc(p.nota)],
     ['Seguimiento', enlace ? `<a href="${esc(p.seguimiento)}" target="_blank" rel="noopener">Abrir el seguimiento</a>` : esc(p.seguimiento)],
     ['Zipnova', p.guia ? `Envío ${esc(p.guia.id)} · ${esc(p.guia.nombre)}${p.guia.costo ? ` · ${formatearPrecio(p.guia.costo)}` : ''}` : ''],
@@ -247,8 +266,9 @@ function pedidoHtml(p) {
         ${p.envio ? `<li><span>Envío</span><span>${formatearPrecio(p.envio)}</span></li>` : ''}
         <li><strong>Total</strong><strong>${formatearPrecio(p.total)}</strong></li>
       </ul>
-      <dl class="pedido__datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      ${FILTROS[0].estados.includes(p.estado) ? edicionHtml(p) : ''}
+      <dl class="pedido__datos">${datos.map(([k, v, dato]) => `<div><dt>${k}</dt><dd>${v}${dato && sePuedeEditar(p, dato)
+    ? ` <button type="button" class="pedido__lapiz" data-lapiz="${dato}" aria-label="Editar ${k.toLowerCase()}" title="Editar">${LAPIZ}</button>` : ''}</dd></div>`).join('')}</dl>
+      ${p.estado !== 'enviado' && guiaVigente(p) ? '<p class="campo__ayuda">El envío ya está en Zipnova con estos datos. Para corregirlos, anulalo ahí y tocá «Actualizar envío».</p>' : ''}
       ${p.porZipnova && (['pagado', 'preparado'].includes(p.estado) || (p.estado === 'enviado' && guiaVigente(p))) ? `
         <div class="pedido__envio">
           ${guiaVigente(p) ? `

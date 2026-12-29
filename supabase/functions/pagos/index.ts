@@ -6,7 +6,7 @@
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
  *   POST …/pagos/avisar  el panel manda el email del estado actual (solo administradoras)
- *   POST …/pagos/editar  el panel corrige teléfono, email o dirección (solo administradoras)
+ *   POST …/pagos/editar  el panel corrige los datos de quien compró (solo administradoras)
  *   POST …/pagos/envio   el panel crea el envío en Zipnova, lo actualiza o baja la etiqueta
  *                        (solo administradoras)
  *   POST …/pagos/zipnova Zipnova avisa que un envío cambió de estado (webhook «status»)
@@ -120,12 +120,12 @@ export function validarCompra(cuerpo: any) {
   };
   const calle = texto(c.calle, 100);
   const numero = texto(c.numero, 15);
-  if (!/\S{2,}\s+\S{2,}/.test(datos.nombre)) throw new ErrorVisible('Escribí tu nombre y apellido.');
+  validarNombre(datos.nombre);
   validarContacto(datos);
   if (!['tandil', 'retiro', 'envio'].includes(datos.entrega)) throw new ErrorVisible('Elegí cómo querés recibir el pedido.');
   if (datos.entrega === 'envio') {
     validarDestino(datos);
-    if (!/^\d{7,8}$/.test(datos.documento)) throw new ErrorVisible('Revisá el DNI de quien recibe: son 7 u 8 números.');
+    validarDocumento(datos.documento);
     if (datos.codigoPostal === CP_TANDIL) datos.entrega = 'tandil'; // en Tandil el envío es gratis
   }
   if (datos.entrega === 'tandil') Object.assign(datos, { localidad: 'Tandil', provincia: 'Buenos Aires', codigoPostal: '7000' });
@@ -137,6 +137,14 @@ export function validarCompra(cuerpo: any) {
     datos.direccion = [`${calle} ${numero}`, domicilio.piso].filter(Boolean).join(', ');
   }
   return { items, datos, domicilio };
+}
+
+function validarNombre(nombre: string) {
+  if (!/\S{2,}\s+\S{2,}/.test(nombre)) throw new ErrorVisible('Escribí tu nombre y apellido.');
+}
+
+function validarDocumento(documento: string) {
+  if (!/^\d{7,8}$/.test(documento)) throw new ErrorVisible('Revisá el DNI de quien recibe: son 7 u 8 números.');
 }
 
 function validarContacto({ email, telefono }: { email: string; telefono: string }) {
@@ -489,8 +497,9 @@ export function armarEnvio(ped: any, env: Entorno) {
 }
 
 /**
- * Desde el panel: corrige teléfono, email y dirección. La localidad, el código
- * postal y la sucursal no se tocan, porque definen el costo que ya se pagó.
+ * Desde el panel: corrige los datos que lleguen (nombre, DNI, email, teléfono o
+ * dirección). La localidad, el código postal y la sucursal no se tocan, porque
+ * definen el costo que ya se pagó.
  */
 async function editar(cuerpo: any, pedido: Request, env: Entorno) {
   if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
@@ -500,20 +509,28 @@ async function editar(cuerpo: any, pedido: Request, env: Entorno) {
   if (!['revisar', 'pagado', 'preparado', 'enviado'].includes(ped.estado)) throw new ErrorVisible('Los datos de este pedido ya no se pueden cambiar.', 409);
 
   const d = cuerpo.datos ?? {};
-  const cambios: Record<string, unknown> = { email: texto(d.email, 128).toLowerCase(), telefono: texto(d.telefono, 30), direccion: ped.direccion };
-  validarContacto(cambios as any);
-  if (ped.envio_opcion?.domicilio) {
+  const cambios: Record<string, any> = {
+    nombre: texto(d.nombre ?? ped.nombre, 100),
+    documento: texto(d.documento ?? ped.documento, 15).replace(/\D/g, ''),
+    email: texto(d.email ?? ped.email, 128).toLowerCase(),
+    telefono: texto(d.telefono ?? ped.telefono, 30),
+    direccion: ped.direccion,
+  };
+  validarNombre(cambios.nombre);
+  validarContacto(cambios as { email: string; telefono: string });
+  if (ped.documento) validarDocumento(cambios.documento);
+  if (ped.envio_opcion?.domicilio && d.calle !== undefined) {
     const domicilio = { calle: texto(d.calle, 100), numero: texto(d.numero, 15), piso: texto(d.piso, 40) };
     validarCalle(domicilio.calle, domicilio.numero);
     cambios.direccion = [`${domicilio.calle} ${domicilio.numero}`, domicilio.piso].filter(Boolean).join(', ');
     cambios.envio_opcion = { ...ped.envio_opcion, domicilio };
-  } else if (ped.direccion) {
+  } else if (ped.direccion && d.direccion !== undefined) {
     cambios.direccion = texto(d.direccion, 160);
-    if (!/\S{2,}/.test(cambios.direccion as string)) throw new ErrorVisible('Escribí la dirección de entrega.');
+    if (!/\S{2,}/.test(cambios.direccion)) throw new ErrorVisible('Escribí la dirección de entrega.');
   }
 
   // El correo ya tiene estos datos: cambiarlos solo acá haría creer que se corrigieron
-  if (cambios.telefono !== ped.telefono || cambios.direccion !== ped.direccion) {
+  if (['nombre', 'documento', 'telefono', 'direccion'].some((c) => cambios[c] !== ped[c])) {
     const guia = ped.envio_opcion?.guia;
     if (ped.estado === 'enviado') throw new ErrorVisible('El pedido ya se despachó: solo se puede cambiar el email.', 409);
     if (guia && !ANULADOS.includes(guia.estado)) {

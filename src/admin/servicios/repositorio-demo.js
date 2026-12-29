@@ -693,8 +693,8 @@ export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   cambiarPedido(id, { estado, ...(seguimiento === null || seguimiento === undefined ? {} : { seguimiento }) });
 }
 
-export async function editarPedido(pedido, { email, telefono, direccion = pedido.direccion }) {
-  cambiarPedido(pedido.id, { cliente: { ...leerPedidos()[pedido.id].cliente, email, telefono, direccion } });
+export async function editarPedido(pedido, datos) {
+  cambiarPedido(pedido.id, { cliente: { ...leerPedidos()[pedido.id].cliente, ...datos } });
 }
 
 /** Envío simulado: cada «actualizar» lo adelanta un paso. */

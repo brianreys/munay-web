@@ -1,8 +1,7 @@
 # Checkout y envíos · decisiones y diseño
 
-Estado al 29/12/2026: **compra probada con Mercado Pago y tarjetas de prueba; validaciones, emails y pestaña Pedidos
-programados, sin probar todavía en el proyecto de pruebas**. Es el detalle de la
-Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
+Detalle técnico de la compra online. **El recorrido completo, qué está probado y qué falta están en
+[FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).** Corresponde a la Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 
 ## 1. Decisiones
 
@@ -169,12 +168,12 @@ el interés se suma a lo pagado y no cambia el valor del pedido.
 
 ### Etapas
 
-1. **Base:** migración 13 y función `pagos`. *Programado, sin probar con Mercado Pago.*
+1. **Base:** migración 13 y función `pagos`. *Probado con tarjetas de prueba.*
 2. **Web:** datos, entrega (Tandil gratis, retiro o a coordinar) y página del
    pedido. *Programado; en dev el pago es simulado.*
 3. **Prueba completa** en un proyecto de Supabase aparte, con tarjetas de prueba.
 4. **Panel:** pestaña Pedidos (pagado → preparado → enviado → entregado). *Programado.*
-5. **Avisos:** email automático (ver abajo). *Programado; falta la cuenta de Resend.*
+5. **Avisos:** email automático (ver abajo). *Resend configurado en el proyecto de pruebas.*
 6. **Producción:** textos legales y botón de arrepentimiento, credenciales
    reales, una compra real chica y su devolución.
 7. **Envíos con cotización.** *Probado con Zipnova en el proyecto de pruebas. En dev (tanda-2) los costos son inventados.*
@@ -212,7 +211,7 @@ a la sucursal y si cambia la fecha. Se encienden y apagan en Configuración → 
 repetir, conviene apagar "creado" y "despachado" y dejar "llegó al punto de retiro" y "cambió la fecha".
 
 **Corregir datos** (pestaña Pedidos). Quien compra no puede cambiar su pedido: escribe por WhatsApp y se corrige
-desde el panel. Se pueden cambiar email, teléfono y dirección. La localidad, el código postal y la sucursal no,
+desde el panel. Con el lápiz se cambian nombre, DNI, email, teléfono y dirección. La localidad, el código postal y la sucursal no,
 porque definen el costo que ya se pagó. Con el envío creado en Zipnova o ya despachado, solo el email: Zipnova
 no permite cambiar los datos, hay que anular el envío, corregir y crear otro.
 
