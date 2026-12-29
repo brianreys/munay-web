@@ -9,7 +9,8 @@ import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { esc } from '../utilidades/html.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
 
-const dato = (valor) => (valor ? esc(valor) : '<em>(falta completar)</em>');
+/** Lo que falta completar en src/config.js no se muestra. */
+const renglon = (titulo, valor) => (valor ? `<li>${titulo}${esc(valor)}</li>` : '');
 
 /** @type {import('../router.js').Vista} */
 export function vistaTerminos(contexto) {
@@ -21,15 +22,16 @@ export function vistaTerminos(contexto) {
         <h1 class="seccion__titulo">Términos de compra</h1>
       </header>
 
-      <h2>Quién vende</h2>
+      <h2>${nombre ? 'Quién vende' : 'Contacto'}</h2>
       <ul>
-        <li>Munay, de ${dato(nombre)}</li>
-        <li>CUIT: ${dato(cuit)}</li>
-        <li>Domicilio: ${dato(domicilio)}</li>
+        ${renglon('Munay, de ', nombre)}
+        ${renglon('CUIT: ', cuit)}
+        ${renglon('Domicilio: ', domicilio)}
         <li>Atención: <a href="mailto:${esc(email)}">${esc(email)}</a> o
           <a href="${enlaceWhatsapp()}" target="_blank" rel="noopener">WhatsApp ${esc(SITIO.whatsapp.visible)}</a></li>
-        <li>Horario de atención: ${dato(atencion)}</li>
+        ${renglon('Horario de atención: ', atencion)}
       </ul>
+      <p><a href="#/arrepentimiento">Botón de arrepentimiento</a></p>
 
       <h2>Precios y pago</h2>
       <p>Los precios están en pesos argentinos e incluyen impuestos. Antes de pagar ves el total, con el costo del envío por separado.</p>

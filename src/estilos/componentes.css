@@ -1444,7 +1444,8 @@
   overflow-wrap: anywhere;
 }
 
-.terminos li a {
+.terminos li a,
+.terminos p a:not(.boton) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }

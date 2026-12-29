@@ -8,7 +8,7 @@ El funcionamiento completo está en [FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).
 - [ ] Pruebas pendientes hechas en el proyecto de pruebas: pago rechazado y nuevo intento, devolución,
       envío real con Zipnova y arrepentimiento.
 - [ ] Datos de quien vende en `src/config.js` (`titular`): nombre, CUIT, domicilio y horario de atención.
-      La ley pide mostrarlos antes de la compra. Si falta alguno, en Términos de compra dice "(falta completar)".
+      La ley pide mostrarlos antes de la compra. Lo que falte no se muestra en Términos de compra, así que hay que acordarse.
 - [ ] Textos de "Términos de compra" leídos y aprobados. Conviene que los vea alguien que sepa de defensa del consumidor.
 - [ ] Unidades cargadas en los productos que se vendan online.
 - [ ] Cuotas y plazo de acreditación elegidos en Mercado Pago.
