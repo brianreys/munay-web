@@ -21,7 +21,7 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 const ENTREGAS = [
   { valor: 'envio', titulo: 'Envío a todo el país', detalle: 'Por Correo Argentino, a tu casa o a una sucursal' },
   { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis, a tu casa. Coordinamos día y horario por email' },
-  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Gratis. Coordinamos día y lugar por email' },
+  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Gratis. Te contactaremos a la brevedad para coordinar el retiro' },
 ];
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
