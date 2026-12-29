@@ -454,8 +454,11 @@ async function aplicar(orden: any, ped: any, env: Entorno) {
   const { status, status_detail: detalle } = orden;
 
   if (status === 'processed' && detalle === 'accredited') {
+    // En cuotas, lo pagado puede incluir el interés de la tarjeta: eso no es plata de más para Munay
+    const valor = Number(orden.total_amount);
+    const pagado = Number(orden.total_paid_amount ?? orden.total_amount);
     await rpc('confirmar_pedido', {
-      p_codigo: ped.codigo, p_orden: orden.id, p_monto: Number(orden.total_paid_amount ?? orden.total_amount),
+      p_codigo: ped.codigo, p_orden: orden.id, p_monto: pagado > valor ? valor : pagado,
     }, env);
   } else if (['refunded', 'charged_back'].includes(status) || detalle === 'partially_refunded') {
     await base(`pedidos?id=eq.${ped.id}`, env, {

@@ -203,6 +203,14 @@ describe('aviso de Mercado Pago', () => {
     expect(llamo('confirmar_pedido')[0].cuerpo).toEqual({ p_codigo: CODIGO, p_orden: 'ORD1', p_monto: 2500 });
   });
 
+  it('el interés de las cuotas no cambia el monto del pedido, pero un pago menor sí', async () => {
+    orden = { ...orden, status: 'processed', status_detail: 'accredited', total_amount: '2500.00', total_paid_amount: '2620.40' };
+    await avisar();
+    orden.total_paid_amount = '2000.00';
+    await avisar();
+    expect(llamo('confirmar_pedido').map((l) => l.cuerpo.p_monto)).toEqual([2500, 2000]);
+  });
+
   it('rechaza una firma falsa sin consultar nada', async () => {
     expect((await avisar('ORD1', 'otra')).status).toBe(401);
     expect(llamadas).toHaveLength(0);

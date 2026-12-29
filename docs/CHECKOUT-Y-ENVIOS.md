@@ -121,7 +121,7 @@ Tiendanube). Mientras Andreani responde, se usa una tabla en la función `pagos`
 - Que la clienta vuelva a la página de "aprobado" no confirma nada: solo vale lo
   que responde Mercado Pago al servidor.
 - Los avisos pueden llegar repetidos: cada pedido se confirma una sola vez.
-- Se compara el monto pagado con el del pedido.
+- Se compara el monto pagado con el del pedido, sin contar el interés de las cuotas.
 - Límite de pedidos sin pagar por persona, para que nadie bloquee el stock.
 
 ### Stock
