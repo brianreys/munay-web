@@ -769,6 +769,71 @@ function mapearVenta(fila) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Pedidos online                                                             */
+/* -------------------------------------------------------------------------- */
+
+export async function listarPedidos() {
+  const { data, error } = await supabase
+    .from('pedidos')
+    .select('*, pedido_items(*), pedido_avisos(tipo)')
+    .order('creado_en', { ascending: false })
+    .limit(500);
+  if (error) throw traducirError(error);
+  return data.map((p) => {
+    const detalle = (p.envio_opcion?.detalle ?? '').split(' · ');
+    return {
+      id: p.id,
+      codigo: p.codigo,
+      numero: p.numero,
+      estado: p.estado,
+      motivo: p.motivo,
+      nombre: p.nombre,
+      email: p.email,
+      telefono: p.telefono,
+      documento: p.documento,
+      entrega: p.entrega,
+      direccion: p.direccion,
+      localidad: p.localidad,
+      provincia: p.provincia,
+      codigoPostal: p.codigo_postal,
+      nota: p.nota,
+      envio: Number(p.envio),
+      envioNombre: p.envio_opcion ? `${p.envio_opcion.nombre} (${detalle[0]})` : '',
+      sucursal: /^pickup_point:|:sucursal:/.test(p.envio_opcion?.id ?? '') ? detalle.slice(1).join(' · ') : '',
+      seguimiento: p.seguimiento,
+      total: Number(p.total),
+      creadoEn: p.creado_en,
+      avisos: p.pedido_avisos.map((a) => a.tipo),
+      items: p.pedido_items.map((i) => ({
+        nombre: i.producto_nombre, variante: i.variante_nombre, cantidad: i.cantidad, precio: Number(i.precio_unitario),
+      })),
+    };
+  });
+}
+
+export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
+  await ejecutar(supabase.rpc('cambiar_estado_pedido', { p_pedido: id, p_estado: estado, p_seguimiento: seguimiento }));
+}
+
+/** Lo manda la función `pagos`, que comprueba la sesión del panel. */
+export async function avisarPedido(pedido, { repetir = false } = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  let respuesta;
+  try {
+    respuesta = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/pagos/avisar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${session?.access_token ?? ''}` },
+      body: JSON.stringify({ codigo: pedido.codigo, repetir }),
+    });
+  } catch {
+    throw new Error('No hay conexión con el servidor de emails.');
+  }
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) throw new Error(datos.error ?? 'No se pudo mandar el email.');
+  return datos.enviado;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Historial de cambios y migraciones                                         */
 /* -------------------------------------------------------------------------- */
 

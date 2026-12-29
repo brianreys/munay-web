@@ -5,7 +5,7 @@
 
 import { ICONOS } from '../componentes/iconos.js';
 import { vaciarConsulta } from '../servicios/consulta.js';
-import { consultarPedido, PAGOS_ACTIVOS, PAGOS_SIMULADOS, pedidoPendiente, resolverPagoDemo } from '../servicios/pagos.js';
+import { borrador, consultarPedido, PAGOS_ACTIVOS, PAGOS_SIMULADOS, pasosDe, pedidoPendiente, resolverPagoDemo } from '../servicios/pagos.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
@@ -13,15 +13,32 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 
 const TEXTOS = {
   pendiente: ['Estamos esperando tu pago', 'Si ya pagaste, puede tardar unos minutos en confirmarse. Esta página se actualiza sola.'],
-  pagado: ['¡Gracias por tu compra!', 'Recibimos tu pago. Guardá el link de esta página para seguir tu pedido.'],
-  preparado: ['Tu pedido está listo', 'Ya está preparado para la entrega.'],
-  enviado: ['Tu pedido está en camino', 'Ya lo despachamos.'],
+  pagado: ['¡Gracias por tu compra!', 'Recibimos tu pago. Te mandamos la confirmación por email, con el link a esta página.'],
+  preparado: ['Tu pedido está preparado', ''],
+  enviado: ['Tu pedido está en camino', ''],
   entregado: ['Pedido entregado', '¡Que lo disfrutes!'],
   vencido: ['El pago no se completó', 'Pasó el tiempo para pagar y las piezas volvieron a estar disponibles. No quedó registrado ningún cobro.'],
   cancelado: ['El pago no se realizó', 'No quedó registrado ningún cobro. Podés volver a intentarlo con otro medio de pago.'],
   revisar: ['Estamos revisando tu pedido', 'Escribinos por WhatsApp y lo resolvemos.'],
 };
 const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
+
+/** Qué va a pasar ahora, según el estado y la entrega. */
+function queSigue({ estado, entrega, sucursal }) {
+  if (estado === 'pagado') {
+    if (entrega === 'retiro') return 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el lugar de retiro.';
+    if (entrega === 'coordinar') return 'Estamos preparando tu pedido. El envío no está incluido en el total: te escribimos por email para coordinarlo.';
+    return 'Estamos preparando tu pedido. Te avisamos por email cuando lo despachemos.';
+  }
+  if (estado === 'preparado') {
+    return entrega === 'retiro' ? 'Ya podés retirarlo. Escribinos y coordinamos el día y el lugar.' : 'Te avisamos por email cuando lo despachemos.';
+  }
+  if (estado === 'enviado') {
+    return sucursal ? 'Cuando llegue a la sucursal, retiralo con tu DNI.' : 'Ya lo despachamos. Tiene que haber alguien para recibirlo.';
+  }
+  return '';
+}
+
 const CADA_CUANTO = 5000;
 const INTENTOS = 60;
 
@@ -50,6 +67,7 @@ export function vistaPedido(contexto) {
     if (pedido.pagado && pedidoPendienteEs(codigo)) {
       pedidoPendiente.borrar();
       vaciarConsulta();
+      borrador.borrar();
     }
     if (pedido.estado !== anterior) pintar(pedido);
     anterior = pedido.estado;
@@ -73,6 +91,10 @@ export function vistaPedido(contexto) {
     const [titulo, texto] = TEXTOS[pedido.estado] ?? TEXTOS.revisar;
     const sinPagar = ['vencido', 'cancelado'].includes(pedido.estado);
     const mensaje = `¡Hola! Escribo por mi pedido #${pedido.numero}.`;
+    const pasos = pasosDe(pedido.entrega);
+    const paso = pasos.findIndex((p) => p.estado === pedido.estado);
+    const sigue = queSigue(pedido);
+    const { seguimiento } = pedido;
     contenedor.innerHTML = `
       <section class="seccion contenedor compra">
         <header class="seccion__encabezado">
@@ -80,12 +102,23 @@ export function vistaPedido(contexto) {
           <h1 class="seccion__titulo">${titulo}</h1>
           <p role="status">${texto}</p>
         </header>
+        ${paso < 0 ? '' : `
+          <ol class="compra__recorrido" aria-label="Estado del pedido">
+            ${pasos.map((p, i) => `<li ${i <= paso ? 'data-hecho' : ''} ${i === paso ? 'aria-current="step"' : ''}>${p.texto}</li>`).join('')}
+          </ol>`}
+        ${sigue || seguimiento ? `
+          <div class="compra__sigue">
+            ${sigue ? `<p>${sigue}</p>` : ''}
+            ${/^https:\/\//.test(seguimiento) ? `<a class="boton" href="${esc(seguimiento)}" target="_blank" rel="noopener">Seguir el envío</a>`
+              : seguimiento ? `<p>Número de seguimiento: <strong>${esc(seguimiento)}</strong></p>` : ''}
+          </div>` : ''}
         <div class="compra__resumen">
           <ul>
             ${pedido.items.map((i) => `
               <li><span>${i.cantidad > 1 ? `${i.cantidad} × ` : ''}${esc(i.nombre)}${i.variante && i.variante !== 'Único' ? ` (${esc(i.variante)})` : ''}</span>
                   <span>${formatearPrecio(i.precio * i.cantidad)}</span></li>`).join('')}
             <li><span>Entrega</span><span>${esc((pedido.entrega === 'envio' && pedido.envioNombre) || (ENTREGAS[pedido.entrega] ?? ''))}${pedido.envio ? ` · ${formatearPrecio(pedido.envio)}` : ''}</span></li>
+            ${pedido.sucursal ? `<li><span>Sucursal</span><span>${esc(pedido.sucursal)}</span></li>` : ''}
             <li class="compra__total"><span>Total</span><span>${formatearPrecio(pedido.total)}</span></li>
           </ul>
           ${sinPagar ? '<a class="boton boton--ancho" href="#/carrito">Volver al carrito</a>' : ''}
@@ -108,7 +141,10 @@ export function vistaPedido(contexto) {
     const simular = evento.target.closest('[data-simular]');
     if (!simular) return;
     resolverPagoDemo(codigo, simular.dataset.simular);
-    if (simular.dataset.simular === 'pagado') vaciarConsulta();
+    if (simular.dataset.simular === 'pagado') {
+      vaciarConsulta();
+      borrador.borrar();
+    }
     actualizar();
   }, { signal: control.signal });
 

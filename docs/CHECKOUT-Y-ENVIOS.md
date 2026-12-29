@@ -1,6 +1,7 @@
 # Checkout y envíos · decisiones y diseño
 
-Estado al 28/12/2026: **base y pantallas programadas en dev; falta probarlas con Mercado Pago**. Es el detalle de la
+Estado al 29/12/2026: **compra probada con Mercado Pago y tarjetas de prueba; validaciones, emails y pestaña Pedidos
+programados, sin probar todavía en el proyecto de pruebas**. Es el detalle de la
 Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 
 ## 1. Decisiones
@@ -11,6 +12,7 @@ Fase 3 del [plan de crecimiento](PLAN-CRECIMIENTO.md).
 | Medio de cobro | Mercado Pago Checkout Pro | Decidido |
 | Info de compra | No se publica todavía | Decidido |
 | Agregador de envíos | Zipnova: cotiza con precios reales en el proyecto de pruebas | Faltan condiciones y embalaje |
+| Correos que se ofrecen | Solo Correo Argentino, con precios reales de Zipnova. Andreani apagado | Decidido |
 | Envíos fuera de Tandil | Sin costo de integración ni abono mensual | Requisito |
 | Reserva de la pieza al pagar | 30 minutos para pagar, 40 de reserva | Programado |
 | Pago en efectivo (Rapipago, Pago Fácil) | No ofrecerlo al principio: se acredita tarde y la reserva vence antes | Propuesta |
@@ -64,7 +66,9 @@ de cada tipo, que fue siempre Correo Argentino:
 
 Para probar en la compu: `npx vite --mode pruebas` (usa `.env.pruebas.local`, que no se sube).
 
-### Andreani (tabla de precios)
+### Andreani (tabla de precios) · APAGADO
+
+No se ofrece. El código queda listo: se enciende con el secreto `ANDREANI` = `si`.
 
 La cuenta pyme no ofrece credenciales para una web propia (solo WooCommerce y
 Tiendanube). Mientras Andreani responde, se usa una tabla en la función `pagos`
@@ -150,9 +154,10 @@ Tiendanube). Mientras Andreani responde, se usa una tabla en la función `pagos`
 - Cancelar: `POST /v1/orders/{id}/cancel`. Devolver: `POST /v1/orders/{id}/refund` (hasta 180 días).
 - El regreso usa `/?pedido=CODIGO` (sin `#`) y la web lo pasa a `#/pedido/CODIGO`.
 
-**A comprobar en la prueba con Mercado Pago:** que acepte un vencimiento de 30
-minutos y los medios excluidos `ticket` y `atm`, que un pago rechazado se pueda
-reintentar, y que acepte `localhost` como dirección de regreso.
+**Comprobado con Mercado Pago (28 y 29/12/2026):** acepta el vencimiento de 30 minutos, los medios
+excluidos `ticket` y `atm` y `localhost` como regreso; el aviso llega y confirma el pedido; en cuotas,
+el interés se suma a lo pagado y no cambia el valor del pedido.
+**Falta probar:** un pago rechazado y su reintento, y una devolución.
 
 ### Etapas
 
@@ -160,8 +165,8 @@ reintentar, y que acepte `localhost` como dirección de regreso.
 2. **Web:** datos, entrega (Tandil gratis, retiro o a coordinar) y página del
    pedido. *Programado; en dev el pago es simulado.*
 3. **Prueba completa** en un proyecto de Supabase aparte, con tarjetas de prueba.
-4. **Panel:** pestaña Pedidos (pagado → preparado → enviado → entregado).
-5. **Avisos:** email automático (ver abajo).
+4. **Panel:** pestaña Pedidos (pagado → preparado → enviado → entregado). *Programado.*
+5. **Avisos:** email automático (ver abajo). *Programado; falta la cuenta de Resend.*
 6. **Producción:** textos legales y botón de arrepentimiento, credenciales
    reales, una compra real chica y su devolución.
 7. **Envíos con cotización.** *Probado con Zipnova en el proyecto de pruebas. En dev (tanda-2) los costos son inventados.*
@@ -169,11 +174,58 @@ reintentar, y que acepte `localhost` como dirección de regreso.
 ### Avisos a la clienta
 
 - Solo por email. No hace falta cuenta ni contraseña para comprar.
+- Los manda la función `pagos` con Resend. Plan gratis: 100 por día. Sin configurar, no se manda nada.
+- Cada email sale una sola vez (tabla `pedido_avisos`). Si falla, el pedido sigue igual y se puede
+  mandar desde el panel.
+
+| Momento | A quién compró | A Munay |
+|---|---|---|
+| Pago acreditado | Recibimos tu compra (automático) | Nueva venta, con todos los datos (automático) |
+| Pago con un problema | – | Revisar el pedido (automático) |
+| Listo para retirar | Sí, solo si retira en Tandil (desde el panel) | – |
+| Enviado, con el seguimiento | Sí (desde el panel) | – |
+| Entregado | Sí (desde el panel) | – |
+
+**Configurar Resend**
+
+1. Crear la cuenta en resend.com y agregar el dominio `munaypiezas.com.ar`.
+2. Tocar "Sign in to Cloudflare" y autorizar: carga los registros DNS solo (el dominio ya usa Cloudflare).
+3. API Keys → crear una con permiso de envío.
+4. Supabase → Edge Functions → Secrets: `RESEND_API_KEY`, `EMAIL_REMITENTE`
+   (`Munay <pedidos@munaypiezas.com.ar>`), `EMAIL_AVISOS` (casilla que recibe las ventas y las
+   respuestas) y, si los links tienen que ir a otra web que la primera de `ORIGENES`, `WEB`.
+
+**Los avisos de Zipnova.** También le escribe a quien recibe: al crear el envío, al despacharlo, al llegar
+a la sucursal y si cambia la fecha. Se encienden y apagan en Configuración → Opciones de cuenta. Para no
+repetir, conviene apagar "creado" y "despachado" y dejar "llegó al punto de retiro" y "cambió la fecha".
+
+**El envío se carga a mano en Zipnova**, y su link de seguimiento se pega en el panel al marcar "enviado".
+Zipnova tiene API para crear el envío y webhooks de estado: se puede automatizar más adelante.
+
+### Validaciones de la compra
+
+| Dato | Control | ¿Impide seguir? |
+|---|---|---|
+| Email | Formato, y sugerencia si el dominio parece mal escrito | Formato sí, sugerencia no |
+| Nombre | Nombre y apellido, sin números | Sí |
+| Teléfono | 10 números con código de área (acepta +54, 9, 0 y 15) | Sí |
+| Código postal | Tiene que existir (`public/cp`) | Sí, con link a WhatsApp |
+| Localidad y provincia | Se eligen de la lista de ese código postal, o "Otra localidad" | Sí |
+| Calle | Se busca en Georef, el servicio de direcciones del Estado | No: le faltan calles, solo avisa |
+| Número | Un número o S/N | Sí |
+| DNI | 7 u 8 números | Sí |
+
+- La dirección se pide solo si el pedido va a un domicilio: para retirar en sucursal Zipnova no la necesita.
+- **Zipnova no valida el código postal:** con 9999, que no existe, cotizó un envío a Navarro.
+- La función `pagos` repite los controles, salvo la existencia exacta del código y la calle.
+- A Georef se le manda solo la calle y la localidad, sin número ni datos personales.
+- Los datos de `public/cp` salen de la lista pública de Andreani y de Georef. Para actualizarlos:
+  `node scripts/generar-localidades.mjs`.
 - WhatsApp se descartó: para que sea automático hay que pagar la API de Meta.
 
 ### Puesta en marcha
 
-1. Supabase → SQL Editor: ejecutar `13-pedidos-online.sql`.
+1. Supabase → SQL Editor: ejecutar `13-pedidos-online.sql` y `14-seguimiento-de-pedidos.sql`.
 2. Supabase → Edge Functions: crear la función `pagos` con el contenido de
    `supabase/functions/pagos/index.ts` y **desactivar "Verify JWT"**.
 3. Edge Functions → Secrets: `MP_ACCESS_TOKEN`, `MP_FIRMA_SECRETA`, `ORIGENES`
@@ -188,9 +240,10 @@ Sin stock, queda "Consultar disponibilidad" por WhatsApp.
 
 ### Qué falta de parte de Munay
 
-- [ ] Aplicación creada en Mercado Pago Developers (Checkout Pro), con la cuenta que cobra.
-- [ ] Un segundo proyecto de Supabase, solo para pruebas.
-- [ ] Access Token de prueba y firma secreta, cargados como secretos en Supabase.
+- [x] Aplicación creada en Mercado Pago Developers (Checkout Pro).
+- [x] Un segundo proyecto de Supabase, solo para pruebas.
+- [x] Access Token de prueba y firma secreta, cargados como secretos en Supabase.
+- [ ] Cuenta de Resend con el dominio verificado.
 - [ ] Comisión y plazo de acreditación elegidos en Mercado Pago.
 - [ ] Cuotas: cuántas, y si se ofrecen sin interés.
 - [ ] Unidades cargadas en los productos que se vendan online.
@@ -203,6 +256,10 @@ Sin stock, queda "Consultar disponibilidad" por WhatsApp.
 - [Checkout Pro: avisos](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/notifications)
 - [Checkout Pro: compra de prueba](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/integration-test/test-purchase-with-card)
 - [Zipnova: precios](https://www.zipnova.com/zipnova-envios/precios-zipnova-envios-ar/) y [cotización](https://docs.zipnova.com/envios/recursos-api/envios/cotizar-envios.md)
+- [Zipnova: crear envíos](https://docs.zipnova.com/envios/recursos-api/envios/crear-envios.md), [webhooks](https://docs.zipnova.com/envios/recursos-api/cuentas-y-origenes/webhooks.md) y [avisos al destinatario](https://ayuda.zipnova.com/env%C3%ADo-de-notificaciones-autom%C3%A1ticas-al-destinatario)
+- [Resend: dominio en Cloudflare](https://resend.com/docs/knowledge-base/cloudflare.md)
+- [Baymard: usabilidad del checkout](https://baymard.com/learn/checkout-flow-ux-optimization)
+- [Tiendanube: emails automáticos](https://ayuda.tiendanube.com/es_AR/mensajes-automatizados/cuales-son-los-emails-automaticos-que-se-envian-a-mi-cliente)
 - [MiCorreo: integración](https://www.correoargentino.com.ar/MiCorreo/public/contact)
 - [Envia.com: precios](https://envia.com/es-AR/precios)
 - [Envíopack: cotización](https://developers.enviopack.com.ar/cotiza-un-envio)

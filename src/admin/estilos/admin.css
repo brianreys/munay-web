@@ -3217,3 +3217,85 @@ details[open] > .categoria-admin__resumen::after {
     display: none; /* en el celu: medio, movimientos y saldo */
   }
 }
+
+/* ----- Pedidos online ----- */
+.pedido {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pedido__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.pedido__cabecera .panel__titulo {
+  margin: 0;
+}
+
+.pedido__cabecera small {
+  margin-left: auto;
+  color: var(--color-texto-suave);
+}
+
+.pedido__estado:not([data-estado='revisar'], [data-estado='pagado']) {
+  border-color: var(--color-beige-oscuro);
+  color: var(--color-texto-suave);
+}
+
+.pedido__motivo {
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-terracota);
+  background: var(--color-beige-claro);
+  font-size: 0.9rem;
+}
+
+.pedido__items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pedido__datos {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pedido__datos div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.pedido__datos dt {
+  color: var(--color-texto-suave);
+}
+
+.pedido__datos dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pedido__avanzar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.pedido__avanzar .campo {
+  flex: 1 1 100%;
+}
+
+.pedido .venta__acciones {
+  flex-wrap: wrap;
+}

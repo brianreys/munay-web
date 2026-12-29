@@ -1,0 +1,201 @@
+/**
+ * Sección Pedidos (compras online). Ruta: #/pedidos
+ *
+ * Cada pedido muestra qué preparar, a quién y a dónde va. El botón principal
+ * lo pasa al estado siguiente y, si corresponde, le avisa por email a quien
+ * compró. No toca el stock ni las ventas: eso ya pasó al acreditarse el pago.
+ */
+
+import { mostrarAviso } from '../componentes/avisos.js';
+import { pasosDe } from '../../js/servicios/pagos.js';
+import { formatearPrecio } from '../../js/utilidades/formato.js';
+import { esc } from '../../js/utilidades/html.js';
+
+const FILTROS = [
+  { id: 'activos', texto: 'En curso', estados: ['revisar', 'pagado', 'preparado', 'enviado'] },
+  { id: 'entregados', texto: 'Entregados', estados: ['entregado'] },
+  { id: 'sin-pagar', texto: 'Sin pagar', estados: ['pendiente', 'vencido', 'cancelado'] },
+];
+const ESTADOS = {
+  pendiente: 'Esperando el pago', pagado: 'Para preparar', preparado: 'Preparado', enviado: 'En camino', entregado: 'Entregado',
+  vencido: 'No pagó a tiempo', cancelado: 'Pago no realizado', revisar: 'Para revisar',
+};
+const ENTREGAS = { tandil: 'Envío en Tandil', retiro: 'Retira en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
+const ACCIONES = { preparado: 'Marcar preparado', enviado: 'Marcar enviado', entregado: 'Marcar entregado' };
+const formatoFecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Estados que tienen un email para quien compró (los textos están en la función `pagos`). */
+export const seAvisa = (estado, entrega) =>
+  ['pagado', 'enviado', 'entregado'].includes(estado) || (estado === 'preparado' && entrega === 'retiro');
+
+/** Estado que sigue y el anterior, según el recorrido de la entrega (null = no hay). */
+export function vecinos({ estado, entrega }) {
+  const pasos = pasosDe(entrega).map((p) => p.estado);
+  const i = pasos.indexOf(estado);
+  return i < 0 ? { siguiente: null, anterior: null } : { siguiente: pasos[i + 1] ?? null, anterior: pasos[i - 1] ?? null };
+}
+
+/** @param {{ contenedor: HTMLElement, repositorio: Object }} contexto */
+export async function vistaPedidos({ contenedor, repositorio }) {
+  const control = new AbortController(); // la caja es la misma para todas las secciones
+  const { signal } = control;
+  let filtro = FILTROS[0];
+  let pedidos;
+  let ocupado = false;
+
+  async function cargar() {
+    try {
+      pedidos = await repositorio.listarPedidos();
+      if (!signal.aborted) pintar();
+    } catch (error) {
+      if (signal.aborted) return;
+      contenedor.innerHTML = `<p class="vacio">No se pudieron cargar los pedidos: ${esc(error.message)}</p>`;
+    }
+  }
+
+  function pintar() {
+    const de = (f) => pedidos.filter((p) => f.estados.includes(p.estado));
+    // Lo que hay que resolver primero, arriba; dentro de cada estado, el más nuevo
+    const lista = de(filtro).sort((a, b) =>
+      filtro.estados.indexOf(a.estado) - filtro.estados.indexOf(b.estado) || (a.creadoEn < b.creadoEn ? 1 : -1));
+    contenedor.innerHTML = `
+      <div class="ventas-tablero">
+        <header class="ventas-cabecera">
+          <div>
+            <h1>Pedidos</h1>
+            <p class="ventas-cabecera__sub">Compras online pagadas con Mercado Pago</p>
+          </div>
+          <button type="button" class="boton boton--contorno boton--chico" data-recargar>Actualizar</button>
+        </header>
+        <div class="ventas-periodo__opciones" role="group" aria-label="Filtrar pedidos">
+          ${FILTROS.map((f) => `<button type="button" class="ventas-periodo__boton" data-filtro="${f.id}" aria-pressed="${f === filtro}">${f.texto} (${de(f).length})</button>`).join('')}
+        </div>
+        ${lista.length ? lista.map(pedidoHtml).join('') : '<p class="vacio">No hay pedidos en esta lista.</p>'}
+      </div>`;
+  }
+
+  /** Hace un cambio, vuelve a cargar y avisa cómo salió. */
+  async function hacer(accion) {
+    if (ocupado) return;
+    ocupado = true;
+    try {
+      const mensaje = await accion();
+      await cargar();
+      mostrarAviso(mensaje);
+    } catch (error) {
+      await cargar();
+      mostrarAviso(error.message, 'error');
+    } finally {
+      ocupado = false;
+    }
+  }
+
+  async function avisar(pedido, repetir) {
+    const enviado = await repositorio.avisarPedido(pedido, { repetir });
+    return enviado ? `Le mandamos el email a ${pedido.email}.` : 'Ese email ya se había mandado.';
+  }
+
+  contenedor.addEventListener('click', (evento) => {
+    const boton = evento.target.closest('button');
+    if (!boton) return;
+    if (boton.dataset.filtro) {
+      filtro = FILTROS.find((f) => f.id === boton.dataset.filtro);
+      pintar();
+      return;
+    }
+    if ('recargar' in boton.dataset) {
+      cargar();
+      return;
+    }
+    const pedido = pedidos.find((p) => p.id === boton.closest('[data-pedido]')?.dataset.pedido);
+    if (!pedido) return;
+    if (boton.dataset.volver) {
+      const pregunta = pedido.estado === 'revisar'
+        ? `¿Pasar el pedido #${pedido.numero} a preparar? La venta y el stock no se registran solos: cargalos en Ventas si hace falta.`
+        : `¿Volver el pedido #${pedido.numero} a «${ESTADOS[boton.dataset.volver]}»? No se manda ningún email.`;
+      if (!confirm(pregunta)) return;
+      hacer(async () => {
+        await repositorio.cambiarEstadoPedido(pedido.id, boton.dataset.volver);
+        return `Pedido #${pedido.numero}: ${ESTADOS[boton.dataset.volver].toLowerCase()}.`;
+      });
+    }
+    if ('reenviar' in boton.dataset) {
+      const repetir = pedido.avisos.includes(pedido.estado);
+      if (repetir && !confirm(`¿Mandar otra vez el email a ${pedido.email}?`)) return;
+      hacer(() => avisar(pedido, repetir));
+    }
+  }, { signal });
+
+  contenedor.addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const pedido = pedidos.find((p) => p.id === evento.target.dataset.avanzar);
+    const estado = evento.target.dataset.estado;
+    const campos = evento.target.elements;
+    const seguimiento = campos.seguimiento?.value.trim();
+    const conEmail = Boolean(campos.avisar?.checked);
+    hacer(async () => {
+      await repositorio.cambiarEstadoPedido(pedido.id, estado, seguimiento);
+      const cambio = `Pedido #${pedido.numero}: ${ESTADOS[estado].toLowerCase()}.`;
+      if (!conEmail) return cambio;
+      try {
+        return `${cambio} ${await avisar(pedido, false)}`;
+      } catch (error) {
+        throw new Error(`${cambio} El email no salió: ${error.message}`);
+      }
+    });
+  }, { signal });
+
+  contenedor.innerHTML = '<p class="cargando" role="status">Cargando…</p>';
+  await cargar();
+  return { limpiar: () => control.abort() };
+}
+
+function pedidoHtml(p) {
+  const { siguiente, anterior } = vecinos(p);
+  const destino = p.sucursal || [p.direccion, p.localidad, p.provincia, p.codigoPostal && `CP ${p.codigoPostal}`].filter(Boolean).join(', ');
+  const enlace = /^https:\/\//.test(p.seguimiento);
+  const datos = [
+    ['Entrega', esc(p.envioNombre || ENTREGAS[p.entrega])],
+    [p.sucursal ? 'Sucursal' : 'Dirección', p.entrega === 'retiro' ? '' : esc(destino)],
+    ['Recibe', `${esc(p.nombre)}${p.documento ? ` · DNI ${esc(p.documento)}` : ''}`],
+    ['Contacto', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a> · <a href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">${esc(p.telefono)}</a>`],
+    ['Aclaraciones', esc(p.nota)],
+    ['Seguimiento', enlace ? `<a href="${esc(p.seguimiento)}" target="_blank" rel="noopener">Abrir el seguimiento</a>` : esc(p.seguimiento)],
+    ['Emails', p.avisos.filter((a) => ESTADOS[a]).map((a) => ({ pagado: 'compra recibida', preparado: 'listo para retirar', enviado: 'en camino', entregado: 'entregado' })[a]).filter(Boolean).join(', ')],
+  ].filter(([, valor]) => valor);
+
+  return `
+    <article class="panel pedido" data-pedido="${esc(p.id)}">
+      <header class="pedido__cabecera">
+        <h2 class="panel__titulo">#${p.numero} · ${esc(p.nombre)}</h2>
+        <span class="venta__estado pedido__estado" data-estado="${p.estado}">${ESTADOS[p.estado]}</span>
+        <small>${formatoFecha.format(new Date(p.creadoEn))}</small>
+      </header>
+      ${p.motivo ? `<p class="pedido__motivo">${esc(p.motivo)}</p>` : ''}
+      <ul class="pedido__items">
+        ${p.items.map((i) => `<li><span><strong>${i.cantidad} ×</strong> ${esc(i.nombre)}${i.variante && i.variante !== 'Único' ? ` (${esc(i.variante)})` : ''}</span><span>${formatearPrecio(i.precio * i.cantidad)}</span></li>`).join('')}
+        ${p.envio ? `<li><span>Envío</span><span>${formatearPrecio(p.envio)}</span></li>` : ''}
+        <li><strong>Total</strong><strong>${formatearPrecio(p.total)}</strong></li>
+      </ul>
+      <dl class="pedido__datos">${datos.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+      ${siguiente ? `
+        <form class="pedido__avanzar" data-avanzar="${esc(p.id)}" data-estado="${siguiente}">
+          ${siguiente === 'enviado' ? `
+            <label class="campo">
+              <span class="campo__etiqueta">Seguimiento <small>(opcional: link de Zipnova o número)</small></span>
+              <input class="campo__control" name="seguimiento" maxlength="300" autocomplete="off" value="${esc(p.seguimiento)}" />
+            </label>` : ''}
+          ${seAvisa(siguiente, p.entrega) ? `
+            <label class="interruptor">
+              <input type="checkbox" name="avisar" checked />
+              <span class="interruptor__texto">Avisarle por email</span>
+            </label>` : ''}
+          <button type="submit" class="boton boton--chico">${siguiente === 'preparado' && p.entrega === 'retiro' ? 'Marcar listo para retirar' : ACCIONES[siguiente]}</button>
+        </form>` : ''}
+      <footer class="venta__acciones">
+        ${p.estado === 'revisar' ? '<button type="button" class="boton-texto" data-volver="pagado">Ya lo resolví: pasar a preparar</button>' : ''}
+        ${seAvisa(p.estado, p.entrega) ? `<button type="button" class="boton-texto" data-reenviar>${p.avisos.includes(p.estado) ? 'Reenviar' : 'Mandar'} el email de este estado</button>` : ''}
+        ${anterior ? `<button type="button" class="boton-texto" data-volver="${anterior}">Volver a «${ESTADOS[anterior]}»</button>` : ''}
+      </footer>
+    </article>`;
+}

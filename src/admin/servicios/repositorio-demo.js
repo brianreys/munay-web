@@ -16,6 +16,7 @@ import {
 import { normalizarColores } from '../../js/servicios/apariencia.js';
 import { SOBRE_PREDETERMINADO } from '../../js/servicios/sobre-munay.js';
 import { APARTADOS_INFO_COMPRA, INFO_COMPRA_PREDETERMINADA } from '../../js/servicios/info-compra.js';
+import { CLAVE_DEMO } from '../../js/servicios/pagos.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { blobADataUrl } from '../utilidades/imagenes.js';
 import { calcularPrecio, productosDeCategoria } from '../utilidades/precios.js';
@@ -665,4 +666,37 @@ export async function migracionesAplicadas() {
 export function restablecer() {
   restablecerCatalogoDemo();
   datos = conCodigos(leerCatalogoDemo());
+}
+
+/* ----- Pedidos online: los que se hicieron en la web demo de este navegador ----- */
+
+const leerPedidos = () => JSON.parse(localStorage.getItem(CLAVE_DEMO) ?? '{}');
+
+function cambiarPedido(id, cambios) {
+  const pedidos = leerPedidos();
+  if (!pedidos[id]) throw new Error('El pedido ya no existe.');
+  pedidos[id] = { ...pedidos[id], ...cambios };
+  localStorage.setItem(CLAVE_DEMO, JSON.stringify(pedidos));
+}
+
+export async function listarPedidos() {
+  return Object.entries(leerPedidos())
+    .filter(([, p]) => p.cliente) // los de versiones anteriores no tienen los datos
+    .map(([id, p]) => ({
+      motivo: '', avisos: [], ...p, id, codigo: id,
+      ...Object.fromEntries(['nombre', 'email', 'telefono', 'documento', 'direccion', 'localidad', 'provincia', 'codigoPostal', 'nota'].map((n) => [n, p.cliente[n] ?? ''])),
+    }))
+    .sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
+}
+
+export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
+  cambiarPedido(id, { estado, ...(seguimiento === null || seguimiento === undefined ? {} : { seguimiento }) });
+}
+
+/** En el modo demo no se manda nada: solo se anota. */
+export async function avisarPedido(pedido, { repetir = false } = {}) {
+  const { estado, avisos = [] } = leerPedidos()[pedido.id];
+  if (avisos.includes(estado) && !repetir) return false;
+  cambiarPedido(pedido.id, { avisos: [...new Set([...avisos, estado])] });
+  return true;
 }

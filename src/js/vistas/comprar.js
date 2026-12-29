@@ -1,24 +1,29 @@
 /**
  * Comprar: datos de contacto, entrega y total, antes de ir a Mercado Pago.
  * No pide crear una cuenta. Ruta: #/comprar
+ *
+ * Los errores se muestran debajo de cada campo al salir de él, y al querer
+ * pagar se va al primero. Lo escrito se conserva mientras la pestaña esté
+ * abierta (ej: si vuelve de Mercado Pago sin pagar).
  */
 
 import { nombrePieza, piezasDeConsulta } from '../servicios/consulta.js';
-import { cotizarEnvio, iniciarPago, PAGOS_ACTIVOS, PAGOS_SIMULADOS } from '../servicios/pagos.js';
+import { existeCalle, localidadesDe, TANDIL } from '../servicios/direcciones.js';
+import { borrador, cotizarEnvio, iniciarPago, PAGOS_ACTIVOS, PAGOS_SIMULADOS } from '../servicios/pagos.js';
+import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
+import {
+  codigoPostalCorto, errorDeCalle, errorDeDocumento, errorDeEmail, errorDeNombre, errorDeNumero, errorDeTelefono, sugerirEmail,
+} from '../utilidades/validaciones.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
 
 const ENTREGAS = [
-  { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis' },
-  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Coordinamos día y lugar por email' },
-  { valor: 'envio', titulo: 'Envío al resto del país', detalle: 'Calculá el costo con tu código postal' },
+  { valor: 'envio', titulo: 'Envío a todo el país', detalle: 'Por Correo Argentino, a tu casa o a una sucursal' },
+  { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis, a tu casa' },
+  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Gratis. Coordinamos día y lugar por email' },
 ];
-
-const PROVINCIAS = ['Buenos Aires', 'Capital Federal', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos',
-  'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis',
-  'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
-const formatoFecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long' });
+const formatoFecha = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** @type {import('../router.js').Vista} */
 export function vistaComprar(contexto) {
@@ -38,168 +43,394 @@ export function vistaComprar(contexto) {
     return { titulo: 'Comprar · Munay', seccion: null };
   }
 
-  const total = piezas.reduce((suma, p) => suma + p.variante.precio * p.cantidad, 0);
+  const subtotal = piezas.reduce((suma, p) => suma + p.variante.precio * p.cantidad, 0);
   contenedor.innerHTML = `
-    <section class="seccion contenedor compra">
+    <section class="seccion contenedor compra compra--ancha">
       <header class="seccion__encabezado">
-        <p class="sobretitulo">Comprar</p>
-        <h1 class="seccion__titulo">Tus datos</h1>
+        <ol class="compra__pasos" aria-label="Pasos de la compra">
+          <li><a href="#/carrito">Carrito</a></li><li aria-current="step">Tus datos</li><li>Pago</li>
+        </ol>
+        <h1 class="seccion__titulo">Finalizar compra</h1>
       </header>
-      <form class="compra__formulario" data-formulario>
-        <fieldset class="compra__grupo">
-          <legend>Contacto</legend>
-          ${campo('nombre', 'Nombre y apellido', 'required minlength="3" maxlength="100" autocomplete="name"')}
-          ${campo('email', 'Email', 'type="email" required maxlength="128" autocomplete="email" inputmode="email"')}
-          ${campo('telefono', 'Teléfono (con código de área)', 'type="tel" required maxlength="30" autocomplete="tel"')}
-          <p class="compra__ayuda">Te mandamos la confirmación y las novedades del pedido por email: revisá que esté bien escrito.</p>
-        </fieldset>
+      <form class="compra__formulario" data-formulario novalidate>
+        <div class="compra__datos">
+          <fieldset class="compra__grupo">
+            <legend>1. Contacto</legend>
+            ${campo('email', 'Email', 'type="email" maxlength="128" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"', 'Acá te mandamos la confirmación y las novedades del pedido.')}
+            <div class="compra__fila">
+              ${campo('nombre', 'Nombre y apellido', 'maxlength="100" autocomplete="name"')}
+              ${campo('telefono', 'Teléfono', 'type="tel" maxlength="30" autocomplete="tel" placeholder="249 4123456"')}
+            </div>
+          </fieldset>
 
-        <fieldset class="compra__grupo">
-          <legend>Entrega</legend>
-          ${ENTREGAS.map((e, i) => `
-            <label class="compra__opcion">
-              <input type="radio" name="entrega" value="${e.valor}" ${i === 0 ? 'checked' : ''} />
-              <span><strong>${e.titulo}</strong><small>${e.detalle}</small></span>
-            </label>`).join('')}
-          <div data-direccion>${campo('direccion', 'Calle, número y departamento', 'maxlength="200" autocomplete="street-address"')}</div>
-          <div class="compra__fila" data-destino hidden>
-            ${campo('codigoPostal', 'Código postal', 'maxlength="8" autocomplete="postal-code" pattern="[A-Za-z]?[0-9]{4}([A-Za-z]{3})?" title="4 números, por ejemplo 1425"')}
-            ${campo('localidad', 'Localidad', 'maxlength="80" autocomplete="address-level2"')}
-            <label class="compra__campo"><span>Provincia</span>
-              <select name="provincia" autocomplete="address-level1">
-                <option value="">Elegir…</option>${PROVINCIAS.map((p) => `<option>${p}</option>`).join('')}
-              </select></label>
-            ${campo('documento', 'DNI de quien recibe', 'maxlength="12" inputmode="numeric" pattern="[0-9. ]{7,12}" title="Solo números: lo pide el correo"')}
-          </div>
-          <div class="compra__envios" data-envios role="status" hidden></div>
-          ${campo('nota', 'Aclaraciones (opcional)', 'maxlength="500"')}
-        </fieldset>
+          <fieldset class="compra__grupo">
+            <legend>2. Entrega</legend>
+            <div class="compra__opciones">
+              ${ENTREGAS.map((e) => opcionHtml('entrega', e.valor, e.titulo, e.detalle)).join('')}
+            </div>
+            <p class="compra__error" data-error-de="entrega" role="alert" hidden></p>
 
-        <div class="compra__resumen">
+            <div class="compra__grupo" data-destino hidden>
+              <div class="compra__fila">
+                ${campo('codigoPostal', 'Código postal', 'maxlength="8" autocomplete="postal-code" autocapitalize="characters" placeholder="Ej: 7400"')}
+                <div class="compra__campo" data-localidad hidden>
+                  <label for="compra-localidad">Localidad</label>
+                  <select id="compra-localidad" name="localidad" aria-describedby="error-localidad"></select>
+                  <p class="compra__error" id="error-localidad" data-error-de="localidad" hidden></p>
+                </div>
+              </div>
+              <div data-otra hidden>${campo('otraLocalidad', '¿Cuál es tu localidad?', 'maxlength="80"')}</div>
+              <div data-envios role="status"></div>
+            </div>
+
+            <div class="compra__grupo" data-direccion hidden>
+              ${campo('calle', 'Calle', 'maxlength="100" autocomplete="address-line1"')}
+              <div class="compra__fila compra__fila--corta">
+                ${campo('numero', 'Número', 'maxlength="15"')}
+                ${campo('piso', 'Piso y depto. (opcional)', 'maxlength="40" autocomplete="address-line2"')}
+              </div>
+            </div>
+            <div data-documento hidden>
+              ${campo('documento', 'DNI de quien recibe', 'maxlength="12" inputmode="numeric"', 'El correo lo pide para entregar el paquete.')}
+            </div>
+            ${campo('nota', 'Aclaraciones (opcional)', 'maxlength="500"')}
+          </fieldset>
+        </div>
+
+        <aside class="compra__resumen" aria-label="Resumen de la compra">
+          <h2>Tu pedido</h2>
           <ul>
-            ${piezas.map((p) => `
-              <li><span>${p.cantidad > 1 ? `${p.cantidad} × ` : ''}${esc(nombrePieza(p.producto, p.variante))}</span>
-                  <span>${formatearPrecio(p.variante.precio * p.cantidad)}</span></li>`).join('')}
+            ${piezas.map(piezaHtml).join('')}
+            <li><span>Subtotal</span><span>${formatearPrecio(subtotal)}</span></li>
             <li><span>Envío</span><span data-envio></span></li>
-            <li class="compra__total"><span>Total</span><span data-total>${formatearPrecio(total)}</span></li>
+            <li class="compra__total"><span>Total</span><span data-total></span></li>
           </ul>
           <p class="compra__error" data-error role="alert" hidden></p>
-          <button type="submit" class="boton boton--ancho" data-pagar>${PAGOS_SIMULADOS ? 'Pagar (simulado)' : 'Pagar con Mercado Pago'}</button>
-          <p class="detalle__nota">Te apartamos las piezas mientras pagás. Tenés 30 minutos.</p>
+          <button type="submit" class="boton boton--ancho" data-pagar>${PAGOS_SIMULADOS ? 'Ir a pagar (simulado)' : 'Ir a pagar con Mercado Pago'}</button>
+          <p class="compra__ayuda">El pago se hace en Mercado Pago: Munay no ve los datos de tu tarjeta. Te apartamos las piezas por 30 minutos.</p>
           <a class="boton-enlace" href="#/carrito">← Volver al carrito</a>
-        </div>
+        </aside>
       </form>
     </section>`;
 
-  const formulario = contenedor.querySelector('[data-formulario]');
-  const boton = contenedor.querySelector('[data-pagar]');
-  const error = contenedor.querySelector('[data-error]');
+  const $ = (selector) => contenedor.querySelector(selector);
+  const formulario = $('[data-formulario]');
+  const campos = formulario.elements;
+  const boton = $('[data-pagar]');
+  const textoBoton = boton.textContent;
+  const cajaEnvios = $('[data-envios]');
+  const errorGeneral = $('[data-error]');
+  const entrega = () => campos.entrega.value;
 
-  /* Envío al resto del país: se cotiza solo cuando están los tres datos del destino */
+  /* ----- Errores por campo ----- */
+
+  const REGLAS = {
+    email: errorDeEmail, nombre: errorDeNombre, telefono: errorDeTelefono,
+    codigoPostal: () => errorCodigoPostal,
+    localidad: (v) => (v ? '' : 'Elegí tu localidad.'),
+    otraLocalidad: (v) => (v.trim().length > 2 ? '' : 'Escribí tu localidad.'),
+    calle: errorDeCalle, numero: errorDeNumero, documento: errorDeDocumento,
+  };
+  let errorCodigoPostal = 'Escribí tu código postal: 4 números.';
+
+  /** Los campos que cuentan son los que se ven. */
+  const seUsa = (nombre) => !campos[nombre].closest('[hidden]');
+
+  function mostrarError(nombre, mensaje) {
+    const caja = $(`[data-error-de="${nombre}"]`);
+    caja.textContent = mensaje;
+    caja.hidden = !mensaje;
+    if (campos[nombre] instanceof HTMLElement) campos[nombre].setAttribute('aria-invalid', String(Boolean(mensaje)));
+    return !mensaje;
+  }
+  const revisar = (nombre) => mostrarError(nombre, seUsa(nombre) ? REGLAS[nombre](campos[nombre].value) : '');
+
+  function mostrarAviso(nombre, html) {
+    const caja = $(`[data-aviso-de="${nombre}"]`);
+    caja.innerHTML = html;
+    caja.hidden = !html;
+  }
+
+  /* ----- Código postal → localidad ----- */
+
+  let localidades = [];
+  let cpBuscado = '';
+
+  function localidadElegida() {
+    const valor = campos.localidad.value;
+    if (valor.startsWith('otra:')) {
+      const nombre = campos.otraLocalidad.value.trim();
+      return REGLAS.otraLocalidad(nombre) ? null : { nombre, provincia: valor.slice(5) };
+    }
+    return localidades[Number(valor)] && valor !== '' ? localidades[Number(valor)] : null;
+  }
+
+  async function buscarCodigoPostal() {
+    const cp = codigoPostalCorto(campos.codigoPostal.value);
+    if (cp === cpBuscado) return;
+    cpBuscado = cp;
+    localidades = [];
+    campos.localidad.innerHTML = '';
+    $('[data-localidad]').hidden = true;
+    $('[data-otra]').hidden = true;
+    errorCodigoPostal = 'El código postal son 4 números.';
+    mostrarAviso('codigoPostal', '');
+    calcularEnvio();
+    if (!cp) return;
+
+    errorCodigoPostal = 'Estamos buscando tu localidad. Esperá un segundo.';
+    let encontradas;
+    try {
+      encontradas = await localidadesDe(cp);
+    } catch {
+      if (cp !== cpBuscado || signal.aborted) return;
+      cpBuscado = '';
+      errorCodigoPostal = 'No pudimos buscar tu localidad. Revisá internet y volvé a escribir el código.';
+      mostrarError('codigoPostal', errorCodigoPostal);
+      return;
+    }
+    if (cp !== cpBuscado || signal.aborted) return;
+    errorCodigoPostal = encontradas.length ? '' : `El código postal ${cp} no existe. Revisalo.`;
+    mostrarError('codigoPostal', errorCodigoPostal);
+    mostrarAviso('codigoPostal', encontradas.length ? '' : `Si estás seguro de que es ese, <a href="${enlaceWhatsapp(`¡Hola! Quiero comprar y la web no reconoce mi código postal, ${cp}.`)}" target="_blank" rel="noopener">escribinos</a>.`);
+    if (!encontradas.length) return;
+
+    localidades = encontradas;
+    const opcion = (l) => `<option value="${localidades.indexOf(l)}">${esc(l.nombre)}, ${esc(l.provincia)}</option>`;
+    const principales = localidades.filter((l) => l.id);
+    const otras = localidades.filter((l) => !l.id);
+    campos.localidad.innerHTML = `
+      ${localidades.length > 1 ? '<option value="">Elegí tu localidad…</option>' : ''}
+      ${principales.map(opcion).join('')}
+      ${principales.length && otras.length ? `<optgroup label="Barrios y parajes">${otras.map(opcion).join('')}</optgroup>` : otras.map(opcion).join('')}
+      ${[...new Set(localidades.map((l) => l.provincia))].map((p) => `<option value="otra:${esc(p)}">Otra localidad de ${esc(p)}</option>`).join('')}`;
+    $('[data-localidad]').hidden = false;
+    mostrarError('localidad', '');
+    calcularEnvio();
+  }
+
+  /* ----- Costo del envío: se calcula solo al tener la localidad ----- */
+
   let opciones = null; // null = sin calcular · [] = no se pudo (se coordina por email)
   let elegida = null;
-  let pedidoDeCosto = 0; // si se cambia el destino mientras calcula, vale solo la última respuesta
-  let ultimoDestino = '';
-  const cajaEnvios = contenedor.querySelector('[data-envios]');
+  let numeroDePedido = 0; // si se cambia el destino mientras calcula, vale solo la última respuesta
+  let destinoCalculado = '';
+  let opcionRecordada = '';
 
   async function calcularEnvio(forzar = false) {
-    const campos = ['codigoPostal', 'localidad', 'provincia'].map((n) => formulario.elements[n]);
-    const [codigoPostal, localidad, provincia] = campos.map((c) => c.value.trim());
-    const destino = [codigoPostal, localidad, provincia].join('|').toLowerCase();
-    if (destino === ultimoDestino && !forzar) return;
-    ultimoDestino = destino;
+    const localidad = localidadElegida();
+    const destino = localidad ? { codigoPostal: cpBuscado, localidad: localidad.nombre, provincia: localidad.provincia } : null;
+    const clave = destino ? Object.values(destino).join('|') : '';
+    if (clave === destinoCalculado && !forzar) return;
+    destinoCalculado = clave;
+    const anterior = elegida?.id ?? opcionRecordada;
     opciones = null;
     elegida = null;
-    const numero = ++pedidoDeCosto;
-    cajaEnvios.innerHTML = '';
-    mostrarTotal();
-    if (!codigoPostal || !localidad || !provincia || !campos[0].checkValidity()) return;
-    cajaEnvios.innerHTML = '<p class="compra__ayuda">Calculando el envío…</p>';
+    const numero = ++numeroDePedido;
+    cajaEnvios.innerHTML = destino ? '<p class="compra__ayuda">Calculando el envío…</p>' : '';
+    mostrarPartes();
+    if (!destino) return;
     try {
-      const recibidas = await cotizarEnvio(piezas, { codigoPostal, localidad, provincia });
-      if (numero !== pedidoDeCosto || signal.aborted) return;
+      const recibidas = await cotizarEnvio(piezas, destino);
+      if (numero !== numeroDePedido || signal.aborted) return;
       opciones = recibidas;
-      elegida = opciones[0] ?? null;
-      cajaEnvios.innerHTML = opciones.length
-        ? opciones.map((o, i) => `
-            <label class="compra__opcion">
-              <input type="radio" name="opcionEnvio" value="${i}" ${i === 0 ? 'checked' : ''} />
-              <span><strong>${esc(o.nombre)} · ${o.precio ? formatearPrecio(o.precio) : 'Gratis'}</strong>
-                <small>${o.precio ? esc(o.detalle) : 'En Tandil no pagás envío'}${o.llega ? `<br />Llega aprox. el ${formatoFecha.format(new Date(o.llega))}` : ''}</small></span>
-            </label>`).join('')
-        : '<p class="compra__ayuda">No pudimos calcular el costo para ese destino. Podés comprar igual: <strong>el envío no está incluido en el total</strong> y lo coordinamos por email.</p>';
+      elegida = opciones.find((o) => o.id === anterior) ?? opciones[0] ?? null;
+      pintarOpciones();
     } catch (e) {
-      if (numero !== pedidoDeCosto || signal.aborted) return;
+      if (numero !== numeroDePedido || signal.aborted) return;
       cajaEnvios.innerHTML = `<p class="compra__error">${esc(e.message)}</p>
         <button type="button" class="boton-enlace" data-recalcular>Calcular de nuevo</button>`;
     }
-    mostrarTotal();
+    mostrarPartes();
   }
-  cajaEnvios.addEventListener('click', (evento) => {
-    if (evento.target.closest('[data-recalcular]')) calcularEnvio(true);
+
+  function pintarOpciones() {
+    cajaEnvios.innerHTML = opciones.length
+      ? `<div class="compra__opciones">${opciones.map((o) => opcionHtml(
+        'opcionEnvio', o.id, o.nombre,
+        [o.precio ? o.detalle : 'En Tandil no pagás envío', o.llega && `Llega aprox. el ${formatoFecha.format(new Date(o.llega))}`].filter(Boolean),
+        o.precio ? formatearPrecio(o.precio) : 'Gratis',
+        o === elegida,
+      )).join('')}</div>`
+      : '<p class="compra__aviso">No pudimos calcular el costo para ese destino. Podés comprar igual: <strong>el envío no está incluido en el total</strong> y lo coordinamos por email.</p>';
+  }
+
+  /** Muestra solo lo que hace falta según la entrega, y actualiza el total. */
+  function mostrarPartes() {
+    const tipo = entrega();
+    const conEnvio = tipo === 'envio';
+    const aSucursal = conEnvio && elegida?.tipo === 'sucursal';
+    $('[data-destino]').hidden = !conEnvio;
+    $('[data-direccion]').hidden = !(tipo === 'tandil' || (conEnvio && opciones !== null && !aSucursal));
+    $('[data-documento]').hidden = !(conEnvio && opciones !== null && elegida?.id !== 'tandil');
+    $('[data-otra]').hidden = !campos.localidad.value.startsWith('otra:');
+
+    const costo = conEnvio ? elegida?.precio ?? 0 : 0;
+    $('[data-envio]').textContent = !tipo || (conEnvio && opciones === null) ? 'A calcular'
+      : conEnvio && !elegida ? 'A coordinar' : costo ? formatearPrecio(costo) : 'Gratis';
+    $('[data-total]').textContent = formatearPrecio(subtotal + costo);
+  }
+
+  /* ----- Calle: avisa si no la encuentra, sin impedir la compra ----- */
+
+  let calleRevisada = '';
+  async function revisarCalle() {
+    const localidad = entrega() === 'tandil' ? TANDIL : localidadElegida();
+    const calle = campos.calle.value.trim();
+    const clave = `${calle}|${localidad?.id ?? ''}`;
+    if (clave === calleRevisada) return;
+    calleRevisada = clave;
+    mostrarAviso('calle', '');
+    if (!localidad?.id || errorDeCalle(calle) || !seUsa('calle')) return;
+    if ((await existeCalle(calle, localidad.id)) !== false || clave !== calleRevisada || signal.aborted) return;
+    mostrarAviso('calle', `No encontramos esa calle en ${esc(localidad.nombre)}. Fijate que esté bien escrita y sin el número. Si está bien, podés seguir igual.`);
+  }
+
+  /* ----- Eventos ----- */
+
+  formulario.addEventListener('input', (evento) => {
+    const { name } = evento.target;
+    errorGeneral.hidden = true;
+    if (name === 'codigoPostal') buscarCodigoPostal();
+    if (name === 'email') mostrarAviso('email', '');
+    // Con un error a la vista, se corrige mientras escribe
+    if (REGLAS[name] && evento.target.getAttribute('aria-invalid') === 'true') revisar(name);
+    guardarBorrador();
   }, { signal });
 
-  function mostrarTotal() {
-    const entrega = formulario.elements.entrega.value;
-    const costo = entrega === 'envio' ? elegida?.precio ?? 0 : 0;
-    contenedor.querySelector('[data-envio]').textContent = entrega === 'retiro' ? 'Retiro'
-      : entrega === 'tandil' ? 'Gratis'
-        : opciones === null ? 'A calcular'
-          : !elegida ? 'A coordinar' : costo ? formatearPrecio(costo) : 'Gratis';
-    contenedor.querySelector('[data-total]').textContent = formatearPrecio(total + costo);
-  }
-
-  function mostrarEntrega(evento) {
-    if (evento?.target.name === 'opcionEnvio') elegida = opciones[Number(evento.target.value)];
-    const entrega = formulario.elements.entrega.value;
-    contenedor.querySelector('[data-direccion]').hidden = entrega === 'retiro';
-    contenedor.querySelector('[data-destino]').hidden = entrega !== 'envio';
-    cajaEnvios.hidden = entrega !== 'envio';
-    formulario.elements.direccion.required = entrega !== 'retiro';
-    for (const nombre of ['localidad', 'provincia', 'codigoPostal', 'documento']) {
-      formulario.elements[nombre].required = entrega === 'envio';
-      formulario.elements[nombre].disabled = entrega !== 'envio';
+  formulario.addEventListener('change', (evento) => {
+    const { name, value } = evento.target;
+    if (name === 'opcionEnvio') elegida = opciones.find((o) => o.id === value);
+    if (name === 'entrega') mostrarError('entrega', '');
+    mostrarPartes();
+    if (name === 'localidad' || name === 'otraLocalidad') calcularEnvio();
+    if (REGLAS[name] && value) revisar(name);
+    if (name === 'email') {
+      const sugerido = sugerirEmail(value);
+      mostrarAviso('email', sugerido ? `¿Quisiste decir <button type="button" data-corregir="${esc(sugerido)}">${esc(sugerido)}</button>?` : '');
     }
-    mostrarTotal();
-    if (entrega === 'envio') calcularEnvio();
+    if (['calle', 'entrega', 'localidad', 'opcionEnvio'].includes(name)) revisarCalle();
+    guardarBorrador();
+  }, { signal });
+
+  formulario.addEventListener('click', (evento) => {
+    if (evento.target.closest('[data-recalcular]')) calcularEnvio(true);
+    const corregir = evento.target.closest('[data-corregir]');
+    if (corregir) {
+      campos.email.value = corregir.dataset.corregir;
+      mostrarAviso('email', '');
+      revisar('email');
+      guardarBorrador();
+    }
+  }, { signal });
+
+  function leerDatos() {
+    const localidad = localidadElegida();
+    return {
+      ...Object.fromEntries(['email', 'nombre', 'telefono', 'calle', 'numero', 'piso', 'documento', 'nota'].map((n) => [n, campos[n].value.trim()])),
+      entrega: entrega(),
+      codigoPostal: codigoPostalCorto(campos.codigoPostal.value),
+      localidad: localidad?.nombre ?? '',
+      provincia: localidad?.provincia ?? '',
+    };
   }
-  formulario.addEventListener('change', mostrarEntrega, { signal });
-  mostrarEntrega();
 
   formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
-    const datos = Object.fromEntries(new FormData(formulario));
-    const conEnvio = datos.entrega === 'envio';
-    if (conEnvio && opciones === null) {
-      error.textContent = 'Esperá a que se calcule el envío y elegí una opción.';
-      error.hidden = false;
+    if (boton.disabled) return;
+    errorGeneral.hidden = true;
+    const conEnvio = entrega() === 'envio';
+    const conError = Object.keys(REGLAS).filter((n) => !revisar(n));
+    if (!mostrarError('entrega', entrega() ? '' : 'Elegí cómo querés recibir el pedido.')) conError.push('entrega');
+    if (conError.length) {
+      errorGeneral.textContent = 'Revisá los datos marcados.';
+      errorGeneral.hidden = false;
+      const primero = [...campos].find((c) => conError.includes(c.name));
+      primero?.focus({ preventScroll: true });
+      primero?.closest('.compra__campo, .compra__opciones')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
-    const texto = boton.textContent;
+    if (conEnvio && opciones === null) {
+      errorGeneral.textContent = 'Todavía falta calcular el envío. Esperá un momento o tocá «Calcular de nuevo».';
+      errorGeneral.hidden = false;
+      return;
+    }
     boton.disabled = true;
     boton.textContent = 'Preparando el pago…';
-    error.hidden = true;
     try {
-      window.location.assign(await iniciarPago(piezas, datos, conEnvio ? elegida : null));
+      window.location.assign(await iniciarPago(piezas, leerDatos(), conEnvio ? elegida : null));
     } catch (e) {
-      error.textContent = e.message;
-      error.hidden = false;
+      errorGeneral.textContent = e.message;
+      errorGeneral.hidden = false;
       if (conEnvio) calcularEnvio(true); // por si cambió el costo
-      boton.disabled = false;
-      boton.textContent = texto;
+      activarBoton();
     }
   }, { signal });
 
-  // Si vuelve con "atrás" desde Mercado Pago, el navegador puede mostrar la página congelada
-  window.addEventListener('pageshow', (evento) => {
-    if (!evento.persisted) return;
+  function activarBoton() {
     boton.disabled = false;
-    boton.textContent = 'Pagar con Mercado Pago';
-  }, { signal });
+    boton.textContent = textoBoton;
+  }
+  // Si vuelve con "atrás" desde Mercado Pago, el navegador puede mostrar la página congelada
+  window.addEventListener('pageshow', (evento) => evento.persisted && activarBoton(), { signal });
 
-  return { titulo: 'Comprar · Munay', seccion: null, limpiar: () => control.abort() };
+  /* ----- Recordar lo escrito ----- */
+
+  const RECORDADOS = ['email', 'nombre', 'telefono', 'codigoPostal', 'otraLocalidad', 'calle', 'numero', 'piso', 'documento', 'nota'];
+  function guardarBorrador() {
+    borrador.guardar({
+      ...Object.fromEntries(RECORDADOS.map((n) => [n, campos[n].value])),
+      entrega: entrega(), localidad: campos.localidad.value, opcion: elegida?.id ?? opcionRecordada,
+    });
+  }
+  async function recuperarBorrador() {
+    const d = borrador.leer();
+    if (!d) return;
+    for (const n of RECORDADOS) campos[n].value = d[n] ?? '';
+    if (d.entrega) campos.entrega.value = d.entrega;
+    opcionRecordada = d.opcion ?? '';
+    mostrarPartes();
+    if (!d.codigoPostal) return;
+    await buscarCodigoPostal();
+    if (signal.aborted || !d.localidad || !localidades.length) return;
+    campos.localidad.value = d.localidad;
+    mostrarPartes();
+    calcularEnvio();
+  }
+
+  mostrarPartes();
+  recuperarBorrador();
+
+  return { titulo: 'Finalizar compra · Munay', seccion: null, limpiar: () => control.abort() };
 }
 
-function campo(nombre, etiqueta, atributos = '') {
-  return `<label class="compra__campo"><span>${etiqueta}</span><input name="${nombre}" ${atributos} /></label>`;
+/** Campo con su etiqueta arriba y, debajo, la ayuda, el error y un aviso que no impide seguir. */
+function campo(nombre, etiqueta, atributos = '', ayuda = '') {
+  return `
+    <div class="compra__campo">
+      <label for="compra-${nombre}">${etiqueta}</label>
+      <input id="compra-${nombre}" name="${nombre}" ${atributos} aria-describedby="error-${nombre}${ayuda ? ` ayuda-${nombre}` : ''}" />
+      <p class="compra__error" id="error-${nombre}" data-error-de="${nombre}" hidden></p>
+      <p class="compra__aviso" data-aviso-de="${nombre}" role="status" hidden></p>
+      ${ayuda ? `<p class="compra__ayuda" id="ayuda-${nombre}">${ayuda}</p>` : ''}
+    </div>`;
+}
+
+function opcionHtml(nombre, valor, titulo, detalle, precio = '', elegida = false) {
+  return `
+    <label class="compra__opcion">
+      <input type="radio" name="${nombre}" value="${esc(valor)}" ${elegida ? 'checked' : ''} />
+      <span><strong>${esc(titulo)}</strong>${[detalle].flat().map((d) => `<small>${esc(d)}</small>`).join('')}</span>
+      ${precio ? `<span class="compra__precio">${precio}</span>` : ''}
+    </label>`;
+}
+
+function piezaHtml({ producto, variante, cantidad }) {
+  const foto = producto.fotos.find((f) => f.varianteId === variante.id) ?? producto.fotos[0];
+  return `
+    <li class="compra__pieza">
+      ${foto ? `<img src="${esc(foto.urlMini ?? foto.url)}" alt="" width="56" height="56" />` : ''}
+      <span>${esc(nombrePieza(producto, variante))}${cantidad > 1 ? `<small>${cantidad} unidades</small>` : ''}</span>
+      <span>${formatearPrecio(variante.precio * cantidad)}</span>
+    </li>`;
 }

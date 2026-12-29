@@ -19,7 +19,8 @@ export const PAGOS_ACTIVOS = PAGOS_SIMULADOS || import.meta.env.VITE_PAGOS_ONLIN
 export const RUTA_LISTA = PAGOS_ACTIVOS ? '#/carrito' : '#/consulta';
 
 const CLAVE_PENDIENTE = 'munay-pedido-pendiente';
-const CLAVE_DEMO = 'munay-demo-pedidos';
+export const CLAVE_DEMO = 'munay-demo-pedidos';
+const CLAVE_BORRADOR = 'munay-compra';
 
 /** Código del último pedido que se empezó a pagar (para soltarlo si se intenta de nuevo). */
 export const pedidoPendiente = {
@@ -34,10 +35,35 @@ export const pedidoPendiente = {
   },
 };
 
+/** Lo escrito en el formulario de compra. Se borra al cerrar la pestaña o al pagar. */
+export const borrador = {
+  leer() {
+    try { return JSON.parse(sessionStorage.getItem(CLAVE_BORRADOR)); } catch { return null; }
+  },
+  guardar(datos) {
+    try { sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify(datos)); } catch { /* sin almacenamiento */ }
+  },
+  borrar() {
+    try { sessionStorage.removeItem(CLAVE_BORRADOR); } catch { /* sin almacenamiento */ }
+  },
+};
+
+/**
+ * Recorrido de un pedido pagado, según la entrega. Lo usan la página del
+ * pedido y el panel.
+ * @returns {Array<{ estado: string, texto: string }>}
+ */
+export const pasosDe = (entrega) => [
+  { estado: 'pagado', texto: 'Pago recibido' },
+  { estado: 'preparado', texto: entrega === 'retiro' ? 'Listo para retirar' : 'Preparado' },
+  ...(entrega === 'retiro' ? [] : [{ estado: 'enviado', texto: 'En camino' }]),
+  { estado: 'entregado', texto: 'Entregado' },
+];
+
 /**
  * Costo y plazo del envío. Lista vacía = no se pudo calcular (se coordina por email).
  * @param {{ codigoPostal: string, localidad: string, provincia: string }} destino
- * @returns {Promise<Array<{ id, nombre, detalle, precio, llega }>>}
+ * @returns {Promise<Array<{ id, tipo: 'sucursal'|'domicilio', nombre, detalle, precio, llega }>>}
  */
 export async function cotizarEnvio(piezas, destino) {
   if (PAGOS_SIMULADOS) return cotizarDemo(destino);
@@ -97,29 +123,36 @@ function pedidosDemo() {
   try { return JSON.parse(localStorage.getItem(CLAVE_DEMO) ?? '{}'); } catch { return {}; }
 }
 
-/** Costos INVENTADOS, solo para probar la pantalla. CP 9999 = no se pudo calcular. */
+/**
+ * Costos fijos, solo para probar la pantalla: los que cotizó Correo Argentino a
+ * Olavarría el 28/12/2026. CP 9410 = no se pudo calcular.
+ */
 function cotizarDemo({ codigoPostal }) {
-  const cp = /\d{4}/.exec(codigoPostal)?.[0];
-  if (!cp) throw new Error('Revisá el código postal: son 4 números.');
-  if (cp === '7000') return [{ id: 'tandil', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }];
-  if (cp === '9999') return [];
+  if (codigoPostal === '7000') return [{ id: 'tandil', tipo: 'domicilio', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }];
+  if (codigoPostal === '9410') return [];
   const llega = (dias) => new Date(Date.now() + dias * 86400_000).toISOString();
   return [
-    { id: 'demo-sucursal', nombre: 'Retiro en sucursal', detalle: 'Correo de prueba · Sucursal Centro', precio: 5000, llega: llega(7) },
-    { id: 'demo-domicilio', nombre: 'Envío a domicilio', detalle: 'Correo de prueba', precio: 8000, llega: llega(5) },
+    { id: 'pickup_point:demo:1', tipo: 'sucursal', nombre: 'Retiro en sucursal', detalle: 'Correo Argentino · Sucursal de ejemplo · Calle 123', precio: 12995, llega: llega(8) },
+    { id: 'demo-domicilio', tipo: 'domicilio', nombre: 'Entrega a domicilio', detalle: 'Correo Argentino', precio: 18067, llega: llega(8) },
   ];
 }
 
 function iniciarPagoDemo(piezas, datos, envio) {
   const pedidos = pedidosDemo();
   const codigo = `demo-${Date.now()}`;
+  const sucursal = envio?.tipo === 'sucursal' ? envio.detalle.split(' · ').slice(1).join(' · ') : '';
   pedidos[codigo] = {
+    codigo,
+    creadoEn: new Date().toISOString(),
+    cliente: { ...datos, direccion: datos.calle && !sucursal ? [`${datos.calle} ${datos.numero}`, datos.piso].filter(Boolean).join(', ') : '' },
+    seguimiento: '',
+    sucursal,
     numero: 1001 + Object.keys(pedidos).length,
     estado: 'pendiente',
     pagado: false,
     entrega: envio?.id === 'tandil' ? 'tandil' : datos.entrega === 'envio' && !envio ? 'coordinar' : datos.entrega,
     envio: envio?.precio ?? 0,
-    envioNombre: envio?.nombre ?? '',
+    envioNombre: envio?.precio ? `${envio.nombre} (${envio.detalle.split(' · ')[0]})` : '',
     total: (envio?.precio ?? 0) + piezas.reduce((suma, p) => suma + p.variante.precio * p.cantidad, 0),
     items: piezas.map((p) => ({
       nombre: p.producto.nombre,
@@ -136,7 +169,7 @@ function iniciarPagoDemo(piezas, datos, envio) {
 export function resolverPagoDemo(codigo, estado) {
   const pedidos = pedidosDemo();
   if (!pedidos[codigo]) return;
-  pedidos[codigo] = { ...pedidos[codigo], estado, pagado: estado === 'pagado' };
+  pedidos[codigo] = { ...pedidos[codigo], estado, pagado: estado === 'pagado', pagadoEn: estado === 'pagado' ? new Date().toISOString() : null };
   localStorage.setItem(CLAVE_DEMO, JSON.stringify(pedidos));
 }
 

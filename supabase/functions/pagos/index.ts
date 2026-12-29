@@ -5,6 +5,7 @@
  *   POST …/pagos/crear   la web inicia una compra → { codigo, url } para pagar
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
+ *   POST …/pagos/avisar  el panel manda el email del estado actual (solo administradoras)
  *
  * Secretos (Supabase → Edge Functions → Secrets). Nunca van en el código:
  *   MP_ACCESS_TOKEN    Access Token de la aplicación de Mercado Pago
@@ -14,7 +15,12 @@
  *   MP_CUOTAS          opcional: máximo de cuotas (1 a 36)
  *   ZIPNOVA_TOKEN, ZIPNOVA_SECRET, ZIPNOVA_CUENTA   para cotizar envíos (y
  *                      ZIPNOVA_ORIGEN, opcional: id del domicilio de despacho).
- *                      Sin ellos, se ofrece solo Andreani.
+ *                      Sin ellos, el envío queda a coordinar.
+ *   ANDREANI           opcional: "si" para ofrecer también Andreani, con la tabla de precios
+ *   RESEND_API_KEY     para mandar emails (resend.com). Sin ella no se manda ninguno
+ *   EMAIL_REMITENTE    ej: Munay <pedidos@munaypiezas.com.ar>
+ *   EMAIL_AVISOS       casilla de Munay: recibe las ventas y las respuestas de la gente
+ *   WEB                opcional: web de los links de los emails (si no, la primera de ORIGENES)
  * SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase.
  *
  * Reglas: los precios salen de la base, nunca del navegador; y un pedido solo
@@ -59,6 +65,7 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
     if (accion === 'cotizar') return responder(await cotizar(cuerpo, env));
     if (accion === 'crear') return responder(await crear(cuerpo, origen, pedido, env));
     if (accion === 'estado') return responder(await estado(cuerpo, env));
+    if (accion === 'avisar') return responder(await avisar(cuerpo, pedido, env));
     return responder({ error: 'No existe.' }, 404);
   } catch (error) {
     if (error instanceof ErrorVisible) return responder({ error: error.message }, error.codigoHttp);
@@ -97,27 +104,50 @@ export function validarCompra(cuerpo: any) {
     email: texto(c.email, 128),
     telefono: texto(c.telefono, 30),
     entrega: texto(c.entrega, 20),
-    direccion: texto(c.direccion, 200),
+    direccion: '',
     localidad: texto(c.localidad, 80),
     provincia: texto(c.provincia, 60),
     codigoPostal: codigoPostalCorto(c.codigoPostal),
     documento: texto(c.documento, 15).replace(/\D/g, ''),
     nota: texto(c.nota, 500),
   };
-  if (datos.nombre.length < 3) throw new ErrorVisible('Escribí tu nombre y apellido.');
+  const calle = texto(c.calle, 100);
+  const numero = texto(c.numero, 15);
+  if (!/\S{2,}\s+\S{2,}/.test(datos.nombre)) throw new ErrorVisible('Escribí tu nombre y apellido.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(datos.email)) throw new ErrorVisible('Revisá tu email: parece incompleto.');
-  if (datos.telefono.replace(/\D/g, '').length < 8) throw new ErrorVisible('Revisá tu teléfono: faltan números.');
+  const digitos = datos.telefono.replace(/\D/g, '').length;
+  if (digitos < 10 || digitos > 15) throw new ErrorVisible('Revisá tu teléfono: va con código de área, 10 números en total.');
   if (!['tandil', 'retiro', 'envio'].includes(datos.entrega)) throw new ErrorVisible('Elegí cómo querés recibir el pedido.');
-  if (datos.entrega !== 'retiro' && datos.direccion.length < 4) throw new ErrorVisible('Escribí la dirección de entrega.');
   if (datos.entrega === 'envio') {
-    if (!datos.localidad || !datos.provincia) throw new ErrorVisible('Completá la localidad y la provincia.');
-    if (!datos.codigoPostal) throw new ErrorVisible('Revisá el código postal: son 4 números.');
-    if (datos.documento.length < 7) throw new ErrorVisible('Revisá el DNI de quien recibe: lo pide el correo.');
+    validarDestino(datos);
+    if (!/^\d{7,8}$/.test(datos.documento)) throw new ErrorVisible('Revisá el DNI de quien recibe: son 7 u 8 números.');
     if (datos.codigoPostal === CP_TANDIL) datos.entrega = 'tandil'; // en Tandil el envío es gratis
   }
   if (datos.entrega === 'tandil') Object.assign(datos, { localidad: 'Tandil', provincia: 'Buenos Aires', codigoPostal: '7000' });
+  // Para retirar (en Tandil o en una sucursal del correo) no hace falta la dirección
+  if (datos.entrega === 'tandil' || (datos.entrega === 'envio' && !esSucursal(cuerpo.envio?.id))) {
+    if (calle.length < 2) throw new ErrorVisible('Escribí la calle de entrega.');
+    if (!/\d|^s\/?n$/i.test(numero)) throw new ErrorVisible('Escribí el número de la dirección (o S/N si no tiene).');
+    datos.direccion = [`${calle} ${numero}`, texto(c.piso, 40)].filter(Boolean).join(', ');
+  }
   return { items, datos };
 }
+
+const PROVINCIAS = ['Buenos Aires', 'Capital Federal', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos',
+  'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis',
+  'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
+
+/**
+ * Zipnova no valida el destino: con un código postal inventado cotiza igual, a
+ * otra ciudad. La web además revisa que el código exista (public/cp).
+ */
+function validarDestino({ codigoPostal: cp, localidad, provincia }: { codigoPostal: string; localidad: string; provincia: string }) {
+  if (!cp || cp < '1000' || cp > '9431') throw new ErrorVisible('Revisá el código postal: no existe.');
+  if (!localidad || !PROVINCIAS.includes(provincia)) throw new ErrorVisible('Completá la localidad y la provincia.');
+  if ((provincia === 'Capital Federal') !== (cp < '1500')) throw new ErrorVisible('El código postal no corresponde a esa provincia.');
+}
+
+const esSucursal = (id: unknown) => /^pickup_point:|^andreani:sucursal:/.test(String(id ?? ''));
 
 /** Cuerpo de la orden de Mercado Pago. El total tiene que ser igual a la suma de los ítems. */
 export function armarOrden(ped: any, web: string, cuotas?: string) {
@@ -221,7 +251,8 @@ const CP_TANDIL = '7000';
 /** Embalaje estándar: cm y gramos. Confirmar con el paquete real. */
 const PAQUETE = { length: 20, width: 15, height: 5, weight: 300 };
 
-export type Opcion = { id: string; nombre: string; detalle: string; precio: number; llega: string | null };
+/** `tipo` le dice a la web si hace falta pedir la dirección. */
+export type Opcion = { id: string; tipo: 'sucursal' | 'domicilio'; nombre: string; detalle: string; precio: number; llega: string | null };
 
 /**
  * Precios finales de Andreani desde Tandil, según la provincia de destino.
@@ -246,12 +277,14 @@ async function cotizar(cuerpo: any, env: Entorno): Promise<{ opciones: Opcion[] 
     city: texto(cuerpo.destino?.localidad, 80),
     state: texto(cuerpo.destino?.provincia, 60),
   };
-  if (!destino.zipcode) throw new ErrorVisible('Revisá el código postal: son 4 números.');
-  if (!destino.city || !destino.state) throw new ErrorVisible('Completá la localidad y la provincia.');
+  validarDestino({ codigoPostal: destino.zipcode, localidad: destino.city, provincia: destino.state });
   if (destino.zipcode === CP_TANDIL) {
-    return { opciones: [{ id: 'tandil', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }] };
+    return { opciones: [{ id: 'tandil', tipo: 'domicilio', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }] };
   }
-  const listas = await Promise.all([cotizarAndreani(destino.zipcode), cotizarZipnova(items, destino, env)]);
+  const listas = await Promise.all([
+    cotizarZipnova(items, destino, env),
+    env.ANDREANI === 'si' ? cotizarAndreani(destino.zipcode) : [], // apagado hasta tener sus precios automáticos
+  ]);
   return { opciones: listas.flat().sort((a, b) => a.precio - b.precio) };
 }
 
@@ -290,12 +323,13 @@ export function opcionesAndreani(sucursales: any[] | null, codigoPostal: string)
   return [
     ...cercanas.map(({ s }) => ({
       id: `andreani:sucursal:${s.id}`,
+      tipo: 'sucursal' as const,
       nombre: 'Retiro en sucursal',
       detalle: ['Andreani', direccion(s), s.direccion.localidad].join(' · '),
       precio: sucursal,
       llega: null,
     })),
-    { id: 'andreani:domicilio', nombre: 'Entrega a domicilio', detalle: 'Andreani', precio: domicilio, llega: null },
+    { id: 'andreani:domicilio', tipo: 'domicilio', nombre: 'Entrega a domicilio', detalle: 'Andreani', precio: domicilio, llega: null },
   ];
 }
 
@@ -358,13 +392,14 @@ export function leerOpciones(respuesta: any): Opcion[] {
         opciones.push({
           ...comun,
           id: `${id}:${p.point_id}`,
+          tipo: 'sucursal',
           nombre: 'Retiro en sucursal',
           // La descripción suele repetir el correo: "Correo Argentino - Olavarria"
           detalle: [correo, (p.description ?? '').replace(`${correo} - `, ''), [l.street, l.street_number].filter(Boolean).join(' '), l.city].filter(Boolean).join(' · '),
         });
       }
     } else {
-      opciones.push({ ...comun, id, nombre: r.service_type?.name || 'Envío a domicilio', detalle: correo });
+      opciones.push({ ...comun, id, tipo: 'domicilio', nombre: r.service_type?.name || 'Envío a domicilio', detalle: correo });
     }
   }
   return opciones.sort((a, b) => a.precio - b.precio);
@@ -387,6 +422,9 @@ async function estado(cuerpo: any, env: Entorno) {
     }
   }
 
+  // Si el email de la compra no salió con el aviso de Mercado Pago, se intenta de nuevo
+  if (ped.estado === 'pagado' && Date.now() - Date.parse(ped.pagado_en) < 24 * 3600_000) await avisarCompra(ped, env);
+
   // Sin dirección, teléfono ni email: el link puede terminar compartido
   return {
     numero: ped.numero,
@@ -394,7 +432,9 @@ async function estado(cuerpo: any, env: Entorno) {
     pagado: Boolean(ped.pagado_en),
     entrega: ped.entrega,
     envio: Number(ped.envio),
-    envioNombre: ped.envio_opcion ? `${ped.envio_opcion.nombre} (${ped.envio_opcion.detalle.split(' · ')[0]})` : '',
+    envioNombre: nombreEnvio(ped),
+    sucursal: sucursalDe(ped),
+    seguimiento: ped.seguimiento ?? '',
     total: Number(ped.total),
     creadoEn: ped.creado_en,
     items: ped.items.map((i: any) => ({
@@ -443,6 +483,157 @@ export async function firmaValida(encabezados: Headers, dataId: string, secreto:
   return distinto === 0;
 }
 
+/* ----- Emails --------------------------------------------------------------------- */
+
+const pesos = (n: unknown) => `$${Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+const escapar = (t: unknown) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const nombreEnvio = (ped: any) => (ped.envio_opcion ? `${ped.envio_opcion.nombre} (${ped.envio_opcion.detalle.split(' · ')[0]})` : '');
+/** "Olavarria · Gral Paz 2973 · Olavarria", o vacío si es a domicilio. */
+const sucursalDe = (ped: any) => (esSucursal(ped.envio_opcion?.id) ? ped.envio_opcion.detalle.split(' · ').slice(1).join(' · ') : '');
+
+/** Asunto, título y texto del email a la clienta según el estado. null = ese estado no se avisa. */
+export function textoAviso(ped: any): { asunto: string; titulo: string; texto: string } | null {
+  const n = `Pedido #${ped.numero}`;
+  const sucursal = sucursalDe(ped);
+  if (ped.estado === 'pagado') {
+    const sigue: Record<string, string> = {
+      retiro: 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el lugar de retiro.',
+      coordinar: 'Estamos preparando tu pedido. El costo del envío no está incluido: te escribimos por email para coordinarlo.',
+    };
+    return { asunto: `Recibimos tu compra · ${n}`, titulo: '¡Gracias por tu compra!',
+      texto: `Recibimos tu pago. ${sigue[ped.entrega] ?? 'Estamos preparando tu pedido. Te avisamos por email cuando lo despachemos.'}` };
+  }
+  if (ped.estado === 'preparado' && ped.entrega === 'retiro') {
+    return { asunto: `Listo para retirar · ${n}`, titulo: 'Tu pedido está listo', texto: 'Ya podés retirarlo en Tandil. Respondé este email y coordinamos el día y el lugar.' };
+  }
+  if (ped.estado === 'enviado') {
+    return { asunto: `En camino · ${n}`, titulo: 'Tu pedido está en camino',
+      texto: sucursal ? 'Ya lo despachamos. Cuando llegue a la sucursal, retiralo con tu DNI.' : 'Ya lo despachamos.' };
+  }
+  if (ped.estado === 'entregado') {
+    return { asunto: `Entregado · ${n}`, titulo: 'Tu pedido fue entregado', texto: '¡Que lo disfrutes! Si algo no está bien, respondé este email y lo resolvemos.' };
+  }
+  return null;
+}
+
+const direccionWeb = (env: Entorno) => (env.WEB || (env.ORIGENES ?? '').split(',')[0]).trim().replace(/\/$/, '');
+
+/** Email con el detalle del pedido. Los estilos van en cada etiqueta: muchos correos ignoran las hojas de estilo. */
+export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: string; boton: string; link: string; pie?: string }) {
+  const fila = (a: string, b: string, fuerte = false) => `<tr>
+    <td style="padding:10px 0;border-bottom:1px solid #e4ccbf;${fuerte ? 'font-weight:bold' : ''}">${a}</td>
+    <td style="padding:10px 0 10px 16px;border-bottom:1px solid #e4ccbf;text-align:right;${fuerte ? 'font-weight:bold' : ''}">${b}</td></tr>`;
+  const donde = sucursalDe(ped) || [ped.direccion, ped.localidad, ped.provincia, ped.codigo_postal && `CP ${ped.codigo_postal}`].filter(Boolean).join(', ');
+  const entrega: Record<string, string> = { tandil: 'Envío en Tandil', retiro: 'Retiro en Tandil', coordinar: 'Envío a coordinar' };
+  const seguimiento = String(ped.seguimiento ?? '');
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#e4ccbf;color:#63382c;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fffaf6"><tr><td style="padding:32px 28px">
+  <p style="margin:0 0 24px;text-align:center;font-family:Georgia,serif;font-size:28px">munay.</p>
+  <p style="margin:0;text-align:center;font-size:12px;letter-spacing:2px;text-transform:uppercase">Pedido #${ped.numero}</p>
+  <h1 style="margin:8px 0 12px;text-align:center;font-family:Georgia,serif;font-size:26px;font-weight:normal">${escapar(c.titulo)}</h1>
+  <p style="margin:0 0 24px;text-align:center">${escapar(c.texto)}</p>
+  ${ped.estado === 'enviado' && seguimiento ? `<p style="margin:0 0 24px;text-align:center">${/^https:\/\//.test(seguimiento)
+    ? `<a href="${escapar(seguimiento)}" style="color:#93341d">Seguir el envío</a>` : `Número de seguimiento: <strong>${escapar(seguimiento)}</strong>`}</p>` : ''}
+  ${c.extra ?? ''}
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4ccbf;font-size:14px">
+    ${ped.items.map((i: any) => fila(`${i.cantidad > 1 ? `${i.cantidad} × ` : ''}${escapar(i.producto_nombre)}${i.variante_nombre && i.variante_nombre !== 'Único' ? ` (${escapar(i.variante_nombre)})` : ''}`, pesos(i.precio_unitario * i.cantidad))).join('')}
+    ${fila(escapar(nombreEnvio(ped) || entrega[ped.entrega] || 'Envío'), Number(ped.envio) ? pesos(ped.envio) : ped.entrega === 'coordinar' ? 'A coordinar' : 'Gratis')}
+    ${fila('Total', pesos(ped.total), true)}
+  </table>
+  ${donde && ped.entrega !== 'retiro' ? `<p style="margin:20px 0 0;font-size:14px"><strong>${sucursalDe(ped) ? 'Sucursal' : 'Entrega'}:</strong> ${escapar(donde)}</p>` : ''}
+  <p style="margin:28px 0 0;text-align:center"><a href="${escapar(c.link)}" style="display:inline-block;padding:14px 28px;background:#63382c;color:#e4ccbf;text-decoration:none">${escapar(c.boton)}</a></p>
+  ${c.pie ? `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">${escapar(c.pie)}</p>` : ''}
+</td></tr></table></body></html>`;
+}
+
+const emailsListos = (env: Entorno) => Boolean(env.RESEND_API_KEY && env.EMAIL_REMITENTE);
+
+async function mandarEmail(para: string, asunto: string, html: string, responderA: string | undefined, env: Entorno) {
+  const respuesta = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    signal: AbortSignal.timeout(8_000),
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: env.EMAIL_REMITENTE, to: [para], subject: asunto, html, ...(responderA ? { reply_to: responderA } : {}) }),
+  });
+  if (!respuesta.ok) throw new Error(`Resend ${respuesta.status}: ${(await respuesta.text()).slice(0, 300)}`);
+}
+
+/** Anota el aviso antes de mandarlo, para que dos llamadas a la vez no lo repitan. false = ya había salido. */
+async function unaSolaVez(ped: any, tipo: string, env: Entorno, mandar: () => Promise<void>): Promise<boolean> {
+  const anotados = await base('pedido_avisos?on_conflict=pedido_id,tipo', env, {
+    method: 'POST', body: JSON.stringify({ pedido_id: ped.id, tipo }),
+    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+  });
+  if (!anotados?.length) return false;
+  try {
+    await mandar();
+    return true;
+  } catch (error) {
+    await base(`pedido_avisos?pedido_id=eq.${ped.id}&tipo=eq.${tipo}`, env, { method: 'DELETE' }); // para poder reintentar
+    throw error;
+  }
+}
+
+function mandarAClienta(ped: any, env: Entorno) {
+  const t = textoAviso(ped);
+  if (!t) throw new ErrorVisible('Ese estado no tiene un email para mandar.');
+  return mandarEmail(ped.email, t.asunto, htmlEmail(ped, {
+    ...t, boton: 'Ver mi pedido', link: `${direccionWeb(env)}/?pedido=${ped.codigo}`, pie: '¿Alguna duda? Respondé este email.',
+  }), env.EMAIL_AVISOS, env);
+}
+
+/** Pedido recién cobrado: confirmación a la clienta y aviso a Munay. Si un email falla, el pedido sigue igual. */
+async function avisarCompra(ped: any, env: Entorno) {
+  if (!emailsListos(env) || !['pagado', 'revisar'].includes(ped?.estado)) return;
+  const intentar = async (tipo: string, mandar: () => Promise<void>) => {
+    try {
+      await unaSolaVez(ped, tipo, env, mandar);
+    } catch (error) {
+      console.error(`email ${tipo}:`, error);
+    }
+  };
+  const revisar = ped.estado === 'revisar';
+  await Promise.all([
+    revisar ? null : intentar('pagado', () => mandarAClienta(ped, env)),
+    env.EMAIL_AVISOS ? intentar(revisar ? 'munay-revisar' : 'munay', () => mandarEmail(
+      env.EMAIL_AVISOS!,
+      revisar ? `⚠ Revisar el pedido #${ped.numero}` : `Nueva venta · Pedido #${ped.numero} · ${pesos(ped.total)}`,
+      htmlEmail(ped, {
+        titulo: revisar ? 'Hay un pedido para revisar' : 'Nueva venta online',
+        texto: revisar ? ped.motivo : 'El pago ya está acreditado en Mercado Pago.',
+        extra: `<p style="margin:0 0 20px;font-size:14px">${[['Cliente', ped.nombre], ['Email', ped.email], ['Teléfono', ped.telefono], ['DNI', ped.documento], ['Aclaraciones', ped.nota]]
+          .filter(([, v]) => v).map(([k, v]) => `<strong>${k}:</strong> ${escapar(v)}`).join('<br>')}</p>`,
+        boton: 'Abrir en el panel', link: `${direccionWeb(env)}/admin.html#/pedidos`,
+      }), ped.email, env)) : null,
+  ]);
+}
+
+/** Desde el panel: manda a la clienta el email del estado actual. Con `repetir`, aunque ya haya salido. */
+async function avisar(cuerpo: any, pedido: Request, env: Entorno) {
+  if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  // Quién es lo decide la base, con la sesión del panel
+  const sesion = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/es_admin`, {
+    method: 'POST', body: '{}',
+    headers: { apikey: pedido.headers.get('apikey') ?? '', Authorization: pedido.headers.get('authorization') ?? '', 'Content-Type': 'application/json' },
+  });
+  if (!sesion.ok || (await sesion.json()) !== true) throw new ErrorVisible('Tu cuenta no tiene permiso para mandar emails.', 403);
+  if (!emailsListos(env)) throw new ErrorVisible('Los emails todavía no están configurados (falta la cuenta de Resend).', 409);
+
+  const ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);
+  if (!ped) throw new ErrorVisible('No encontramos ese pedido.', 404);
+  try {
+    if (cuerpo.repetir === true) {
+      await mandarAClienta(ped, env);
+      return { enviado: true };
+    }
+    return { enviado: await unaSolaVez(ped, ped.estado, env, () => mandarAClienta(ped, env)) };
+  } catch (error) {
+    if (error instanceof ErrorVisible) throw error;
+    console.error('email:', error);
+    throw new ErrorVisible('No se pudo mandar el email. Probá de nuevo en un momento.', 502);
+  }
+}
+
 /* ----- En común ------------------------------------------------------------------ */
 
 /** Estados de una orden que ya no se va a pagar. */
@@ -460,6 +651,7 @@ async function aplicar(orden: any, ped: any, env: Entorno) {
     await rpc('confirmar_pedido', {
       p_codigo: ped.codigo, p_orden: orden.id, p_monto: pagado > valor ? valor : pagado,
     }, env);
+    await avisarCompra(await rpc('pedido_completo', { p_codigo: ped.codigo }, env), env);
   } else if (['refunded', 'charged_back'].includes(status) || detalle === 'partially_refunded') {
     await base(`pedidos?id=eq.${ped.id}`, env, {
       method: 'PATCH',
@@ -502,7 +694,7 @@ async function base(ruta: string, env: Entorno, opciones: RequestInit = {}) {
   const clave = env.SUPABASE_SERVICE_ROLE_KEY ?? '';
   const respuesta = await fetch(`${env.SUPABASE_URL}/rest/v1/${ruta}`, {
     ...opciones,
-    headers: { apikey: clave, Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
+    headers: { apikey: clave, Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json', ...(opciones.headers as Record<string, string>) },
   });
   const texto = await respuesta.text();
   const datos = texto ? JSON.parse(texto) : null;

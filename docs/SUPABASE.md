@@ -70,6 +70,7 @@ Cuando la web suma funciones que necesitan cambios en la base, el cambio se agre
 | `11-editar-ventas.sql` | Editar ventas ya cargadas (fecha, medio de pago, cliente, nota, y nombre, cantidad y precio de cada producto; el stock se ajusta por la diferencia) |
 | `12-movimientos-entre-medios.sql` | Mover dinero entre medios de pago (ej: efectivo depositado en Mercado Pago), para ver el saldo de cada uno |
 | `13-pedidos-online.sql` | Pedidos pagados online con Mercado Pago: reserva de unidades y registro de la venta (ver [CHECKOUT-Y-ENVIOS.md](CHECKOUT-Y-ENVIOS.md)) |
+| `14-seguimiento-de-pedidos.sql` | Estados del pedido desde el panel (preparado, enviado, entregado), seguimiento del correo y registro de emails enviados |
 
 Desde la 05, cada migración queda anotada en la tabla `migraciones`. El panel la compara con la lista de archivos que necesita y, si falta alguna, muestra arriba un aviso con los nombres de los archivos a ejecutar.
 

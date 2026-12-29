@@ -1,6 +1,6 @@
 /**
  * Router del panel (hash): #/ lista · #/nuevo · #/editar/<id> · #/precios · #/categorias · #/portada
- * · #/secciones · #/sobre · #/compra · #/colores · #/ventas · #/historial · #/ordenar[/<categoría>|/destacados]
+ * · #/secciones · #/sobre · #/compra · #/colores · #/ventas · #/pedidos · #/historial · #/ordenar[/<categoría>|/destacados]
  * · #/planilla
  *
  * Igual que el de la web pública, pero además permite que una vista
@@ -14,6 +14,7 @@ import { vistaHistorial } from './vistas/historial.js';
 import { vistaInfoCompra } from './vistas/info-compra.js';
 import { vistaLista } from './vistas/lista.js';
 import { vistaOrdenar } from './vistas/ordenar.js';
+import { vistaPedidos } from './vistas/pedidos.js';
 import { vistaPlanilla } from './vistas/planilla.js';
 import { vistaPortada } from './vistas/portada.js';
 import { vistaPrecios } from './vistas/precios.js';
@@ -32,6 +33,7 @@ const RUTAS = [
   { patron: /^compra$/, vista: vistaInfoCompra },
   { patron: /^colores$/, vista: vistaColores },
   { patron: /^ventas$/, vista: vistaVentas },
+  { patron: /^pedidos$/, vista: vistaPedidos },
   { patron: /^precios$/, vista: vistaPrecios },
   { patron: /^ordenar(?:\/([\w-]+))?$/, vista: vistaOrdenar },
   { patron: /^planilla$/, vista: vistaPlanilla },

@@ -6,7 +6,7 @@
 
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { armarOrden, atender, codigoPostalCorto, leerOpciones, opcionesAndreani, validarCompra } from '../supabase/functions/pagos/index.ts';
+import { armarOrden, atender, codigoPostalCorto, htmlEmail, leerOpciones, opcionesAndreani, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
 
 const WEB = 'https://munaypiezas.com.ar';
 const ENV = {
@@ -15,14 +15,14 @@ const ENV = {
 };
 const CODIGO = 'a'.repeat(64);
 const VARIANTE = '11111111-2222-3333-4444-555555555555';
-const DATOS = { nombre: 'Ana Prueba', email: 'ana@example.com', telefono: '249 400-0000', entrega: 'tandil', direccion: 'Calle 123' };
+const DATOS = { nombre: 'Ana Prueba', email: 'ana@example.com', telefono: '249 400-0000', entrega: 'tandil', calle: 'Calle', numero: '123' };
 const pedidoBase = () => ({
   id: 'p1', numero: 1001, codigo: CODIGO, estado: 'pendiente', email: DATOS.email, telefono: DATOS.telefono, direccion: 'Calle 123',
   entrega: 'tandil', envio: 0, total: 2500, mp_orden: 'ORD1', pagado_en: null,
   items: [{ producto_nombre: 'Collar', variante_nombre: 'Rosa', cantidad: 2, precio_unitario: 1250 }],
 });
 
-const DESTINO = { codigoPostal: 'C1425ABC', localidad: 'Palermo', provincia: 'Capital Federal' };
+const DESTINO = { codigoPostal: 'C1425ABC', localidad: 'Ciudad de Buenos Aires', provincia: 'Capital Federal' };
 const CON_ENVIO = { ...DATOS, ...DESTINO, entrega: 'envio', documento: '30.123.456' };
 const resultado = (code, precio, extra = {}) => ({
   selectable: true, carrier: { id: 7, name: 'Correo X' }, service_type: { code, name: 'Entrega a domicilio' },
@@ -34,12 +34,18 @@ let orden;
 let llamadas;
 let zipnova;
 let andreani;
+let avisos; // tipos de email ya anotados
+let esAdmin;
+let resend;
 
 beforeEach(() => {
   pedido = pedidoBase();
   orden = { id: 'ORD1', status: 'created', external_reference: CODIGO, checkout_url: 'https://mp.test/pagar', total_paid_amount: '2500.00' };
   llamadas = [];
   andreani = null;
+  avisos = [];
+  esAdmin = true;
+  resend = 200;
   zipnova = { all_results: [resultado('standard_delivery', 7999.5)] };
   vi.stubGlobal('fetch', vi.fn(async (url, opciones = {}) => {
     const cuerpo = opciones.body ? JSON.parse(opciones.body) : undefined;
@@ -48,6 +54,14 @@ beforeEach(() => {
     if (url.startsWith('https://api.mercadopago.com')) return orden.error ? dar({}, 500) : dar(orden);
     if (url.includes('zipnova')) return zipnova ? dar(zipnova) : dar({}, 500);
     if (url.includes('andreani')) return dar(andreani);
+    if (url.includes('resend')) return dar({}, resend);
+    if (url.includes('/rpc/es_admin')) return dar(esAdmin);
+    if (url.includes('/pedido_avisos')) {
+      if (opciones.method === 'DELETE') avisos = [];
+      else if (avisos.includes(cuerpo.tipo)) return dar([]);
+      else avisos.push(cuerpo.tipo);
+      return dar([cuerpo ?? {}]);
+    }
     if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
     if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
@@ -57,15 +71,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const llamo = (parte) => llamadas.filter((l) => l.url.includes(parte));
-const enviar = (accion, cuerpo, origin = WEB) =>
+const enviar = (accion, cuerpo, origin = WEB, env = ENV) =>
   atender(new Request(`https://base.test/functions/v1/pagos/${accion}`, {
     method: 'POST', headers: { origin }, body: JSON.stringify(cuerpo),
-  }), ENV);
-const avisar = (id = 'ORD1', secreto = 'secreto') => {
+  }), env);
+const avisar = (id = 'ORD1', secreto = 'secreto', env = ENV) => {
   const v1 = createHmac('sha256', secreto).update(`id:${id.toLowerCase()};request-id:r1;ts:123;`).digest('hex');
   return atender(new Request(`https://base.test/functions/v1/pagos/aviso?data.id=${id}&type=order`, {
     method: 'POST', headers: { 'x-signature': `ts=123,v1=${v1}`, 'x-request-id': 'r1' }, body: JSON.stringify({ data: { id } }),
-  }), ENV);
+  }), env);
 };
 
 describe('crear', () => {
@@ -85,7 +99,16 @@ describe('crear', () => {
     expect((await enviar('crear', {}, 'https://otro.com')).status).toBe(403);
     expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: -1 }], datos: DATOS })).toThrow();
     expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, email: 'ana@' } })).toThrow(/email/);
-    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, entrega: 'envio' } })).toThrow(/localidad/);
+    expect(() => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...DATOS, entrega: 'envio' } })).toThrow(/código postal/);
+    const con = (datos, envio) => () => validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...CON_ENVIO, ...datos }, envio });
+    expect(con({ nombre: 'Ana' })).toThrow(/apellido/);
+    expect(con({ telefono: '15 4000000' })).toThrow(/código de área/);
+    expect(con({ codigoPostal: '9999' })).toThrow(/no existe/);
+    expect(con({ codigoPostal: '7400' })).toThrow(/no corresponde/);
+    expect(con({ provincia: 'Buenos Aire' })).toThrow(/provincia/);
+    expect(con({ numero: '' })).toThrow(/número/);
+    expect(con({ numero: '', calle: '' }, { id: 'pickup_point:233:1' })().datos.direccion).toBe(''); // retira en sucursal
+    expect(con({ piso: '2 B' })().datos.direccion).toBe('Calle 123, 2 B');
   });
 
   it('no deja pagar de nuevo si el pago anterior ya se acreditó', async () => {
@@ -110,9 +133,9 @@ describe('envíos', () => {
   const cotizar = async (destino, env) => (await (await pedir('cotizar', { destino }, env)).json()).opciones;
 
   it('en Tandil es gratis, sin consultar a nadie', async () => {
-    expect(await cotizar({ ...DESTINO, codigoPostal: 'B7000XYZ' })).toMatchObject([{ precio: 0 }]);
+    expect(await cotizar({ codigoPostal: 'B7000XYZ', localidad: 'Tandil', provincia: 'Buenos Aires' })).toMatchObject([{ precio: 0 }]);
     expect(llamadas).toHaveLength(0);
-    expect(validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...CON_ENVIO, codigoPostal: '7000' } }).datos.entrega).toBe('tandil');
+    expect(validarCompra({ items: [{ variante: VARIANTE, cantidad: 1 }], datos: { ...CON_ENVIO, codigoPostal: '7000', provincia: 'Buenos Aires' } }).datos.entrega).toBe('tandil');
   });
 
   it('cotiza asegurando el valor real de las piezas', async () => {
@@ -166,10 +189,12 @@ describe('envíos', () => {
 
   it('junta los dos correos, y si uno falla queda el otro', async () => {
     andreani = [sucursal(1, 'Buenos Aires', '-34', { codigosPostalesAtendidos: ['1425'] })];
-    expect((await cotizar(DESTINO)).map((x) => x.id)).toEqual(['standard_delivery:7', 'andreani:sucursal:1', 'andreani:domicilio']);
+    expect((await cotizar(DESTINO)).map((x) => x.id)).toEqual(['standard_delivery:7']); // apagado por defecto
+    const con = { ...ENV_Z, ANDREANI: 'si' };
+    expect((await cotizar(DESTINO, con)).map((x) => x.id)).toEqual(['standard_delivery:7', 'andreani:sucursal:1', 'andreani:domicilio']);
     zipnova = null;
-    expect((await cotizar(DESTINO)).map((x) => x.id)).toEqual(['andreani:sucursal:1', 'andreani:domicilio']);
-    await pedir('crear', { datos: CON_ENVIO, envio: { id: 'andreani:domicilio', precio: 14703 } });
+    expect((await cotizar(DESTINO, con)).map((x) => x.id)).toEqual(['andreani:sucursal:1', 'andreani:domicilio']);
+    await pedir('crear', { datos: CON_ENVIO, envio: { id: 'andreani:domicilio', precio: 14703 } }, con);
     expect(llamo('crear_pedido')[0].cuerpo.p_datos).toMatchObject({ envio: 14703, envioOpcion: { detalle: 'Andreani' } });
   });
 
@@ -234,5 +259,55 @@ describe('estado', () => {
     const texto = await (await enviar('estado', { codigo: CODIGO })).text();
     expect(texto).toContain('Collar');
     for (const dato of [DATOS.email, DATOS.telefono, DATOS.direccion]) expect(texto).not.toContain(dato);
+  });
+});
+
+describe('emails', () => {
+  const CON_EMAIL = { ...ENV, RESEND_API_KEY: 'r', EMAIL_REMITENTE: 'Munay <a@munay.test>', EMAIL_AVISOS: 'munay@munay.test' };
+  const mandados = () => llamo('resend').map((l) => [l.cuerpo.to[0], l.cuerpo.subject]);
+  const cobrar = () => {
+    Object.assign(orden, { status: 'processed', status_detail: 'accredited' });
+    Object.assign(pedido, { estado: 'pagado', pagado_en: new Date().toISOString() });
+  };
+
+  it('al cobrar avisa una sola vez a cada parte, aunque el aviso se repita', async () => {
+    cobrar();
+    await avisar('ORD1', 'secreto', CON_EMAIL);
+    await avisar('ORD1', 'secreto', CON_EMAIL);
+    await enviar('estado', { codigo: CODIGO }, WEB, CON_EMAIL);
+    expect(mandados().sort()).toEqual([[DATOS.email, 'Recibimos tu compra · Pedido #1001'], ['munay@munay.test', 'Nueva venta · Pedido #1001 · $2.500']]);
+    expect(llamo('resend')[0].cuerpo.html).toContain(`${WEB}/?pedido=${CODIGO}`);
+  });
+
+  it('sin configurar no manda nada, y si falla el pedido sigue y se puede reintentar', async () => {
+    cobrar();
+    expect((await avisar()).status).toBe(200);
+    expect(llamo('pedido_avisos')).toHaveLength(0);
+    resend = 500;
+    expect((await avisar('ORD1', 'secreto', CON_EMAIL)).status).toBe(200);
+    expect(avisos).toEqual([]);
+  });
+
+  it('desde el panel, solo una administradora', async () => {
+    pedido.estado = 'enviado';
+    esAdmin = false;
+    expect((await enviar('avisar', { codigo: CODIGO }, WEB, CON_EMAIL)).status).toBe(403);
+    expect(mandados()).toEqual([]);
+    esAdmin = true;
+    expect(await (await enviar('avisar', { codigo: CODIGO }, WEB, CON_EMAIL)).json()).toEqual({ enviado: true });
+    expect(await (await enviar('avisar', { codigo: CODIGO }, WEB, CON_EMAIL)).json()).toEqual({ enviado: false });
+    expect(await (await enviar('avisar', { codigo: CODIGO, repetir: true }, WEB, CON_EMAIL)).json()).toEqual({ enviado: true });
+  });
+
+  it('muestra la sucursal y no deja pasar código en los textos', () => {
+    const ped = {
+      ...pedidoBase(), estado: 'enviado', entrega: 'envio', envio: 100, seguimiento: '<b>AR1</b>', direccion: '',
+      envio_opcion: { id: 'pickup_point:233:1504', nombre: 'Retiro en sucursal', detalle: 'Correo Argentino · Olavarria · Gral Paz 2973' },
+    };
+    const html = htmlEmail(ped, { ...textoAviso(ped), boton: 'Ver', link: WEB });
+    expect(html).toContain('Olavarria · Gral Paz 2973');
+    expect(html).not.toContain('<b>AR1');
+    expect(textoAviso(ped).texto).toMatch(/DNI/);
+    expect(textoAviso({ ...ped, estado: 'preparado' })).toBeNull();
   });
 });

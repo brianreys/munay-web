@@ -50,6 +50,11 @@
  *   registrarVenta({ varianteId, cantidad, precioUnitario, nota, medioPago, cliente })
  *                                         → descuenta el stock (si la variante lo cuenta)
  *   anularVenta(id)                       → devuelve las unidades al stock
+ *   listarPedidos()                       → Pedido[] online, los más nuevos primero (con `avisos`:
+ *                                           los emails que ya salieron)
+ *   cambiarEstadoPedido(id, estado, seguimiento) → solo pedidos pagados; no toca stock ni ventas
+ *   avisarPedido(pedido, { repetir })     → email del estado actual a quien compró; false = ya
+ *                                           había salido
  *   listarHistorial({ antesDe, limite })  → cambios, los más nuevos primero
  *   migracionesAplicadas()                → números de migración ejecutados (null = sin registro)
  *

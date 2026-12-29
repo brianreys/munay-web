@@ -1304,32 +1304,81 @@
   max-width: 620px;
 }
 
-.compra__formulario,
-.compra__resumen,
-.compra__grupo {
-  display: grid;
-  gap: 16px;
+.compra [hidden] {
+  display: none;
+}
+
+.compra__pasos {
+  display: flex;
+  justify-content: center;
+  margin: 0 0 16px;
+  padding: 0;
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.compra__pasos li + li::before {
+  margin: 0 10px;
+  content: '›';
+}
+
+.compra__pasos [aria-current] {
+  color: var(--color-texto);
+  font-weight: 500;
 }
 
 .compra__formulario {
-  gap: 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 40px;
+}
+
+.compra__datos {
+  display: grid;
+  align-content: start;
+  gap: 40px;
+}
+
+/* En la compu, el resumen queda al costado y acompaña al bajar */
+@media (min-width: 900px) {
+  .compra--ancha {
+    max-width: 1040px;
+  }
+
+  .compra__formulario {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+    gap: 56px;
+  }
+
+  .compra__formulario .compra__resumen {
+    position: sticky;
+    top: 100px;
+  }
 }
 
 .compra__grupo {
+  display: grid;
+  gap: 18px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.compra__grupo legend {
+.compra__grupo legend,
+.compra__resumen h2 {
   margin-bottom: 14px;
   padding: 0;
-  font-size: 1.1rem;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 400;
 }
 
 .compra__campo {
   display: grid;
+  align-content: start;
   gap: 6px;
   min-width: 0;
   font-size: 0.85rem;
@@ -1340,35 +1389,62 @@
 .compra__campo select {
   width: 100%;
   min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--color-beige-oscuro);
-  background: transparent;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-texto-suave);
+  border-radius: var(--radio);
+  background: var(--color-beige-claro);
   color: inherit;
   font: inherit;
   font-size: 16px;
 }
 
+.compra__campo ::placeholder {
+  color: var(--color-texto-suave);
+  opacity: 0.7;
+}
+
+.compra__campo [aria-invalid='true'] {
+  border-color: var(--color-terracota);
+  box-shadow: 0 0 0 1px var(--color-terracota);
+}
+
 .compra__fila {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 18px 16px;
 }
 
-.compra__envios {
+.compra__fila--corta {
+  grid-template-columns: 1fr 1.4fr;
+}
+
+/* Opciones: una tarjeta por cada una, con el precio a la derecha */
+.compra__opciones {
   display: grid;
-  gap: 14px;
-}
-
-.compra [hidden] {
-  display: none;
+  gap: 10px;
 }
 
 .compra__opcion {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--color-beige-oscuro);
+  border-radius: var(--radio);
   font-size: 0.9rem;
   cursor: pointer;
+  transition: border-color var(--transicion), background var(--transicion);
+}
+
+.compra__opcion:has(input:checked) {
+  border-color: var(--color-chocolate);
+  background: var(--color-beige-claro);
+}
+
+.compra__opcion:has(input:focus-visible) {
+  outline: 2px solid var(--color-chocolate);
+  outline-offset: 2px;
 }
 
 .compra__opcion input {
@@ -1377,9 +1453,20 @@
   accent-color: var(--color-chocolate);
 }
 
+.compra__opcion strong {
+  font-weight: 500;
+}
+
 .compra__opcion small {
   display: block;
   color: var(--color-texto-suave);
+}
+
+.compra__precio {
+  margin-left: auto;
+  font-weight: 500;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Mismo color que las aclaraciones de la entrega */
@@ -1388,8 +1475,43 @@
   font-size: 0.8rem;
 }
 
+.compra__error {
+  color: var(--color-terracota);
+  font-size: 0.85rem;
+}
+
+/* Para revisar, pero no impide seguir */
+.compra__aviso {
+  padding: 10px 12px;
+  border-left: 3px solid var(--color-texto-suave);
+  background: var(--color-beige-claro);
+  font-size: 0.85rem;
+}
+
+.compra__aviso button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .compra__resumen {
+  display: grid;
+  gap: 16px;
   text-align: center;
+}
+
+.compra__formulario .compra__resumen {
+  padding: 24px 20px;
+  background: var(--color-beige-claro);
+}
+
+.compra__resumen h2 {
+  margin: 0;
+  text-align: left;
 }
 
 .compra__resumen ul {
@@ -1416,13 +1538,94 @@
   font-variant-numeric: tabular-nums;
 }
 
+.compra__resumen .compra__pieza {
+  align-items: center;
+  gap: 12px;
+}
+
+.compra__pieza img {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+}
+
+.compra__pieza span:last-child {
+  margin-left: auto;
+}
+
+.compra__pieza small {
+  display: block;
+  color: var(--color-texto-suave);
+}
+
 .compra__resumen .compra__total {
   font-size: 1.05rem;
   font-weight: 500;
 }
 
-.compra__error {
-  color: var(--color-terracota);
+/* Página del pedido: en qué paso está y qué sigue */
+.compra__recorrido {
+  display: flex;
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.compra__recorrido li {
+  position: relative;
+  flex: 1;
+  padding: 26px 4px 0;
+  color: var(--color-texto-suave);
+  font-size: 0.78rem;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.compra__recorrido li::before {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-texto-suave);
+  border-radius: 50%;
+  background: var(--color-fondo);
+  content: '';
+}
+
+.compra__recorrido li + li::after {
+  position: absolute;
+  top: 8px;
+  right: 50%;
+  width: 100%;
+  height: 1px;
+  background: var(--color-texto-suave);
+  content: '';
+}
+
+.compra__recorrido [data-hecho] {
+  color: var(--color-texto);
+}
+
+.compra__recorrido [data-hecho]::before {
+  border-color: var(--color-chocolate);
+  background: var(--color-chocolate);
+}
+
+.compra__recorrido [aria-current] {
+  font-weight: 500;
+}
+
+.compra__sigue {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+  padding: 18px;
+  background: var(--color-beige-claro);
+  text-align: center;
 }
 
 .compra__simulador {
