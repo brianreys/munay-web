@@ -49,7 +49,7 @@ export function renderPie(elemento, { conSobre = true } = {}) {
 
     ${PAGOS_ACTIVOS ? `
     <p class="pie__compra contenedor">
-      <a class="pie__arrepentimiento" href="#/arrepentimiento">Botón de arrepentimiento</a>
+      <a href="#/arrepentimiento">Botón de arrepentimiento</a>
       <a href="#/terminos">Términos de compra</a>
     </p>` : ''}
 

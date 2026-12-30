@@ -39,7 +39,7 @@ export function vistaTerminos(contexto) {
       <p>Al ir a pagar te apartamos las piezas por 30 minutos. La compra queda confirmada cuando Mercado Pago acredita el pago.</p>
 
       <h2>Envíos</h2>
-      <p>En Tandil, el envío y el retiro son gratis: coordinamos el día por email. Al resto del país enviamos por correo, a domicilio o a una sucursal. El costo y la fecha estimada se calculan según tu código postal.</p>
+      <p>En Tandil, el envío y el retiro son gratis: te contactaremos para coordinar el envío o el retiro en un plazo máximo de un día hábil. Al resto del país enviamos por correo, a domicilio o a una sucursal. El costo y la fecha estimada se calculan según tu código postal.</p>
       <p>La fecha es una estimación del correo. Cuando despachamos el pedido te mandamos un email con el seguimiento.</p>
 
       <h2>Arrepentimiento</h2>

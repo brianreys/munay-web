@@ -793,23 +793,21 @@
   gap: 10px;
 }
 
-/* La ley pide que el botón de arrepentimiento esté a la vista */
+/* La ley pide que el link de arrepentimiento esté a la vista, con ese nombre */
 .pie__compra {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 14px 28px;
-  padding-bottom: 32px;
-  font-size: 0.85rem;
+  gap: 0 24px;
+  padding-bottom: 16px;
+  font-size: 0.8rem;
 }
 
-.pie__arrepentimiento {
-  padding: 12px 20px;
-  border: 1px solid currentcolor;
-  border-radius: var(--radio);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.pie__compra a {
+  padding-block: 8px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .pie__legal {
