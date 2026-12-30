@@ -1,6 +1,6 @@
 /**
- * Página de inicio: carrusel, productos, secciones inferiores, "Sobre Munay"
- * (se edita en el panel) y contacto.
+ * Página de inicio: carrusel, franja de envíos, productos, secciones inferiores,
+ * "Sobre Munay" (se edita en el panel) y contacto.
  */
 
 import { SITIO } from '../../config.js';
@@ -40,6 +40,11 @@ export function vistaInicio({ contenedor, catalogo }) {
     <section class="portada" aria-label="Novedades">
       <div class="carrusel" data-carrusel></div>
     </section>
+
+    <ul class="franja-envios" aria-label="Envíos">
+      <li>${ICONOS.camion}<span>Envíos a todo el país</span></li>
+      <li>${ICONOS.ubicacion}<span>Envíos gratis en Tandil</span></li>
+    </ul>
 
     <section class="seccion contenedor seccion--coleccion" aria-labelledby="titulo-piezas">
       <header class="seccion__encabezado">

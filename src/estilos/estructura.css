@@ -538,6 +538,47 @@
   color: var(--color-texto-suave);
 }
 
+/* Franja de envíos, debajo del carrusel de inicio */
+.franja-envios {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 48px;
+  padding: 14px var(--margen-lateral);
+  border-bottom: 1px solid var(--color-beige-oscuro);
+  background: var(--color-beige-claro);
+  font-size: 0.9rem;
+}
+
+.franja-envios li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.franja-envios svg {
+  flex: none;
+  color: var(--color-terracota);
+}
+
+/* En el celular, los dos en una sola línea */
+@media (max-width: 480px) {
+  .franja-envios {
+    gap: 6px 18px;
+    padding-block: 12px;
+    font-size: 0.8rem;
+  }
+
+  .franja-envios li {
+    gap: 6px;
+  }
+
+  .franja-envios svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 .seccion__accion {
   margin-top: 48px;
   text-align: center;
