@@ -163,7 +163,8 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Emails "Listo para retirar", "En camino" y "Entregado" | Falta probar el envío real |
 | Corregir datos con el lápiz | Probado en modo demo; falta con la función publicada |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
-| Pago rechazado y nuevo intento; devolución | Falta probar |
+| Pago rechazado y nuevo intento con otra tarjeta, en el mismo pedido | Probado |
+| Devolución | Falta probar |
 | Botón de arrepentimiento | Probado en modo demo; falta con la función publicada |
 
 ## Qué falta para vender

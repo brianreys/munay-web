@@ -164,7 +164,8 @@ Medidas del paquete cerrado, según las piezas del pedido (`paqueteDe`, en la fu
 **Comprobado con Mercado Pago (28 y 29/12/2026):** acepta el vencimiento de 30 minutos, los medios
 excluidos `ticket` y `atm` y `localhost` como regreso; el aviso llega y confirma el pedido; en cuotas,
 el interés se suma a lo pagado y no cambia el valor del pedido.
-**Falta probar:** un pago rechazado y su reintento, y una devolución.
+Con una tarjeta rechazada la orden sigue abierta y se puede pagar con otra.
+**Falta probar:** una devolución.
 
 ### Etapas
 

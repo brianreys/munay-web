@@ -5,7 +5,7 @@ El funcionamiento completo está en [FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).
 
 ## 1. Antes de empezar
 
-- [ ] Pruebas pendientes hechas en el proyecto de pruebas: pago rechazado y nuevo intento, devolución,
+- [ ] Pruebas pendientes hechas en el proyecto de pruebas: devolución,
       envío real con Zipnova y arrepentimiento.
 - [ ] Datos de quien vende en `src/config.js` (`titular`): nombre, CUIT, domicilio y horario de atención.
       La ley pide mostrarlos antes de la compra. Lo que falte no se muestra en Términos de compra, así que hay que acordarse.
