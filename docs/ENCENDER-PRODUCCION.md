@@ -10,19 +10,19 @@ El funcionamiento completo está en [FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).
       La ley pide mostrarlos antes de la compra. Lo que falte no se muestra en Términos de compra, así que hay que acordarse.
 - [x] Textos de "Términos de compra" leídos y aprobados. Conviene que los vea alguien que sepa de defensa del consumidor.
 - [x] Unidades cargadas en los productos que se vendan online.
-- [ ] Cuotas y plazo de acreditación elegidos en Mercado Pago.
+- [x] Cuotas y plazo de acreditación elegidos en Mercado Pago.
 - [ ] Facturación consultada con quien lleve la contabilidad.
 - [x] Saldo en Zipnova.
 
 ## 2. Base de datos (proyecto real de Supabase)
 
-- [ ] Hacer una copia de seguridad.
-- [ ] SQL Editor: ejecutar en orden `13-pedidos-online.sql`, `14-seguimiento-de-pedidos.sql` y `15-devoluciones.sql`.
+- [x] Hacer una copia de seguridad.
+- [x] SQL Editor: ejecutar en orden `13-pedidos-online.sql`, `14-seguimiento-de-pedidos.sql` y `15-devoluciones.sql`.
 
 ## 3. Función `pagos` (proyecto real)
 
-- [ ] Edge Functions: crear `pagos` con el contenido de `supabase/functions/pagos/index.ts`.
-- [ ] **Desactivar "Verify JWT"**.
+- [x] Edge Functions: crear `pagos` con el contenido de `supabase/functions/pagos/index.ts`.
+- [x] **Desactivar "Verify JWT"**.
 - [ ] Secrets:
 
 | Secreto | Valor |
@@ -47,7 +47,7 @@ En las dos direcciones, `<proyecto>` es el del proyecto real.
 ## 5. Publicar la web
 
 - [ ] Llevar `tanda-2` a `main`, con la compra online y la Info de compra.
-- [ ] Agregar `VITE_PAGOS_ONLINE=si` en `.env.production`.
+- [x] `VITE_PAGOS_ONLINE=si` en `.env.production` (ya está en `tanda-2`: se enciende al llevarla a `main`).
 
 ## 6. Comprobar con una compra real
 

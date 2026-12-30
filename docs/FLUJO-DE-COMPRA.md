@@ -182,8 +182,8 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 
 **2. Decidir**
 
-- [ ] Cuotas: cuántas, y si se ofrecen sin interés.
-- [ ] Plazo de acreditación en Mercado Pago, que define la comisión.
+- [x] Cuotas: cuántas, y si se ofrecen sin interés.
+- [x] Plazo de acreditación en Mercado Pago, que define la comisión.
 - [ ] Si el seguro de Zipnova cubre bijouterie y hasta qué monto.
 - [ ] Si Zipnova devuelve el saldo al anular un envío, y qué pasa si el correo mide o pesa distinto.
 - [ ] Facturación de las ventas online, con quien lleve la contabilidad.
@@ -198,7 +198,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 
 **4. Encender en producción:** paso a paso en [ENCENDER-PRODUCCION.md](ENCENDER-PRODUCCION.md).
 
-- [ ] Ejecutar las migraciones 13, 14 y 15 en el proyecto real.
+- [x] Ejecutar las migraciones 13, 14 y 15 en el proyecto real.
 - [ ] Crear ahí la función `pagos` y cargar los secretos, con las claves reales de Mercado Pago.
 - [ ] Configurar los avisos de Mercado Pago y de Zipnova con la dirección del proyecto real.
 - [ ] Publicar la web con la compra encendida (`VITE_PAGOS_ONLINE=si`) y la Info de compra.
