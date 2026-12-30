@@ -1,7 +1,6 @@
 /**
- * Información de compra: los desplegables "Envíos", "Medios de pago",
- * "Cuidados de la pieza" y "Cambios" que se ven en TODOS los productos,
- * debajo de la descripción. Ruta: #/compra
+ * Información de compra: los desplegables "Envíos", "Medios de pago" y
+ * "Cambios" que se ven en TODOS los productos, debajo de la descripción. Ruta: #/compra
  *
  * Un apartado vacío no se muestra en la web. Nada se guarda hasta tocar "Guardar".
  */

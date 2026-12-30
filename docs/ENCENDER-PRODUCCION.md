@@ -5,7 +5,7 @@ El funcionamiento completo está en [FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).
 
 ## 1. Antes de empezar
 
-- [x] Devolución automática probada en el proyecto de pruebas (venta y stock; falta confirmar el email a Munay). El envío real con Zipnova se prueba con la primera venta real.
+- [x] Devolución automática probada en el proyecto de pruebas (venta y stock y email a Munay). El envío real con Zipnova se prueba con la primera venta real.
 - [ ] Datos de quien vende en `src/config.js` (`titular`): nombre, CUIT, domicilio y horario de atención.
       La ley pide mostrarlos antes de la compra. Lo que falte no se muestra en Términos de compra, así que hay que acordarse.
 - [x] Textos de "Términos de compra" leídos y aprobados. Conviene que los vea alguien que sepa de defensa del consumidor.
@@ -46,7 +46,7 @@ En las dos direcciones, `<proyecto>` es el del proyecto real.
 
 ## 5. Publicar la web
 
-- [ ] Llevar la compra online a `main` **sin la Info de compra**, que sigue sin publicarse.
+- [ ] Llevar `tanda-2` a `main`, con la compra online y la Info de compra.
 - [ ] Agregar `VITE_PAGOS_ONLINE=si` en `.env.production`.
 
 ## 6. Comprobar con una compra real

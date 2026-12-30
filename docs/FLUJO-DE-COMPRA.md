@@ -166,13 +166,14 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Cotización y sucursales reales de Correo Argentino | Probado |
 | Email "Recibimos tu compra" | Probado |
 | Email "Nueva venta" a Munay | Probado |
-| Emails "Listo para retirar", "En camino" y "Entregado" | Falta probar el envío real |
+| Emails "Listo para retirar" y "Entregado" | Probado |
+| Email "En camino" | Falta probar |
 | Corregir datos con el lápiz | Probado |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
 | Pago rechazado y nuevo intento con otra tarjeta, en el mismo pedido | Probado |
 | Devolución sin despachar: venta y stock solos | Probado |
 | Devolución ya despachada: "La pieza volvió" | Probado en una base local |
-| Devolución: email a Munay | No llegó en la prueba; en revisión |
+| Devolución: email a Munay | Probado |
 | Botón de arrepentimiento: código, aviso en el panel y los dos emails | Probado |
 
 ## Qué falta para vender
@@ -200,7 +201,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 - [ ] Ejecutar las migraciones 13, 14 y 15 en el proyecto real.
 - [ ] Crear ahí la función `pagos` y cargar los secretos, con las claves reales de Mercado Pago.
 - [ ] Configurar los avisos de Mercado Pago y de Zipnova con la dirección del proyecto real.
-- [ ] Publicar la web con la compra encendida (`VITE_PAGOS_ONLINE=si`). La Info de compra sigue sin publicarse.
+- [ ] Publicar la web con la compra encendida (`VITE_PAGOS_ONLINE=si`) y la Info de compra.
 - [ ] Hacer una compra real chica y su devolución.
 
 **Más adelante:** recibir emails en el dominio (Cloudflare Email Routing), Andreani con precios automáticos,

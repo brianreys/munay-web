@@ -45,12 +45,6 @@ export const SITIO = {
     metaPixel: '',
     dominio: 'munaypiezas.com.ar',
   },
-
-  envios: {
-    titulo: 'Envíos a todo el país',
-    gratisLocal: 'Envíos gratis en Tandil',
-    detalle: 'Coordinamos el envío por mensaje una vez confirmado tu pedido.',
-  },
 };
 
 /** Textos de la sección "Sobre Munay" (provisorios, para editar). */

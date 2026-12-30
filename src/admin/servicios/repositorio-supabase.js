@@ -591,7 +591,7 @@ export async function obtenerInfoCompra() {
   return infoCompraDesdeFilas(data);
 }
 
-/** @param {{ envios: string, pagos: string, cuidados: string, cambios: string }} info  textos con formato */
+/** @param {{ envios: string, pagos: string, cambios: string }} info  textos con formato */
 export async function guardarInfoCompra(info) {
   await ejecutar(
     supabase.from('ajustes').upsert({
