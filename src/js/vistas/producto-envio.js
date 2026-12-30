@@ -9,8 +9,6 @@ import { A_COORDINAR, entregasHtml, RETIRO_TANDIL } from '../componentes/entrega
 import { cotizarEnvio } from '../servicios/pagos.js';
 import { esc } from '../utilidades/html.js';
 
-const SIN_DESTINO = '<p class="compra__ayuda">También podés retirar gratis en Tandil.</p>';
-
 /**
  * @param {{ producto: Object, signal: AbortSignal }} opciones
  * @returns {{ elemento: HTMLElement, cambiarVariante: (variante: Object) => void }}
@@ -18,8 +16,8 @@ const SIN_DESTINO = '<p class="compra__ayuda">También podés retirar gratis en 
 export function crearEnvioProducto({ producto, signal }) {
   const elemento = document.createElement('section');
   elemento.className = 'envio-producto';
-  elemento.setAttribute('aria-label', 'Costo de envío');
-  elemento.innerHTML = `<div data-destino></div><div class="envio-producto__opciones" data-opciones role="status">${SIN_DESTINO}</div>`;
+  elemento.setAttribute('aria-label', 'Medios de envío');
+  elemento.innerHTML = `<div data-destino></div><div class="envio-producto__opciones" data-opciones role="status"></div>`;
 
   const caja = elemento.querySelector('[data-opciones]');
   let variante = null;
@@ -35,7 +33,7 @@ export function crearEnvioProducto({ producto, signal }) {
     calculado = clave;
     const numero = ++pedido;
     if (!destino || destino.codigoPostal === CP_TANDIL) {
-      caja.innerHTML = destino ? entregasHtml([RETIRO_TANDIL]) : SIN_DESTINO;
+      caja.innerHTML = destino ? entregasHtml([RETIRO_TANDIL]) : '';
       return;
     }
     caja.innerHTML = '<p class="compra__ayuda">Calculando el envío…</p>';
@@ -54,7 +52,7 @@ export function crearEnvioProducto({ producto, signal }) {
 
   crearDestino(elemento.querySelector('[data-destino]'), {
     signal,
-    etiqueta: 'Calculá el costo de envío',
+    etiqueta: 'Medios de envío',
     ejemplo: 'Código postal o ciudad',
     alCambiar(nuevo) {
       destino = nuevo;

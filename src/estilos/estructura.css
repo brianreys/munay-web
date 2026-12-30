@@ -18,12 +18,12 @@
   box-shadow: 0 2px 16px rgb(0 0 0 / 0.14);
 }
 
-/* ----- Barra de avisos, debajo del encabezado (se va al bajar) ----- */
+/* ----- Barra de avisos, arriba del encabezado (se va al bajar). Colores al revés que el encabezado ----- */
 .barra-avisos {
   display: grid;
   padding: 7px var(--margen-lateral);
-  background: var(--color-encabezado);
-  color: var(--color-encabezado-texto);
+  background: var(--color-encabezado-texto);
+  color: var(--color-encabezado);
   font-size: 0.8rem;
   line-height: 1.4;
   text-align: center;
@@ -434,6 +434,7 @@
     left: 0;
     width: min(85vw, 340px);
     height: calc(100dvh - 100%);
+    padding-bottom: 32px; /* lo que baja por la barra de avisos */
     overflow-y: auto;
     overscroll-behavior: contain;
     border-top: 1px solid color-mix(in srgb, var(--color-encabezado-texto) 20%, transparent);
@@ -785,7 +786,7 @@
 
 .pie__columnas {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr 1fr 1.3fr 1fr;
+  grid-template-columns: 1.2fr 0.8fr 1fr 1fr 1.3fr;
   gap: 40px 28px;
   padding-block: 56px 40px;
 }

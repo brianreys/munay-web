@@ -1,5 +1,5 @@
 /**
- * Pie de página: marca, navegación, medios de pago, contacto y formas de envío.
+ * Pie de página: marca, navegación, medios de pago, formas de envío y contacto.
  */
 
 import { SITIO } from '../../config.js';
@@ -40,11 +40,19 @@ export function renderPie(elemento, { conSobre = true } = {}) {
       </div>
 
       <div>
+        <h2 class="pie__titulo">Formas de envío</h2>
+        <ul class="pie__lista">
+          <li class="pie__contacto">${ICONOS.correoArgentino}<span>Correo Argentino</span></li>
+          <li class="pie__contacto">${ICONOS.ubicacion}<span>Retiros en Tandil</span></li>
+        </ul>
+      </div>
+
+      <div>
         <h2 class="pie__titulo">Contacto</h2>
         <ul class="pie__lista">
           <li>
             <a href="${SITIO.instagram.url}" target="_blank" rel="noopener" class="pie__contacto">
-              ${ICONOS.instagram}<span>@${SITIO.instagram.usuario}</span>
+              ${ICONOS.instagram}<span>${SITIO.instagram.usuario}</span>
             </a>
           </li>
           <li>
@@ -57,14 +65,6 @@ export function renderPie(elemento, { conSobre = true } = {}) {
               ${ICONOS.email}<span>${SITIO.titular.email}</span>
             </a>
           </li>
-        </ul>
-      </div>
-
-      <div>
-        <h2 class="pie__titulo">Formas de envío</h2>
-        <ul class="pie__lista">
-          <li class="pie__contacto">${ICONOS.correoArgentino}<span>Correo Argentino</span></li>
-          <li class="pie__contacto">${ICONOS.ubicacion}<span>Retiros en Tandil</span></li>
         </ul>
       </div>
     </div>

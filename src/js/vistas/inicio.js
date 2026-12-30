@@ -4,7 +4,7 @@
  */
 
 import { SITIO } from '../../config.js';
-import { activarBarraAvisos, barraAvisosHtml } from '../componentes/barra-avisos.js';
+import { mostrarBarraAvisos } from '../componentes/barra-avisos.js';
 import { crearCarrusel } from '../componentes/carrusel.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
@@ -37,7 +37,6 @@ export function vistaInicio({ contenedor, catalogo }) {
   const hayMas = catalogo.productos.length > productos.length;
 
   contenedor.innerHTML = `
-    ${barraAvisosHtml()}
     <section class="portada" aria-label="Novedades">
       <div class="carrusel" data-carrusel></div>
     </section>
@@ -72,7 +71,7 @@ export function vistaInicio({ contenedor, catalogo }) {
     contenedor.querySelector('[data-carrusel]'),
     catalogo.portada,
   );
-  const detenerBarra = activarBarraAvisos(contenedor);
+  const detenerBarra = mostrarBarraAvisos();
   const detenerRotacion = activarRotacionDeFotos(contenedor);
 
   return {

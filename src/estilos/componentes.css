@@ -816,24 +816,120 @@
   font-size: 0.9rem;
 }
 
-.cuotas summary {
-  list-style: none;
+.cuotas__ver {
+  margin-left: 6px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.cuotas summary::-webkit-details-marker {
-  display: none;
+/* ----- Ventana "Medios de pago" ----- */
+.medios-pago {
+  width: min(720px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: var(--color-beige-claro);
+  color: var(--color-texto);
 }
 
-.cuotas summary span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.medios-pago::backdrop {
+  background: rgb(30 16 12 / 0.55);
 }
 
-.cuotas ul {
+.medios-pago__caja {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 48px);
+}
+
+.medios-pago__cabecera,
+.medios-pago__pie {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px clamp(16px, 4vw, 28px);
+}
+
+.medios-pago__pie {
+  justify-content: flex-end;
+}
+
+.medios-pago__cabecera h2 {
+  font-size: 1.4rem;
+}
+
+.medios-pago__cuerpo {
   display: grid;
-  gap: 4px;
-  margin-top: 8px;
+  gap: 12px;
+  padding: 4px clamp(16px, 4vw, 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.95rem;
+}
+
+.medios-pago__cuerpo h3 {
+  margin-top: 6px;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.medios-pago strong {
+  font-weight: 500;
+}
+
+.medios-pago__recuadro {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--color-beige-oscuro);
+}
+
+.medios-pago__recuadro li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.medios-pago__cuotas li {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr auto;
+  padding: 8px 10px;
+}
+
+.medios-pago__cuotas li:nth-child(odd) {
+  background: color-mix(in srgb, var(--color-texto) 6%, transparent);
+}
+
+.medios-pago__total {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.medios-pago__costo,
+.medios-pago__nota {
+  color: var(--color-texto-suave);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 600px) {
+  .medios-pago__cuotas li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .medios-pago__costo {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 
 /* ----- Costo de envío, en el producto ----- */

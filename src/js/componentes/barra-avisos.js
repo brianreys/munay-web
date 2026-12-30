@@ -1,6 +1,6 @@
 /**
- * Barra finita debajo del encabezado, solo en la página de inicio: va
- * alternando los avisos. No queda fija: al bajar por la página se esconde.
+ * Barra finita arriba de todo (antes del encabezado), solo en la página de
+ * inicio: va alternando los avisos. No queda fija: al bajar se esconde.
  */
 
 const AVISOS = [
@@ -9,13 +9,15 @@ const AVISOS = [
 ];
 const CADA_CUANTO = 4500;
 
-export const barraAvisosHtml = () => `
+const barraAvisosHtml = () => `
   <aside class="barra-avisos" aria-label="Envíos y pagos" data-barra-avisos>
     ${AVISOS.map((texto, i) => `<p${i ? '' : ' data-visible'}>${texto}</p>`).join('')}
   </aside>`;
 
-/** @returns {() => void} para detenerla al salir de la página */
-export function activarBarraAvisos(contenedor) {
+/** @returns {() => void} para sacarla al salir de la página de inicio */
+export function mostrarBarraAvisos() {
+  const contenedor = document.getElementById('avisos');
+  contenedor.innerHTML = barraAvisosHtml();
   const textos = [...contenedor.querySelector('[data-barra-avisos]').children];
   let actual = 0;
   const reloj = setInterval(() => {
@@ -24,5 +26,8 @@ export function activarBarraAvisos(contenedor) {
     actual = (actual + 1) % textos.length;
     textos[actual].dataset.visible = '';
   }, CADA_CUANTO);
-  return () => clearInterval(reloj);
+  return () => {
+    clearInterval(reloj);
+    contenedor.replaceChildren();
+  };
 }

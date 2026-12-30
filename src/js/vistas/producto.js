@@ -20,7 +20,7 @@
  * Debajo, "Productos similares": otros de la misma categoría.
  */
 
-import { cuotasHtml } from '../componentes/cuotas.js';
+import { abrirMediosDePago, cuotasHtml } from '../componentes/cuotas.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { tarjetaHtml } from '../componentes/tarjeta.js';
@@ -112,7 +112,9 @@ export function vistaProducto(contexto) {
     const caja = info.querySelector('[data-cuotas]');
     if (!caja || !enStock) return;
     const cuotas = await cotizarCuotas(precio);
-    if (!signal.aborted && variante.id === id) caja.innerHTML = cuotasHtml(cuotas);
+    if (signal.aborted || variante.id !== id) return;
+    caja.innerHTML = cuotasHtml(cuotas);
+    caja.querySelector('[data-ver-cuotas]')?.addEventListener('click', () => abrirMediosDePago({ precio, cuotas, signal }));
   }
 
   function pintar() {
