@@ -153,7 +153,7 @@ describe('transferencia y efectivo', () => {
     expect(llamo('crear_pedido_a_cobrar')[0].cuerpo).toMatchObject({ p_medio: 'Transferencia', p_datos: { entrega: 'retiro' } });
     expect(llamo('mercadopago')).toHaveLength(0);
     const [clienta, munay] = llamo('resend').map((l) => l.cuerpo);
-    expect(clienta.html).toMatch(/Munay\.piezas/);
+    expect(clienta.html).toMatch(/MUNAY\.PIEZAS \(titular: FIORELLA LA BARBERA\)/);
     expect(munay.subject).toMatch(/a cobrar #1001 .*Transferencia/);
   });
 

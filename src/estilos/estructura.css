@@ -760,6 +760,15 @@
   text-align: center;
 }
 
+/* Justo debajo de las categorías (sin "Sobre Munay" en el medio), van más cerca */
+.secciones-inferiores:has(+ .contacto) {
+  padding-bottom: clamp(20px, 2.5vw, 28px);
+}
+
+.secciones-inferiores + .contacto {
+  padding-top: clamp(24px, 3vw, 36px);
+}
+
 .contacto > p {
   margin-top: 12px;
   color: var(--color-texto-suave);

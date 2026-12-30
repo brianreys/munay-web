@@ -24,7 +24,7 @@ export const SITIO = {
 
   /** Alias para las transferencias. Está también en la función `pagos` (emails): cambiarlo en los dos. */
   alias: 'MUNAY.PIEZAS',
-  /** A nombre de quién está la cuenta del alias. */
+  /** A nombre de quién está la cuenta del alias. También está en la función `pagos`. */
   titularAlias: 'FIORELLA LA BARBERA',
 
   /**

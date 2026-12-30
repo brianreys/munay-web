@@ -54,7 +54,7 @@ export function vistaInicio({ contenedor, catalogo }) {
     ${catalogo.sobre?.activa === false ? '' : sobreMunayHtml(catalogo.sobre)}
 
     <section id="contacto" class="contacto contenedor" aria-labelledby="titulo-contacto">
-      <h2 id="titulo-contacto" class="seccion__titulo">¿Tenés alguna duda?</h2>
+      <h2 id="titulo-contacto" class="sobretitulo sobretitulo--grande">¿Tenés alguna duda?</h2>
       <p>¡Escribime para ayudarte a elegir!</p>
       <div class="contacto__botones">
         <a class="boton" href="${enlaceWhatsapp('¡Hola! Quería hacer una consulta.')}" target="_blank" rel="noopener">

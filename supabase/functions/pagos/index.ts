@@ -150,7 +150,8 @@ export function validarCompra(cuerpo: any) {
 /** Lo que manda la web → como figura en Ventas. */
 const MEDIOS: Record<string, string> = { mercadopago: 'Mercado Pago', transferencia: 'Transferencia', efectivo: 'Efectivo' };
 /** El mismo que el de la web (src/config.js). */
-const ALIAS = 'Munay.piezas';
+const ALIAS = 'MUNAY.PIEZAS';
+const TITULAR_ALIAS = 'FIORELLA LA BARBERA';
 
 function validarNombre(nombre: string) {
   if (!/\S{2,}\s+\S{2,}/.test(nombre)) throw new ErrorVisible('Escribí tu nombre y apellido.');
@@ -805,7 +806,7 @@ export function textoAviso(ped: any): { asunto: string; titulo: string; texto: s
   if (ped.estado === 'a_cobrar') {
     const pago = ped.medio_pago === 'Efectivo'
       ? `Pagás ${pesos(ped.total)} en efectivo al retirarlo.`
-      : `Para confirmarlo, transferí ${pesos(ped.total)} al alias ${ALIAS} y mandanos el comprobante por WhatsApp con tu número de pedido.`;
+      : `Para confirmarlo, transferí ${pesos(ped.total)} al alias ${ALIAS} (titular: ${TITULAR_ALIAS}) y mandanos el comprobante por WhatsApp con tu número de pedido.`;
     const entrega: Record<string, string> = {
       retiro: ' Te escribimos para coordinar la entrega en Tandil.',
       coordinar: ' El costo del envío no está incluido: te escribimos para coordinarlo.',
