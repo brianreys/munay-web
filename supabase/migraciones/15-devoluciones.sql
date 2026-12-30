@@ -146,6 +146,7 @@ $$;
 -- 3. Permisos -----------------------------------------------------------------------------
 revoke execute on function public.devolver_pedido(uuid, boolean), public.sumar_unidades(jsonb) from public, anon, authenticated;
 grant execute on function public.devolver_pedido(uuid, boolean), public.sumar_unidades(jsonb) to service_role;
+grant update (anulada) on public.ventas to service_role; -- la 13 solo le daba leer y agregar
 revoke execute on function public.cerrar_devolucion(uuid), public.recibir_devolucion(uuid) from public, anon;
 grant execute on function public.cerrar_devolucion(uuid), public.recibir_devolucion(uuid) to authenticated;
 

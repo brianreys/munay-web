@@ -701,7 +701,7 @@ async function atenderAviso(pedido: Request, env: Entorno): Promise<Response> {
     const id = String(aviso?.data?.id ?? url.searchParams.get('data.id') ?? '');
     if (!/^ORD\w+$/i.test(id)) return new Response('Sin orden', { status: 200 });
 
-    const encontrados = await base(`pedidos?mp_orden=eq.${id.toUpperCase()}&select=id,codigo,estado,pagado_en,mp_orden`, env);
+    const encontrados = await base(`pedidos?mp_orden=eq.${id.toUpperCase()}&select=id,codigo,estado,pagado_en,mp_orden,envio_opcion`, env);
     // Órdenes que no son de la web (ej: el aviso de prueba del panel): se responde bien y listo
     if (!encontrados?.length) return new Response('Pedido desconocido', { status: 200 });
     await aplicar(await mp(`/${encontrados[0].mp_orden}`, env), encontrados[0], env);

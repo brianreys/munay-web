@@ -69,7 +69,10 @@ beforeEach(() => {
     if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
     if (url.includes('/rpc/devolver_pedido')) return dar(Object.assign(pedido, { estado: 'devuelto', motivo: 'Se devolvió el pago.' }) && null);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
-    if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
+    if (url.includes('/rest/v1/pedidos?mp_orden=')) {
+      const columnas = new URL(url).searchParams.get('select').split(',');
+      return dar(url.includes('ORD1&') ? [Object.fromEntries(columnas.map((c) => [c, pedido[c]]))] : []);
+    }
     if (url.includes('/pedidos?numero=')) return dar(url.includes(`=eq.${pedido.numero}&email=eq.${encodeURIComponent(pedido.email)}&`) && pedido.pagado_en ? [{ codigo: CODIGO }] : []);
     if (url.includes('envio_opcion->guia')) return dar(conGuia ? [{ codigo: CODIGO }] : []);
     if (opciones.method === 'PATCH' && url.includes('&estado=in.(')) {
