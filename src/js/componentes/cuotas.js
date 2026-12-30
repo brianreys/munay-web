@@ -5,6 +5,7 @@
 
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
+import { ICONOS } from './iconos.js';
 
 /** El plan que se destaca: 3 cuotas o, si no hay, el más parecido. */
 export function planDestacado(cuotas) {
@@ -44,7 +45,7 @@ export function abrirMediosDePago({ precio, cuotas, signal }) {
     <div class="medios-pago__caja">
       <header class="medios-pago__cabecera">
         <h2 id="medios-pago-titulo">Medios de pago</h2>
-        <button type="button" class="boton-enlace" data-cerrar>Cerrar</button>
+        <button type="button" class="medios-pago__cerrar" data-cerrar aria-label="Cerrar">${ICONOS.cruz}</button>
       </header>
       <div class="medios-pago__cuerpo" tabindex="0" role="group" aria-labelledby="medios-pago-titulo">
         <h3>Tarjeta de crédito</h3>
@@ -62,9 +63,6 @@ export function abrirMediosDePago({ precio, cuotas, signal }) {
         </ul>
         <p class="medios-pago__nota">Los importes no incluyen el envío.</p>
       </div>
-      <footer class="medios-pago__pie">
-        <button type="button" class="boton-enlace" data-cerrar>Volver al producto</button>
-      </footer>
     </div>`;
 
   const cerrar = () => ventana.close();
@@ -72,6 +70,10 @@ export function abrirMediosDePago({ precio, cuotas, signal }) {
     // La caja ocupa toda la ventana: un toque directo en ella es en el fondo oscurecido.
     if (evento.target === ventana || evento.target.closest('[data-cerrar]')) cerrar();
   });
+  // En iPhone, deslizar el dedo por fuera de la lista podía mover la página de atrás.
+  ventana.addEventListener('touchmove', (evento) => {
+    if (!evento.target.closest('.medios-pago__cuerpo')) evento.preventDefault();
+  }, { passive: false });
   ventana.addEventListener('close', () => {
     signal.removeEventListener('abort', cerrar);
     ventana.remove();

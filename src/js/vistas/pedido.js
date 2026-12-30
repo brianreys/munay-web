@@ -51,14 +51,17 @@ function situacion({ estado, pago }, regreso) {
 const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
 
 /** Cómo se paga un pedido en efectivo o por transferencia. */
-function comoPagar({ estado, medioPago, total }) {
+function comoPagar({ estado, medioPago, total, numero }) {
   if (estado !== 'a_cobrar') return '';
   if (medioPago === 'Efectivo') return `<p>Pagás <strong>${formatearPrecio(total)}</strong> en efectivo al retirarlo.</p>`;
   return `
     <p>Transferí <strong>${formatearPrecio(total)}</strong> al alias:</p>
     <p class="compra__alias"><strong>${esc(SITIO.alias)}</strong>
-      <button type="button" class="boton-enlace" data-copiar-alias>Copiar</button></p>
-    <p>Después mandanos el comprobante por WhatsApp y confirmamos tu pedido.</p>`;
+      <button type="button" class="compra__copiar" data-copiar-alias aria-label="Copiar el alias" title="Copiar">${ICONOS.copiar}</button></p>
+    <p>Después mandanos el comprobante y confirmamos tu pedido.</p>
+    <a class="boton" href="${enlaceWhatsapp(`¡Hola! Te mando el comprobante de la transferencia de ${formatearPrecio(total)} por mi pedido #${numero}.`)}" target="_blank" rel="noopener">
+      ${ICONOS.whatsapp}<span>Enviar comprobante</span>
+    </a>`;
 }
 
 /** Qué va a pasar ahora, según el estado y la entrega. */
@@ -141,7 +144,7 @@ export function vistaPedido(contexto) {
     const linkPago = pendiente?.boton ? linkParaPagar(codigo, pedido.pagar) || '#/carrito' : '';
     const sinPagar = ['vencido', 'cancelado'].includes(pedido.estado);
     const conComprobante = pagar && pedido.medioPago === 'Transferencia';
-    const mensaje = conComprobante ? `¡Hola! Te mando el comprobante de la transferencia de mi pedido #${pedido.numero}.` : `¡Hola! Escribo por mi pedido #${pedido.numero}.`;
+    const mensaje = `¡Hola! Escribo por mi pedido #${pedido.numero}.`;
     const pasos = pasosDe(pedido.entrega);
     const paso = pasos.findIndex((p) => p.estado === pedido.estado);
     const sigue = queSigue(pedido);
@@ -175,9 +178,9 @@ export function vistaPedido(contexto) {
           </ul>
           ${linkPago ? `<a class="boton boton--ancho" href="${esc(linkPago)}">${pendiente.boton}</a>` : ''}
           ${sinPagar ? '<a class="boton boton--ancho" href="#/carrito">Volver al carrito</a>' : ''}
-          <a class="boton boton--ancho${sinPagar || linkPago ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
-            ${ICONOS.whatsapp}<span>${conComprobante ? 'Mandar el comprobante' : 'Escribir por este pedido'}</span>
-          </a>
+          ${conComprobante ? '' : `<a class="boton boton--ancho${sinPagar || linkPago ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
+            ${ICONOS.whatsapp}<span>Escribir por este pedido</span>
+          </a>`}
           ${PAGOS_SIMULADOS && pedido.estado === 'pendiente' ? `
             <div class="compra__simulador">
               <p><strong>Prueba:</strong> acá iría Mercado Pago. Elegí cómo termina el pago.</p>
@@ -193,7 +196,16 @@ export function vistaPedido(contexto) {
   contenedor.addEventListener('click', (evento) => {
     if (evento.target.closest('[data-actualizar]')) actualizar();
     const copiar = evento.target.closest('[data-copiar-alias]');
-    if (copiar) navigator.clipboard?.writeText(SITIO.alias).then(() => { copiar.textContent = '¡Copiado!'; }, () => {});
+    if (copiar) {
+      navigator.clipboard?.writeText(SITIO.alias).then(() => {
+        copiar.innerHTML = ICONOS.listo;
+        copiar.setAttribute('aria-label', 'Alias copiado');
+        setTimeout(() => {
+          copiar.innerHTML = ICONOS.copiar;
+          copiar.setAttribute('aria-label', 'Copiar el alias');
+        }, 2000);
+      }, () => {});
+    }
     const simular = evento.target.closest('[data-simular]');
     if (!simular) return;
     resolverPagoDemo(codigo, simular.dataset.simular);

@@ -1,5 +1,5 @@
 /**
- * Pie de página: marca, navegación, medios de pago, formas de envío y contacto.
+ * Pie de página: marca, navegación, medios de pago, envíos y contacto.
  */
 
 import { SITIO } from '../../config.js';
@@ -40,7 +40,7 @@ export function renderPie(elemento, { conSobre = true } = {}) {
       </div>
 
       <div>
-        <h2 class="pie__titulo">Formas de envío</h2>
+        <h2 class="pie__titulo">Envíos</h2>
         <ul class="pie__lista">
           <li class="pie__contacto">${ICONOS.correoArgentino}<span>Correo Argentino</span></li>
           <li class="pie__contacto">${ICONOS.ubicacion}<span>Retiros en Tandil</span></li>

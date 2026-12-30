@@ -13,7 +13,6 @@ import { nombrePieza, piezasDeConsulta } from '../servicios/consulta.js';
 import { CP_TANDIL, crearDestino } from '../componentes/destino.js';
 import { A_COORDINAR, entregasHtml, RETIRO_TANDIL } from '../componentes/entregas.js';
 import { ICONOS } from '../componentes/iconos.js';
-import { SITIO } from '../../config.js';
 import { existeCalle } from '../servicios/direcciones.js';
 import { borrador, cotizarEnvio, iniciarPago, PAGOS_ACTIVOS, PAGOS_SIMULADOS } from '../servicios/pagos.js';
 import { formatearPrecio } from '../utilidades/formato.js';
@@ -25,7 +24,7 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 
 const MEDIOS = [
   { valor: 'mercadopago', titulo: 'Mercado Pago', detalle: 'Tarjeta de crédito, débito o dinero en cuenta' },
-  { valor: 'transferencia', titulo: 'Transferencia', detalle: `Al alias ${SITIO.alias}. Después nos mandás el comprobante` },
+  { valor: 'transferencia', titulo: 'Transferencia', detalle: [] },
   { valor: 'efectivo', titulo: 'Efectivo', detalle: 'Solo para retiro en Tandil' },
 ];
 

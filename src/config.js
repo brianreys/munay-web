@@ -23,7 +23,7 @@ export const SITIO = {
   },
 
   /** Alias para las transferencias. Está también en la función `pagos` (emails): cambiarlo en los dos. */
-  alias: 'Munay.piezas',
+  alias: 'MUNAY.PIEZAS',
 
   /**
    * Quién vende: la ley pide mostrarlo antes de la compra (página "Términos de

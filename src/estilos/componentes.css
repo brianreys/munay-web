@@ -850,17 +850,30 @@
   max-height: calc(100dvh - 48px);
 }
 
-.medios-pago__cabecera,
-.medios-pago__pie {
-  display: flex;
+.medios-pago__cabecera {
+  position: relative;
   flex: none;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px clamp(16px, 4vw, 28px);
+  padding: 18px 56px 12px clamp(16px, 4vw, 28px);
 }
 
-.medios-pago__pie {
-  justify-content: flex-end;
+.medios-pago__cerrar {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Con la ventana abierta, la página de atrás queda quieta */
+html:has(.medios-pago[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 
 .medios-pago__cabecera h2 {
@@ -870,7 +883,7 @@
 .medios-pago__cuerpo {
   display: grid;
   gap: 12px;
-  padding: 4px clamp(16px, 4vw, 28px);
+  padding: 4px clamp(16px, 4vw, 28px) 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: 0.95rem;
@@ -1783,7 +1796,22 @@
 }
 
 .compra__alias {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 44px; /* lo que ocupa el botón: así el alias queda centrado */
   font-size: 1.2rem;
+}
+
+.compra__copiar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 /* Mismo color que las aclaraciones de la entrega */
