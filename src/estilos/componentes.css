@@ -916,7 +916,7 @@ html:has(.medios-pago[open]) {
 
 .medios-pago__credito ul {
   margin-top: 4px;
-  padding-left: 45%;
+  padding-left: 12px;
 }
 
 .medios-pago__credito li:not(.medios-pago__credito) {
