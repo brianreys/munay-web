@@ -167,11 +167,12 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Email "Recibimos tu compra" | Probado |
 | Email "Nueva venta" a Munay | Probado |
 | Emails "Listo para retirar", "En camino" y "Entregado" | Falta probar el envío real |
-| Corregir datos con el lápiz | Probado en modo demo; falta con la función publicada |
+| Corregir datos con el lápiz | Probado |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
 | Pago rechazado y nuevo intento con otra tarjeta, en el mismo pedido | Probado |
-| Devolución: venta y stock solos | Probado en una base local; falta con la migración 15 y la función publicada |
-| Devolución: email a Munay | Corregido; falta probar con la función publicada |
+| Devolución sin despachar: venta y stock solos | Probado |
+| Devolución ya despachada: "La pieza volvió" | Probado en una base local |
+| Devolución: email a Munay | No llegó en la prueba; en revisión |
 | Botón de arrepentimiento: código, aviso en el panel y los dos emails | Probado |
 
 ## Qué falta para vender
@@ -189,9 +190,10 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 **3. Preparar la web**
 
 - [x] Términos de compra y botón de arrepentimiento.
-- [ ] Completar los datos de quien vende (`titular` en `src/config.js`) y aprobar los textos.
-- [ ] Unidades cargadas en todos los productos que se vendan online.
-- [ ] Registro DMARC en Cloudflare, para que los emails no caigan en spam.
+- [x] Aprobar los textos.
+- [ ] Completar los datos de quien vende (`titular` en `src/config.js`).
+- [x] Unidades cargadas en todos los productos que se vendan online.
+- [x] Registro DMARC en Cloudflare, para que los emails no caigan en spam.
 
 **4. Encender en producción:** paso a paso en [ENCENDER-PRODUCCION.md](ENCENDER-PRODUCCION.md).
 

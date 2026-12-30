@@ -5,14 +5,14 @@ El funcionamiento completo está en [FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).
 
 ## 1. Antes de empezar
 
-- [ ] Devolución automática probada en el proyecto de pruebas. El envío real con Zipnova se prueba con la primera venta real.
+- [x] Devolución automática probada en el proyecto de pruebas (venta y stock; falta confirmar el email a Munay). El envío real con Zipnova se prueba con la primera venta real.
 - [ ] Datos de quien vende en `src/config.js` (`titular`): nombre, CUIT, domicilio y horario de atención.
       La ley pide mostrarlos antes de la compra. Lo que falte no se muestra en Términos de compra, así que hay que acordarse.
-- [ ] Textos de "Términos de compra" leídos y aprobados. Conviene que los vea alguien que sepa de defensa del consumidor.
-- [ ] Unidades cargadas en los productos que se vendan online.
+- [x] Textos de "Términos de compra" leídos y aprobados. Conviene que los vea alguien que sepa de defensa del consumidor.
+- [x] Unidades cargadas en los productos que se vendan online.
 - [ ] Cuotas y plazo de acreditación elegidos en Mercado Pago.
 - [ ] Facturación consultada con quien lleve la contabilidad.
-- [ ] Saldo en Zipnova.
+- [x] Saldo en Zipnova.
 
 ## 2. Base de datos (proyecto real de Supabase)
 
