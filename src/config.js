@@ -24,6 +24,8 @@ export const SITIO = {
 
   /** Alias para las transferencias. Está también en la función `pagos` (emails): cambiarlo en los dos. */
   alias: 'MUNAY.PIEZAS',
+  /** A nombre de quién está la cuenta del alias. */
+  titularAlias: 'FIORELLA LA BARBERA',
 
   /**
    * Quién vende: la ley pide mostrarlo antes de la compra (página "Términos de

@@ -58,6 +58,7 @@ function comoPagar({ estado, medioPago, total, numero }) {
     <p>Transferí <strong>${formatearPrecio(total)}</strong> al alias:</p>
     <p class="compra__alias"><strong>${esc(SITIO.alias)}</strong>
       <button type="button" class="compra__copiar" data-copiar-alias aria-label="Copiar el alias" title="Copiar">${ICONOS.copiar}</button></p>
+    <p>TITULAR: ${esc(SITIO.titularAlias)}</p>
     <p>Después mandanos el comprobante y confirmamos tu pedido.</p>
     <a class="boton" href="${enlaceWhatsapp(`¡Hola! Te mando el comprobante de la transferencia de ${formatearPrecio(total)} por mi pedido #${numero}.`)}" target="_blank" rel="noopener">
       ${ICONOS.whatsapp}<span>Enviar comprobante</span>
