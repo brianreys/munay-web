@@ -53,6 +53,7 @@ export async function vistaPedidos({ contenedor, repositorio }) {
   const control = new AbortController(); // la caja es la misma para todas las secciones
   const { signal } = control;
   let filtro = FILTROS[0];
+  let nuevosPrimero = true;
   let pedidos;
   let ocupado = false;
 
@@ -69,9 +70,8 @@ export async function vistaPedidos({ contenedor, repositorio }) {
   function pintar() {
     // Un devuelto con piezas por volver sigue en curso, hasta que se reciban
     const de = (f) => pedidos.filter((p) => (p.porVolver ? f === FILTROS[0] : f.estados.includes(p.estado)));
-    // Lo que hay que resolver primero, arriba; dentro de cada estado, el más nuevo
-    const lista = de(filtro).sort((a, b) =>
-      filtro.estados.indexOf(a.estado) - filtro.estados.indexOf(b.estado) || (a.creadoEn < b.creadoEn ? 1 : -1));
+    // El número siempre crece: ordenar por número es ordenar por fecha
+    const lista = de(filtro).sort((a, b) => (nuevosPrimero ? b.numero - a.numero : a.numero - b.numero));
     contenedor.innerHTML = `
       <div class="ventas-tablero">
         <header class="ventas-cabecera">
@@ -79,7 +79,10 @@ export async function vistaPedidos({ contenedor, repositorio }) {
             <h1>Pedidos</h1>
             <p class="ventas-cabecera__sub">Compras online pagadas con Mercado Pago</p>
           </div>
-          <button type="button" class="boton boton--contorno boton--chico" data-recargar>Actualizar</button>
+          <div class="ventas-cabecera__acciones">
+            <button type="button" class="boton boton--contorno boton--chico" data-orden title="Cambiar el orden">${nuevosPrimero ? 'Más nuevos primero ↓' : 'Más viejos primero ↑'}</button>
+            <button type="button" class="boton boton--contorno boton--chico" data-recargar>Actualizar</button>
+          </div>
         </header>
         <div class="ventas-periodo__opciones" role="group" aria-label="Filtrar pedidos">
           ${FILTROS.map((f) => `<button type="button" class="ventas-periodo__boton" data-filtro="${f.id}" aria-pressed="${f === filtro}">${f.texto} (${de(f).length})</button>`).join('')}
@@ -127,6 +130,12 @@ export async function vistaPedidos({ contenedor, repositorio }) {
     if (boton.dataset.filtro) {
       filtro = FILTROS.find((f) => f.id === boton.dataset.filtro);
       pintar();
+      return;
+    }
+    if ('orden' in boton.dataset) {
+      nuevosPrimero = !nuevosPrimero;
+      pintar();
+      contenedor.querySelector('[data-orden]').focus();
       return;
     }
     if ('recargar' in boton.dataset) {
