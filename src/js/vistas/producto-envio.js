@@ -42,8 +42,7 @@ export function crearEnvioProducto({ producto, signal }) {
     try {
       const opciones = await cotizarEnvio([{ producto, variante, cantidad: 1 }], destino);
       if (numero !== pedido || signal.aborted) return;
-      caja.innerHTML = `${entregasHtml([...(opciones.length ? opciones : [A_COORDINAR]), RETIRO_TANDIL])}
-        <p class="compra__ayuda">Es el costo para una unidad. La entrega la elegís al finalizar la compra.</p>`;
+      caja.innerHTML = entregasHtml([...(opciones.length ? opciones : [A_COORDINAR]), RETIRO_TANDIL]);
     } catch (error) {
       if (numero !== pedido || signal.aborted) return;
       calculado = '';

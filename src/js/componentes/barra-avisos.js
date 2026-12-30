@@ -4,7 +4,7 @@
  */
 
 const AVISOS = [
-  'Envíos a todo el país – Retiro gratis en Tandil',
+  'Envíos a todo el país • Retiro gratis en Tandil',
   'Pagá como quieras a través de Mercado Pago',
 ];
 const CADA_CUANTO = 4500;
