@@ -775,7 +775,7 @@ function detalleEntrega(ped: any): string {
 /** Pie de los emails a la clienta. El número es el mismo que el de la web (src/config.js). */
 const contacto = (web: string) => `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">¿Alguna duda? Escribinos:<br>
   WhatsApp <a href="https://wa.me/5492266525892" style="color:#93341d">2266-525892</a> · <a href="mailto:munaypiezas@gmail.com" style="color:#93341d">munaypiezas@gmail.com</a></p>
-  <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#7d5446">Tenés 10 días corridos desde que recibís el pedido para arrepentirte de la compra, sin costo:
+  <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#7d5446">Tenés 10 días corridos desde que recibís el pedido para arrepentirte de la compra:
   <a href="${escapar(web)}/#/arrepentimiento" style="color:#93341d">botón de arrepentimiento</a>.</p>`;
 
 /** Email con el detalle del pedido. Los estilos van en cada etiqueta: muchos correos ignoran las hojas de estilo. */

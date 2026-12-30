@@ -19,7 +19,7 @@ export function vistaArrepentimiento(contexto) {
     <section class="seccion contenedor compra arrepentimiento">
       <header class="seccion__encabezado">
         <h1 class="seccion__titulo">Botón de arrepentimiento</h1>
-        <p>Podés cancelar tu compra hasta 10 días corridos después de recibirla, sin dar motivos y sin costo.</p>
+        <p>Podés cancelar tu compra hasta 10 días corridos después de recibirla, sin dar motivos.</p>
       </header>
       <form class="compra__grupo" data-formulario novalidate>
         <div class="compra__campo">

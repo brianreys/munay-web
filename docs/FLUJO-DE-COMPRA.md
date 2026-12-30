@@ -159,13 +159,14 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Compra con tarjeta de prueba, aviso de Mercado Pago y cuotas | Probado |
 | Cotización y sucursales reales de Correo Argentino | Probado |
 | Email "Recibimos tu compra" | Probado |
-| Email "Nueva venta" a Munay | Falta confirmar que llega |
+| Email "Nueva venta" a Munay | Probado |
 | Emails "Listo para retirar", "En camino" y "Entregado" | Falta probar el envío real |
 | Corregir datos con el lápiz | Probado en modo demo; falta con la función publicada |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
 | Pago rechazado y nuevo intento con otra tarjeta, en el mismo pedido | Probado |
 | Devolución | Falta probar |
-| Botón de arrepentimiento | Probado en modo demo; falta con la función publicada |
+| Botón de arrepentimiento: código, aviso y email a quien compra | Probado |
+| Botón de arrepentimiento: email a Munay | No llegó en la primera prueba; en revisión |
 
 ## Qué falta para vender
 
