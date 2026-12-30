@@ -800,18 +800,16 @@ const nombreEnvio = (ped: any) => (ped.envio_opcion ? `${ped.envio_opcion.nombre
 const sucursalDe = (ped: any) => (esSucursal(ped.envio_opcion?.id) ? ped.envio_opcion.detalle.split(' · ').slice(1).join(' · ') : '');
 
 /** Asunto, título y texto del email a la clienta según el estado. null = ese estado no se avisa. */
-export function textoAviso(ped: any): { asunto: string; titulo: string; texto: string } | null {
+export function textoAviso(ped: any): { asunto: string; titulo: string; texto: string; extra?: string } | null {
   const n = `Pedido #${ped.numero}`;
   const sucursal = sucursalDe(ped);
   if (ped.estado === 'a_cobrar') {
-    const pago = ped.medio_pago === 'Efectivo'
-      ? `Pagás ${pesos(ped.total)} en efectivo al retirarlo.`
-      : `Para confirmarlo, transferí ${pesos(ped.total)} al alias ${ALIAS} (titular: ${TITULAR_ALIAS}) y mandanos el comprobante por WhatsApp con tu número de pedido.`;
     const entrega: Record<string, string> = {
-      retiro: ' Te escribimos para coordinar la entrega en Tandil.',
-      coordinar: ' El costo del envío no está incluido: te escribimos para coordinarlo.',
+      retiro: 'Te escribimos para coordinar la entrega en Tandil.',
+      coordinar: 'El costo del envío no está incluido: te escribimos para coordinarlo.',
     };
-    return { asunto: `Recibimos tu pedido · ${n}`, titulo: '¡Gracias por tu pedido!', texto: `Te guardamos las piezas. ${pago}${entrega[ped.entrega] ?? ''}` };
+    return { asunto: `Recibimos tu pedido · ${n}`, titulo: '¡Gracias por tu pedido!', texto: 'Te guardamos las piezas.',
+      extra: recuadroPago(ped, entrega[ped.entrega] ?? '') };
   }
   if (ped.estado === 'pagado') {
     const sigue: Record<string, string> = {
@@ -845,35 +843,57 @@ function detalleEntrega(ped: any): string {
   return `Envío a domicilio: ${[ped.direccion, ped.localidad].filter(Boolean).join(' - ')}`;
 }
 
-/** Pie de los emails a la clienta. El número es el mismo que el de la web (src/config.js). */
-const contacto = (web: string) => `<p style="margin:24px 0 0;text-align:center;font-size:13px;color:#7d5446">¿Alguna duda? Escribinos:<br>
-  WhatsApp <a href="https://wa.me/5492266525892" style="color:#93341d">2266-525892</a> · <a href="mailto:munaypiezas@gmail.com" style="color:#93341d">munaypiezas@gmail.com</a></p>
+/* Los emails se ven como la web: mismos colores y tipografía. Los correos que no cargan
+   tipografías de internet (Gmail, por ejemplo) usan la más parecida que tenga el aparato. */
+const LETRA = "Jost,'Century Gothic',Helvetica,Arial,sans-serif";
+const LINEA = '1px solid #ebe5e3';
+/** El mismo que el de la web (src/config.js). */
+const WHATSAPP = '5492266525892';
+const botonEmail = (textoBoton: string, link: string) => `<a href="${escapar(link)}" style="display:inline-block;padding:15px 28px;border-radius:2px;background:#63382c;color:#e4ccbf;font-size:13px;font-weight:400;letter-spacing:0.14em;text-transform:uppercase;text-decoration:none">${escapar(textoBoton)}</a>`;
+
+/** Cómo se paga un pedido en efectivo o por transferencia: igual que en la página del pedido. */
+function recuadroPago(ped: any, entrega: string): string {
+  const p = (contenido: string, estilo = '') => `<p style="margin:0 0 14px;${estilo}">${contenido}</p>`;
+  const total = `<strong style="font-weight:600">${pesos(ped.total)}</strong>`;
+  const comprobante = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(`¡Hola! Te mando el comprobante de la transferencia de ${pesos(ped.total)} por mi pedido #${ped.numero}.`)}`;
+  const pasos = ped.medio_pago === 'Efectivo' ? p(`Pagás ${total} en efectivo al retirarlo.`)
+    : p(`Transferí ${total} al alias:`) + p(ALIAS, 'font-size:20px;font-weight:400') + p(`TITULAR: ${TITULAR_ALIAS}`)
+      + p('Después mandanos el comprobante y confirmamos tu pedido.') + p(botonEmail('Enviar comprobante', comprobante));
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 28px;border:${LINEA}"><tr><td style="padding:20px 16px 6px;text-align:center">${pasos}${entrega ? p(entrega) : ''}</td></tr></table>`;
+}
+
+/** Pie de los emails a la clienta. */
+const contacto = (web: string) => `<p style="margin:28px 0 0;text-align:center;font-size:13px;color:#7d5446">¿Alguna duda? Escribinos:<br>
+  WhatsApp <a href="https://wa.me/${WHATSAPP}" style="color:#93341d">2266-525892</a> · <a href="mailto:munaypiezas@gmail.com" style="color:#93341d">munaypiezas@gmail.com</a></p>
   <p style="margin:16px 0 0;text-align:center;font-size:13px;color:#7d5446">Tenés 10 días corridos desde que recibís el pedido para arrepentirte de la compra:
   <a href="${escapar(web)}/#/arrepentimiento" style="color:#93341d">botón de arrepentimiento</a>.</p>`;
 
 /** Email con el detalle del pedido. Los estilos van en cada etiqueta: muchos correos ignoran las hojas de estilo. */
 export function htmlEmail(ped: any, c: { titulo: string; texto: string; extra?: string; boton: string; link: string; web?: string }) {
   const fila = (a: string, b: string, fuerte = false) => `<tr>
-    <td style="padding:10px 0;border-bottom:1px solid #e4ccbf;${fuerte ? 'font-weight:bold' : ''}">${a}</td>
-    <td style="padding:10px 0 10px 16px;border-bottom:1px solid #e4ccbf;text-align:right;vertical-align:top;white-space:nowrap;${fuerte ? 'font-weight:bold' : ''}">${b}</td></tr>`;
+    <td style="padding:12px 0;border-bottom:${LINEA};${fuerte ? 'font-weight:600' : ''}">${a}</td>
+    <td style="padding:12px 0 12px 16px;border-bottom:${LINEA};text-align:right;vertical-align:top;white-space:nowrap;${fuerte ? 'font-weight:600' : ''}">${b}</td></tr>`;
   const seguimiento = String(ped.seguimiento ?? '');
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:24px 12px;background:#e4ccbf;color:#63382c;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#fffaf6"><tr><td style="padding:32px 28px">
-  <p style="margin:0 0 24px;text-align:center;font-family:Georgia,serif;font-size:28px">munay.</p>
-  <p style="margin:0;text-align:center;font-size:12px;letter-spacing:2px;text-transform:uppercase">Pedido #${ped.numero}</p>
-  <h1 style="margin:8px 0 12px;text-align:center;font-family:Georgia,serif;font-size:26px;font-weight:normal">${escapar(c.titulo)}</h1>
-  <p style="margin:0 0 24px;text-align:center">${escapar(c.texto)}</p>
-  ${ped.estado === 'enviado' && seguimiento ? `<p style="margin:0 0 24px;text-align:center">${/^https:\/\//.test(seguimiento)
-    ? `<a href="${escapar(seguimiento)}" style="color:#93341d">Seguir el envío</a>` : `Número de seguimiento: <strong>${escapar(seguimiento)}</strong>`}</p>` : ''}
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Jost:wght@300;400;600&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:#ffffff;color:#63382c;font-family:${LETRA};font-size:16px;font-weight:300;line-height:1.5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;color:#63382c;font-family:${LETRA};font-size:16px;font-weight:300;line-height:1.5">
+<tr><td style="padding:14px 16px 20px;background:#63382c;color:#e4ccbf;text-align:center;font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;font-weight:600;line-height:1">munay.</td></tr>
+<tr><td style="padding:36px 16px 40px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto"><tr><td>
+  <p style="margin:0;text-align:center;font-size:13px;font-weight:400;letter-spacing:0.2em;text-transform:uppercase;color:#93341d">Pedido #${ped.numero}</p>
+  <h1 style="margin:6px 0 8px;text-align:center;font-family:${LETRA};font-size:30px;font-weight:400;line-height:1.25">${escapar(c.titulo)}</h1>
+  <p style="margin:0 0 28px;text-align:center">${escapar(c.texto)}</p>
+  ${ped.estado === 'enviado' && seguimiento ? `<p style="margin:0 0 28px;text-align:center">${/^https:\/\//.test(seguimiento)
+    ? botonEmail('Seguir el envío', seguimiento) : `Número de seguimiento: <strong style="font-weight:600">${escapar(seguimiento)}</strong>`}</p>` : ''}
   ${c.extra ?? ''}
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e4ccbf;font-size:14px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:${LINEA};font-size:15px">
     ${ped.items.map((i: any) => fila(`${i.cantidad > 1 ? `${i.cantidad} × ` : ''}${escapar(i.producto_nombre)}${i.variante_nombre && i.variante_nombre !== 'Único' ? ` (${escapar(i.variante_nombre)})` : ''}`, pesos(i.precio_unitario * i.cantidad))).join('')}
     ${fila(`Costo del envío<br><span style="font-size:13px;color:#7d5446">${escapar(detalleEntrega(ped))}</span>`, Number(ped.envio) ? pesos(ped.envio) : ped.entrega === 'coordinar' ? 'A coordinar' : 'Gratis')}
     ${fila('Total', pesos(ped.total), true)}
   </table>
-  <p style="margin:28px 0 0;text-align:center"><a href="${escapar(c.link)}" style="display:inline-block;padding:14px 28px;background:#63382c;color:#e4ccbf;text-decoration:none">${escapar(c.boton)}</a></p>
+  <p style="margin:28px 0 0;text-align:center">${botonEmail(c.boton, c.link)}</p>
   ${c.web ? contacto(c.web) : ''}
-</td></tr></table></body></html>`;
+</td></tr></table></td></tr></table></body></html>`;
 }
 
 const emailsListos = (env: Entorno) => Boolean(env.RESEND_API_KEY && env.EMAIL_REMITENTE);
