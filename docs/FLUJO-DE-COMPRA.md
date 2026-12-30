@@ -14,7 +14,8 @@ flowchart TD
   C --> D[Se crea el pedido y se apartan las piezas]
   D --> E{Pago en Mercado Pago}
   E -->|Aprobado| F[Pedido pagado]
-  E -->|Rechazado o vencido| G[Las piezas vuelven al stock]
+  E -->|Rechazado| E
+  E -->|Vencido| G[Las piezas vuelven al stock]
   F --> H[Se registra en Ventas]
   F --> I[Emails: compra recibida y nueva venta]
   F --> J[Preparar]
@@ -62,7 +63,8 @@ Se busca por código postal o por ciudad. Si Zipnova no responde, se puede compr
 | Resultado | Qué pasa |
 |---|---|
 | Aprobado | Pedido pagado, venta registrada y emails |
-| Rechazado o vencido | Las piezas vuelven al stock y se puede intentar de nuevo |
+| Rechazado | No se cobra. El pedido sigue abierto hasta que vence, y la página ofrece "Intentar de nuevo" con otro medio |
+| Vencido | Las piezas vuelven al stock |
 | En revisión de Mercado Pago | Sigue esperando y la pieza queda apartada hasta 48 horas |
 | Se cobró menos, o se pagó tarde y ya no hay stock | "Para revisar": se resuelve a mano |
 | Devolución o reclamo posterior | "Para revisar": hay que corregir la venta y el stock a mano |

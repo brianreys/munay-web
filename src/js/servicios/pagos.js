@@ -21,6 +21,7 @@ export const RUTA_LISTA = PAGOS_ACTIVOS ? '#/carrito' : '#/consulta';
 const CLAVE_PENDIENTE = 'munay-pedido-pendiente';
 export const CLAVE_DEMO = 'munay-demo-pedidos';
 const CLAVE_BORRADOR = 'munay-compra';
+const CLAVE_LINK = 'munay-pago-link';
 
 /** Código del último pedido que se empezó a pagar (para soltarlo si se intenta de nuevo). */
 export const pedidoPendiente = {
@@ -89,7 +90,20 @@ export async function iniciarPago(piezas, datos, envio = null) {
     anterior: pedidoPendiente.leer(),
   });
   pedidoPendiente.guardar(codigo);
+  try { localStorage.setItem(CLAVE_LINK, JSON.stringify({ codigo, url })); } catch { /* sin almacenamiento */ }
   return url;
+}
+
+/**
+ * Dónde seguir pagando un pedido que todavía no se pagó: la misma orden de Mercado Pago, que
+ * sigue abierta aunque rechace una tarjeta. No se manda al carrito porque las piezas ya están
+ * apartadas para ese pedido (una pieza única figuraría sin stock). Vacío = no se sabe.
+ */
+export function linkParaPagar(codigo, delServidor) {
+  let guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(CLAVE_LINK)); } catch { /* sin almacenamiento */ }
+  const url = delServidor || (guardado?.codigo === codigo ? guardado.url : '');
+  return /^https:\/\/([\w-]+\.)*mercadopago\.com(\.ar)?\//.test(url) ? url : '';
 }
 
 /** Datos de un pedido por su código privado. */
@@ -163,6 +177,7 @@ function iniciarPagoDemo(piezas, datos, envio) {
     sucursal,
     numero: 1001 + Object.keys(pedidos).length,
     estado: 'pendiente',
+    pago: 'sin_pagar',
     pagado: false,
     entrega: envio?.id === 'tandil' ? 'tandil' : datos.entrega === 'envio' && !envio ? 'coordinar' : datos.entrega,
     envio: envio?.precio ?? 0,
@@ -183,16 +198,20 @@ function iniciarPagoDemo(piezas, datos, envio) {
 export function resolverPagoDemo(codigo, estado) {
   const pedidos = pedidosDemo();
   if (!pedidos[codigo]) return;
-  pedidos[codigo] = { ...pedidos[codigo], estado, pagado: estado === 'pagado', pagadoEn: estado === 'pagado' ? new Date().toISOString() : null };
+  // Como en Mercado Pago: un rechazo no cierra el pedido, se puede probar con otro medio
+  const pago = ['rechazado', 'en_revision', 'sin_pagar'].includes(estado) ? estado : '';
+  pedidos[codigo] = { ...pedidos[codigo], estado: pago ? 'pendiente' : estado, pago, pagado: estado === 'pagado', pagadoEn: estado === 'pagado' ? new Date().toISOString() : null };
   localStorage.setItem(CLAVE_DEMO, JSON.stringify(pedidos));
 }
 
 /**
- * Mercado Pago devuelve a `/?pedido=CODIGO&…`: se pasa a la página del pedido
- * y se limpian de la dirección los datos que agrega.
+ * Mercado Pago devuelve a `/?pedido=CODIGO&status=…`: se pasa a la página del pedido
+ * y se limpian de la dirección los datos que agrega. Cómo terminó el intento queda en el
+ * historial: solo elige el mensaje, el pedido se confirma con lo que responde el servidor.
  */
 export function atenderRegresoDePago() {
-  const codigo = new URLSearchParams(window.location.search).get('pedido');
+  const datos = new URLSearchParams(window.location.search);
+  const codigo = datos.get('pedido');
   if (!codigo || !/^[\w-]+$/.test(codigo)) return;
-  history.replaceState(null, '', `${window.location.pathname}#/pedido/${codigo}`);
+  history.replaceState({ regresoDePago: datos.get('status') ?? '' }, '', `${window.location.pathname}#/pedido/${codigo}`);
 }

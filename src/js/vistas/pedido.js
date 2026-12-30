@@ -5,14 +5,13 @@
 
 import { ICONOS } from '../componentes/iconos.js';
 import { vaciarConsulta } from '../servicios/consulta.js';
-import { borrador, consultarPedido, PAGOS_ACTIVOS, PAGOS_SIMULADOS, pasosDe, pedidoPendiente, resolverPagoDemo } from '../servicios/pagos.js';
+import { borrador, consultarPedido, linkParaPagar, PAGOS_ACTIVOS, PAGOS_SIMULADOS, pasosDe, pedidoPendiente, resolverPagoDemo } from '../servicios/pagos.js';
 import { enlaceWhatsapp } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc } from '../utilidades/html.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
 
 const TEXTOS = {
-  pendiente: ['Estamos esperando tu pago', 'Si ya pagaste, puede tardar unos minutos en confirmarse. Esta página se actualiza sola.'],
   pagado: ['¡Gracias por tu compra!', 'Recibimos tu pago. Te mandamos la confirmación por email, con el link a esta página.'],
   preparado: ['Tu pedido está preparado', ''],
   enviado: ['Tu pedido está en camino', ''],
@@ -21,6 +20,25 @@ const TEXTOS = {
   cancelado: ['El pago no se realizó', 'No quedó registrado ningún cobro. Podés volver a intentarlo con otro medio de pago.'],
   revisar: ['Estamos revisando tu pedido', 'Escribinos por WhatsApp y lo resolvemos.'],
 };
+/** Un pedido pendiente, según cómo viene el pago. Con `boton`, se puede (volver a) pagar. */
+const PENDIENTE = {
+  sin_pagar: { titulo: 'Tu pedido está sin pagar', texto: 'Te guardamos las piezas por 30 minutos desde que lo empezaste.', boton: 'Ir a pagar' },
+  rechazado: { titulo: 'Tu pago fue rechazado', texto: 'No se hizo ningún cobro. Podés intentar de nuevo con otro medio de pago.', boton: 'Intentar de nuevo' },
+  en_revision: { titulo: 'Mercado Pago está revisando tu pago', texto: 'Puede tardar hasta dos días. No hace falta que pagues de nuevo: te avisamos por email cuando se apruebe.' },
+  confirmando: { titulo: 'Estamos confirmando tu pago', texto: 'Puede tardar unos minutos. Esta página se actualiza sola.' },
+  desconocido: { titulo: 'Estamos consultando tu pago', texto: 'Todavía no pudimos ver cómo está. Esta página se actualiza sola.' },
+};
+
+/** Manda lo que sabe el servidor; si no alcanza, lo que dijo Mercado Pago al volver. */
+function situacion({ estado, pago }, regreso) {
+  if (estado !== 'pendiente') return '';
+  if (pago === 'en_revision') return pago;
+  if (regreso === 'approved') return 'confirmando';
+  if (pago === 'rechazado' || regreso === 'rejected') return 'rechazado';
+  if (['pending', 'in_process'].includes(regreso)) return 'en_revision';
+  return pago || 'desconocido';
+}
+
 const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
 
 /** Qué va a pasar ahora, según el estado y la entrega. */
@@ -52,6 +70,7 @@ export function vistaPedido(contexto) {
   let espera = null;
   let intentos = 0;
   let anterior = '';
+  const regreso = history.state?.regresoDePago ?? '';
 
   async function actualizar() {
     clearTimeout(espera);
@@ -71,8 +90,9 @@ export function vistaPedido(contexto) {
       vaciarConsulta();
       borrador.borrar();
     }
-    if (pedido.estado !== anterior) pintar(pedido);
-    anterior = pedido.estado;
+    const pago = situacion(pedido, regreso);
+    if (pedido.estado + pago !== anterior) pintar(pedido, pago);
+    anterior = pedido.estado + pago;
     if (pedido.estado === 'pendiente' && !PAGOS_SIMULADOS) esperar();
   }
 
@@ -89,8 +109,10 @@ export function vistaPedido(contexto) {
       </section>`;
   }
 
-  function pintar(pedido) {
-    const [titulo, texto] = TEXTOS[pedido.estado] ?? TEXTOS.revisar;
+  function pintar(pedido, pago) {
+    const pendiente = PENDIENTE[pago];
+    const [titulo, texto] = pendiente ? [pendiente.titulo, pendiente.texto] : TEXTOS[pedido.estado] ?? TEXTOS.revisar;
+    const linkPago = pendiente?.boton ? linkParaPagar(codigo, pedido.pagar) || '#/carrito' : '';
     const sinPagar = ['vencido', 'cancelado'].includes(pedido.estado);
     const mensaje = `¡Hola! Escribo por mi pedido #${pedido.numero}.`;
     const pasos = pasosDe(pedido.entrega);
@@ -123,15 +145,17 @@ export function vistaPedido(contexto) {
             ${pedido.sucursal ? `<li><span>Sucursal</span><span>${esc(pedido.sucursal)}</span></li>` : ''}
             <li class="compra__total"><span>Total</span><span>${formatearPrecio(pedido.total)}</span></li>
           </ul>
+          ${linkPago ? `<a class="boton boton--ancho" href="${esc(linkPago)}">${pendiente.boton}</a>` : ''}
           ${sinPagar ? '<a class="boton boton--ancho" href="#/carrito">Volver al carrito</a>' : ''}
-          <a class="boton boton--ancho${sinPagar ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
+          <a class="boton boton--ancho${sinPagar || linkPago ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
             ${ICONOS.whatsapp}<span>Escribir por este pedido</span>
           </a>
           ${PAGOS_SIMULADOS && pedido.estado === 'pendiente' ? `
             <div class="compra__simulador">
               <p><strong>Prueba:</strong> acá iría Mercado Pago. Elegí cómo termina el pago.</p>
               <button type="button" class="boton-enlace" data-simular="pagado">Aprobado</button>
-              <button type="button" class="boton-enlace" data-simular="cancelado">Rechazado</button>
+              <button type="button" class="boton-enlace" data-simular="rechazado">Rechazado</button>
+              <button type="button" class="boton-enlace" data-simular="en_revision">En revisión</button>
               <button type="button" class="boton-enlace" data-simular="vencido">Vencido</button>
             </div>` : ''}
         </div>

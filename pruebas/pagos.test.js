@@ -277,6 +277,19 @@ describe('estado', () => {
     expect(texto).toContain('Collar');
     for (const dato of [DATOS.email, DATOS.telefono, DATOS.direccion]) expect(texto).not.toContain(dato);
   });
+
+  it('dice cómo viene el pago mientras la orden sigue abierta', async () => {
+    const ver = async () => {
+      const { estado, pago, pagar } = await (await enviar('estado', { codigo: CODIGO })).json();
+      return [estado, pago, pagar];
+    };
+    pedido.mp_orden = 'ORD1';
+    expect(await ver()).toEqual(['pendiente', 'sin_pagar', 'https://mp.test/pagar']);
+    orden.transactions = { payments: [{ status: 'failed', status_detail: 'rejected_by_issuer' }] };
+    expect(await ver()).toEqual(['pendiente', 'rechazado', 'https://mp.test/pagar']);
+    orden.status = 'processing';
+    expect(await ver()).toEqual(['pendiente', 'en_revision', '']);
+  });
 });
 
 describe('emails', () => {

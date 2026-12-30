@@ -635,15 +635,31 @@ async function atenderZipnova(pedido: Request, env: Entorno): Promise<Response> 
 
 /* ----- Estado ---------------------------------------------------------------- */
 
+/**
+ * Cómo viene el pago de una orden que sigue abierta. Con una tarjeta rechazada, Mercado Pago
+ * la deja abierta para probar con otro medio: lo que cuenta es el último intento.
+ */
+function situacionPago(orden: any): 'sin_pagar' | 'rechazado' | 'en_revision' {
+  const intentos = orden.transactions?.payments ?? [];
+  const ultimo = intentos[intentos.length - 1]?.status;
+  if (orden.status === 'processing' || ultimo === 'processing') return 'en_revision';
+  return ultimo === 'failed' || ultimo === 'rejected' ? 'rechazado' : 'sin_pagar';
+}
+
 async function estado(cuerpo: any, env: Entorno) {
   if (!CODIGO.test(cuerpo.codigo ?? '')) throw new ErrorVisible('No encontramos ese pedido.', 404);
   let ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);
   if (!ped) throw new ErrorVisible('No encontramos ese pedido.', 404);
 
   // Si el aviso de Mercado Pago todavía no llegó, se le pregunta directamente
+  let pago = '';
+  let pagar = '';
   if (ped.estado === 'pendiente' && ped.mp_orden) {
     try {
-      await aplicar(await mp(`/${ped.mp_orden}`, env), ped, env);
+      const orden = await mp(`/${ped.mp_orden}`, env);
+      await aplicar(orden, ped, env);
+      pago = situacionPago(orden);
+      pagar = pago === 'en_revision' ? '' : orden.checkout_url ?? '';
       ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);
     } catch (error) {
       console.error('No se pudo consultar la orden:', error);
@@ -657,6 +673,7 @@ async function estado(cuerpo: any, env: Entorno) {
   return {
     numero: ped.numero,
     estado: ped.estado,
+    ...(ped.estado === 'pendiente' ? { pago, pagar } : {}),
     pagado: Boolean(ped.pagado_en),
     entrega: ped.entrega,
     envio: Number(ped.envio),
