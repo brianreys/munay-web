@@ -955,6 +955,10 @@ html:has(.medios-pago[open]) {
   font-size: 0.9rem;
 }
 
+.envio-producto label[for='destino-cp'] {
+  font-weight: 500;
+}
+
 .envio-producto .compra__campo input,
 .envio-producto .compra__campo select {
   min-height: 42px;
