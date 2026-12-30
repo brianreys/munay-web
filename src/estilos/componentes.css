@@ -830,7 +830,7 @@
 
 /* ----- Ventana "Medios de pago" ----- */
 .medios-pago {
-  width: min(720px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 32px));
   max-width: none;
   max-height: none;
   margin: auto;
@@ -906,16 +906,19 @@ html:has(.medios-pago[open]) {
   border: 1px solid var(--color-beige-oscuro);
 }
 
-.medios-pago__recuadro li {
+.medios-pago__un-pago {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 4px 16px;
+  gap: 16px;
+}
+
+.medios-pago__un-pago strong {
+  font-size: 1.15rem;
+  white-space: nowrap;
 }
 
 .medios-pago__cuotas li {
-  display: grid;
-  grid-template-columns: 1.1fr 1.2fr auto;
   padding: 8px 10px;
 }
 
@@ -923,26 +926,9 @@ html:has(.medios-pago[open]) {
   background: color-mix(in srgb, var(--color-texto) 6%, transparent);
 }
 
-.medios-pago__total {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.medios-pago__costo,
 .medios-pago__nota {
   color: var(--color-texto-suave);
   font-size: 0.8rem;
-}
-
-@media (max-width: 600px) {
-  .medios-pago__cuotas li {
-    grid-template-columns: 1fr auto;
-  }
-
-  .medios-pago__costo {
-    grid-row: 2;
-    grid-column: 1 / -1;
-  }
 }
 
 /* ----- Costo de envío, en el producto ----- */
