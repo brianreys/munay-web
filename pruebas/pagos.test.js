@@ -6,7 +6,7 @@
 
 import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { armarEnvio, armarOrden, atender, codigoPostalCorto, htmlEmail, leerOpciones, opcionesAndreani, paqueteDe, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
+import { armarEnvio, armarOrden, atender, codigoPostalCorto, htmlEmail, leerCuotas, leerOpciones, opcionesAndreani, paqueteDe, textoAviso, validarCompra } from '../supabase/functions/pagos/index.ts';
 
 const WEB = 'https://munaypiezas.com.ar';
 const ENV = {
@@ -138,6 +138,64 @@ describe('crear', () => {
   it('el total de la orden es la suma de los ítems, con el envío', () => {
     const o = armarOrden({ ...pedidoBase(), envio: 300, total: 2800 }, WEB);
     expect(o.items.reduce((s, i) => s + Number(i.unit_price) * i.quantity, 0).toFixed(2)).toBe(o.total_amount);
+  });
+});
+
+describe('transferencia y efectivo', () => {
+  const CON_EMAIL = { ...ENV, RESEND_API_KEY: 'r', EMAIL_REMITENTE: 'Munay <a@b.test>', EMAIL_AVISOS: 'munay@example.com' };
+  const comprar = (medio, datos = {}, env = CON_EMAIL) =>
+    enviar('crear', { items: [{ variante: VARIANTE, cantidad: 1 }], medio, datos: { ...DATOS, entrega: 'retiro', ...datos } }, WEB, env);
+
+  it('crea el pedido a cobrar sin pasar por Mercado Pago y avisa a las dos partes', async () => {
+    Object.assign(pedido, { estado: 'a_cobrar', medio_pago: 'Transferencia', entrega: 'retiro', mp_orden: null });
+    const r = await comprar('transferencia');
+    expect(await r.json()).toEqual({ codigo: CODIGO, numero: 1001 });
+    expect(llamo('crear_pedido_a_cobrar')[0].cuerpo).toMatchObject({ p_medio: 'Transferencia', p_datos: { entrega: 'retiro' } });
+    expect(llamo('mercadopago')).toHaveLength(0);
+    const [clienta, munay] = llamo('resend').map((l) => l.cuerpo);
+    expect(clienta.html).toMatch(/Munay\.piezas/);
+    expect(munay.subject).toMatch(/a cobrar #1001 .*Transferencia/);
+  });
+
+  it('el efectivo es solo para retirar en Tandil', async () => {
+    expect((await comprar('efectivo', { entrega: 'tandil' })).status).toBe(400);
+    expect((await comprar('efectivo', CON_ENVIO)).status).toBe(400);
+    expect((await comprar('cheque')).status).toBe(400);
+    expect(llamo('crear_pedido')).toHaveLength(0);
+    expect((await comprar('efectivo')).status).toBe(200);
+  });
+
+  it('lo cobrado desde el panel no manda solo el email de Mercado Pago', async () => {
+    Object.assign(pedido, { estado: 'pagado', medio_pago: 'Efectivo', mp_orden: null, pagado_en: new Date().toISOString() });
+    const datos = await (await enviar('estado', { codigo: CODIGO }, WEB, CON_EMAIL)).json();
+    expect(datos.medioPago).toBe('Efectivo');
+    expect(llamo('resend')).toHaveLength(0);
+  });
+});
+
+describe('cuotas', () => {
+  const COSTOS = [{ payer_costs: [
+    { installments: 3, installment_amount: 6200, total_amount: 18600, labels: ['CFT_120,50%|TEA_90,10%'] },
+    { installments: 1, installment_amount: 16000, total_amount: 16000, labels: ['CFT_0,00%|TEA_0,00%'] },
+    { installments: 12, installment_amount: 2500, total_amount: 30000, labels: [] },
+  ] }];
+
+  it('ordena las cuotas, lee el CFT y respeta el máximo', () => {
+    expect(leerCuotas(COSTOS, 6)).toEqual([
+      { cuotas: 1, valor: 16000, total: 16000, cft: '0,00%', tea: '0,00%' },
+      { cuotas: 3, valor: 6200, total: 18600, cft: '120,50%', tea: '90,10%' },
+    ]);
+    expect(leerCuotas({ message: 'error' })).toEqual([]);
+  });
+
+  it('pregunta una vez por importe, y si falla no muestra nada', async () => {
+    orden.error = true;
+    expect(await (await enviar('cuotas', { monto: 16000 })).json()).toEqual({ cuotas: [] });
+    orden = COSTOS;
+    expect((await (await enviar('cuotas', { monto: 16000 })).json()).cuotas).toHaveLength(3);
+    await enviar('cuotas', { monto: 16000 });
+    expect(llamo('installments')).toHaveLength(2);
+    expect((await enviar('cuotas', { monto: 'x' })).status).toBe(400);
   });
 });
 

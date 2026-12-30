@@ -7,8 +7,8 @@ Detalle técnico de la compra online. **El recorrido completo, qué está probad
 
 | Tema | Decisión | Estado |
 |---|---|---|
-| **Envíos en Tandil (CP 7000)** | **Gratis, siempre.** No se consulta a ningún correo. | Decidido |
-| Medio de cobro | Mercado Pago Checkout Pro | Decidido |
+| **Tandil (CP 7000)** | **Solo punto de retiro, gratis.** No se consulta a ningún correo. | Decidido |
+| Medio de cobro | Mercado Pago Checkout Pro, transferencia, o efectivo con retiro en Tandil | Decidido |
 | Info de compra | Se publica junto con la compra online, sin "Cuidados de la pieza" | Decidido |
 | Agregador de envíos | Zipnova: cotiza con precios reales en el proyecto de pruebas | Integrado para cotizar |
 | Correos que se ofrecen | Solo Correo Argentino, con precios reales de Zipnova. Andreani apagado | Decidido |

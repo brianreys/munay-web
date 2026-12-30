@@ -15,6 +15,7 @@ import {
 } from '../../datos/almacen-demo.js';
 import { normalizarColores } from '../../js/servicios/apariencia.js';
 import { SOBRE_PREDETERMINADO } from '../../js/servicios/sobre-munay.js';
+import { normalizarEstiloSecciones } from '../../js/servicios/secciones.js';
 import { APARTADOS_INFO_COMPRA, INFO_COMPRA_PREDETERMINADA } from '../../js/servicios/info-compra.js';
 import { CLAVE_DEMO } from '../../js/servicios/pagos.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
@@ -362,7 +363,11 @@ export async function listarSecciones() {
   return structuredClone(datos.secciones ?? []);
 }
 
-export async function guardarSecciones(secciones) {
+export async function obtenerEstiloSecciones() {
+  return normalizarEstiloSecciones(datos.estiloSecciones);
+}
+
+export async function guardarSecciones(secciones, estilo) {
   const lista = await Promise.all(
     secciones.map(async ({ archivo, ...s }) => ({
       ...s,
@@ -370,7 +375,7 @@ export async function guardarSecciones(secciones) {
       url: archivo ? await blobADataUrl(archivo) : s.url,
     })),
   );
-  persistir(conHistorial({ ...datos, secciones: lista }, [entrada('ajustes', 'cambio', 'Secciones')]));
+  persistir(conHistorial({ ...datos, secciones: lista, estiloSecciones: normalizarEstiloSecciones(estilo) }, [entrada('ajustes', 'cambio', 'Secciones')]));
 }
 
 export async function obtenerInfoCompra() {
@@ -683,7 +688,7 @@ export async function listarPedidos() {
   return Object.entries(leerPedidos())
     .filter(([, p]) => p.cliente) // los de versiones anteriores no tienen los datos
     .map(([id, p]) => ({
-      motivo: '', avisos: [], guia: null, domicilio: null, ...p, id, codigo: id, porZipnova: p.entrega === 'envio',
+      motivo: '', avisos: [], guia: null, domicilio: null, medioPago: 'Mercado Pago', ...p, porMercadoPago: !p.aCobrar, id, codigo: id, porZipnova: p.entrega === 'envio',
       ...Object.fromEntries(['nombre', 'email', 'telefono', 'documento', 'direccion', 'localidad', 'provincia', 'codigoPostal', 'nota'].map((n) => [n, p.cliente[n] ?? ''])),
     }))
     .sort((a, b) => (a.creadoEn < b.creadoEn ? 1 : -1));
@@ -691,6 +696,14 @@ export async function listarPedidos() {
 
 export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   cambiarPedido(id, { estado, ...(seguimiento === null || seguimiento === undefined ? {} : { seguimiento }) });
+}
+
+export async function cobrarPedido(id, medio, entregado = false) {
+  cambiarPedido(id, { estado: entregado ? 'entregado' : 'pagado', medioPago: medio, pagado: true, pagadoEn: new Date().toISOString(), motivo: '' });
+}
+
+export async function cancelarPedido(id) {
+  cambiarPedido(id, { estado: 'cancelado', motivo: 'Se canceló sin cobrarlo: la venta quedó anulada y las piezas volvieron al stock.' });
 }
 
 /** En el modo demo los pedidos no están unidos a las ventas ni al stock: solo cambia el pedido. */

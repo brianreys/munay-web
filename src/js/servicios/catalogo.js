@@ -172,7 +172,7 @@ function leerCopia() {
 
 const porOrden = (a, b) => a.orden - b.orden;
 
-function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, sobre, infoCompra, ordenManual, enlacesAnteriores }) {
+function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, estiloSecciones, sobre, infoCompra, ordenManual, enlacesAnteriores }) {
   const categoriasOrdenadas = [...categorias].sort(porOrden);
   const categoriasPorId = new Map(categoriasOrdenadas.map((c) => [c.id, c]));
 
@@ -193,6 +193,7 @@ function prepararCatalogo({ categorias, productos, portada, ajustes, secciones, 
     portada: diapositivasActivas(portada),
     ajustes: normalizarColores(ajustes),
     secciones: (secciones ?? []).filter((s) => s.activa !== false),
+    estiloSecciones: estiloSecciones ?? null, // null = el predeterminado
     sobre: sobre ?? { ...SOBRE_PREDETERMINADO, url: null },
     infoCompra: infoCompra ?? { ...INFO_COMPRA_PREDETERMINADA },
     ordenDestacados: ordenManual?.destacados ?? [],

@@ -2,7 +2,9 @@
  * MUNAY · Función `pagos` (Supabase Edge Function).
  *
  *   POST …/pagos/cotizar costo y plazo del envío según el código postal
- *   POST …/pagos/crear   la web inicia una compra → { codigo, url } para pagar
+ *   POST …/pagos/cuotas  cuánto sale cada cuota de un importe, según Mercado Pago
+ *   POST …/pagos/crear   la web inicia una compra → { codigo, url } para pagar. Con
+ *                        transferencia o efectivo no hay url: el pedido queda "a_cobrar"
  *   POST …/pagos/estado  la web consulta un pedido por su código privado
  *   POST …/pagos/arrepentimiento  botón de arrepentimiento: registra el pedido de cancelación
  *   POST …/pagos/aviso   Mercado Pago avisa que algo cambió (webhook)
@@ -69,6 +71,7 @@ export async function atender(pedido: Request, env: Entorno): Promise<Response> 
     const cuerpo = await pedido.json().catch(() => null);
     if (!cuerpo || typeof cuerpo !== 'object') throw new ErrorVisible('No llegaron los datos del pedido.');
     if (accion === 'cotizar') return responder(await cotizar(cuerpo, env));
+    if (accion === 'cuotas') return responder(await cuotas(cuerpo, env));
     if (accion === 'crear') return responder(await crear(cuerpo, origen, pedido, env));
     if (accion === 'estado') return responder(await estado(cuerpo, env));
     if (accion === 'arrepentimiento') return responder(await arrepentimiento(cuerpo, env));
@@ -138,8 +141,16 @@ export function validarCompra(cuerpo: any) {
     domicilio = { calle, numero, piso: texto(c.piso, 40) };
     datos.direccion = [`${calle} ${numero}`, domicilio.piso].filter(Boolean).join(', ');
   }
-  return { items, datos, domicilio };
+  const medio = MEDIOS[cuerpo.medio ?? 'mercadopago'];
+  if (!medio) throw new ErrorVisible('Elegí cómo querés pagar.');
+  if (medio === 'Efectivo' && datos.entrega !== 'retiro') throw new ErrorVisible('El pago en efectivo es solo para retirar en Tandil.');
+  return { items, datos, domicilio, medio };
 }
+
+/** Lo que manda la web → como figura en Ventas. */
+const MEDIOS: Record<string, string> = { mercadopago: 'Mercado Pago', transferencia: 'Transferencia', efectivo: 'Efectivo' };
+/** El mismo que el de la web (src/config.js). */
+const ALIAS = 'Munay.piezas';
 
 function validarNombre(nombre: string) {
   if (!/\S{2,}\s+\S{2,}/.test(nombre)) throw new ErrorVisible('Escribí tu nombre y apellido.');
@@ -207,7 +218,7 @@ export function armarOrden(ped: any, web: string, cuotas?: string) {
 }
 
 async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
-  const { items, datos, domicilio } = validarCompra(cuerpo);
+  const { items, datos, domicilio, medio } = validarCompra(cuerpo);
 
   // El costo del envío se vuelve a cotizar acá: el que manda la web solo se usa para comparar
   let envio = 0;
@@ -239,7 +250,15 @@ async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
 
   const ip = (pedido.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
   const huella = ip ? (await hmac(env.SUPABASE_SERVICE_ROLE_KEY ?? '', ip)).slice(0, 32) : '';
-  const ped = await rpc('crear_pedido', { p_items: items, p_datos: { ...datos, envio, envioOpcion: envioOpcion && { ...envioOpcion, domicilio } }, p_origen: huella, p_minutos: MINUTOS_DE_RESERVA }, env);
+  const pedidoNuevo = { p_items: items, p_datos: { ...datos, envio, envioOpcion: envioOpcion && { ...envioOpcion, domicilio } }, p_origen: huella };
+
+  // Transferencia o efectivo: las piezas quedan apartadas y se cobra desde el panel
+  if (medio !== 'Mercado Pago') {
+    const aCobrar = await rpc('crear_pedido_a_cobrar', { ...pedidoNuevo, p_medio: medio }, env);
+    await avisarCompra(aCobrar, env);
+    return { codigo: aCobrar.codigo, numero: aCobrar.numero };
+  }
+  const ped = await rpc('crear_pedido', { ...pedidoNuevo, p_minutos: MINUTOS_DE_RESERVA }, env);
 
   try {
     const orden = await mp('', env, { method: 'POST', body: JSON.stringify(armarOrden(ped, web, env.MP_CUOTAS)) }, ped.codigo);
@@ -249,6 +268,44 @@ async function crear(cuerpo: any, web: string, pedido: Request, env: Entorno) {
   } catch (error) {
     await rpc('liberar_pedido', { p_pedido: ped.id, p_estado: 'cancelado', p_motivo: 'No se pudo iniciar el pago.' }, env);
     throw error;
+  }
+}
+
+/* ----- Cuotas -------------------------------------------------------------------- */
+
+export type Cuota = { cuotas: number; valor: number; total: number; cft: string; tea: string };
+const cuotasGuardadas = new Map<number, { hasta: number; lista: Cuota[] }>();
+
+/** De la respuesta de Mercado Pago a lo que se muestra. El CFT y la TEA vienen juntos en una etiqueta. */
+export function leerCuotas(respuesta: any, maximo = 0): Cuota[] {
+  const planes = (Array.isArray(respuesta) ? respuesta : []).map((r: any) => r?.payer_costs ?? []);
+  const plan = planes.sort((a, b) => b.length - a.length)[0] ?? [];
+  return plan.map((c: any) => {
+    const [, cft = '', tea = ''] = /CFT_([\d.,]+%)\|TEA_([\d.,]+%)/.exec((c.labels ?? []).join(' ')) ?? [];
+    return { cuotas: Number(c.installments), valor: Number(c.installment_amount), total: Number(c.total_amount), cft, tea };
+  }).filter((c: Cuota) => c.cuotas > 0 && c.valor > 0 && c.total > 0 && (!maximo || c.cuotas <= maximo))
+    .sort((a: Cuota, b: Cuota) => a.cuotas - b.cuotas);
+}
+
+/** Las cuotas de una Visa de crédito. Si Mercado Pago no responde, la lista queda vacía y la web no las muestra. */
+async function cuotas(cuerpo: any, env: Entorno): Promise<{ cuotas: Cuota[] }> {
+  const monto = Math.round(Number(cuerpo.monto) * 100) / 100;
+  if (!(monto >= 1 && monto <= 10_000_000)) throw new ErrorVisible('Ese importe no es válido.');
+  const guardada = cuotasGuardadas.get(monto);
+  if (guardada && guardada.hasta > Date.now()) return { cuotas: guardada.lista };
+  try {
+    const respuesta = await fetch(`https://api.mercadopago.com/v1/payment_methods/installments?amount=${monto}&payment_method_id=visa`, {
+      signal: AbortSignal.timeout(6_000),
+      headers: { Authorization: `Bearer ${env.MP_ACCESS_TOKEN}` },
+    });
+    if (!respuesta.ok) throw new Error(`Mercado Pago ${respuesta.status}: ${(await respuesta.text()).slice(0, 300)}`);
+    const lista = leerCuotas(await respuesta.json(), Number(env.MP_CUOTAS) || 0);
+    if (cuotasGuardadas.size > 500) cuotasGuardadas.clear();
+    if (lista.length) cuotasGuardadas.set(monto, { hasta: Date.now() + 6 * 3600_000, lista });
+    return { cuotas: lista };
+  } catch (error) {
+    console.error('cuotas:', error);
+    return { cuotas: [] };
   }
 }
 
@@ -508,7 +565,7 @@ async function editar(cuerpo: any, pedido: Request, env: Entorno) {
   await exigirAdmin(pedido, env);
   const ped = await rpc('pedido_completo', { p_codigo: cuerpo.codigo }, env);
   if (!ped) throw new ErrorVisible('No encontramos ese pedido.', 404);
-  if (!['revisar', 'pagado', 'preparado', 'enviado'].includes(ped.estado)) throw new ErrorVisible('Los datos de este pedido ya no se pueden cambiar.', 409);
+  if (!['revisar', 'a_cobrar', 'pagado', 'preparado', 'enviado'].includes(ped.estado)) throw new ErrorVisible('Los datos de este pedido ya no se pueden cambiar.', 409);
 
   const d = cuerpo.datos ?? {};
   const cambios: Record<string, any> = {
@@ -666,8 +723,12 @@ async function estado(cuerpo: any, env: Entorno) {
     }
   }
 
-  // Si el email de la compra no salió con el aviso de Mercado Pago, se intenta de nuevo
-  if (ped.estado === 'pagado' && Date.now() - Date.parse(ped.pagado_en) < 24 * 3600_000) await avisarCompra(ped, env);
+  // Si el email de la compra no salió en su momento, se intenta de nuevo. Lo cobrado desde el
+  // panel (sin orden de Mercado Pago) se avisa desde ahí
+  const reciente = (fecha: string) => Date.now() - Date.parse(fecha) < 24 * 3600_000;
+  if ((ped.estado === 'pagado' && ped.mp_orden && reciente(ped.pagado_en)) || (ped.estado === 'a_cobrar' && reciente(ped.creado_en))) {
+    await avisarCompra(ped, env);
+  }
 
   // Sin dirección, teléfono ni email: el link puede terminar compartido
   return {
@@ -675,6 +736,7 @@ async function estado(cuerpo: any, env: Entorno) {
     estado: ped.estado,
     ...(ped.estado === 'pendiente' ? { pago, pagar } : {}),
     pagado: Boolean(ped.pagado_en),
+    medioPago: ped.medio_pago ?? 'Mercado Pago',
     entrega: ped.entrega,
     envio: Number(ped.envio),
     envioNombre: nombreEnvio(ped),
@@ -740,6 +802,16 @@ const sucursalDe = (ped: any) => (esSucursal(ped.envio_opcion?.id) ? ped.envio_o
 export function textoAviso(ped: any): { asunto: string; titulo: string; texto: string } | null {
   const n = `Pedido #${ped.numero}`;
   const sucursal = sucursalDe(ped);
+  if (ped.estado === 'a_cobrar') {
+    const pago = ped.medio_pago === 'Efectivo'
+      ? `Pagás ${pesos(ped.total)} en efectivo al retirarlo.`
+      : `Para confirmarlo, transferí ${pesos(ped.total)} al alias ${ALIAS} y mandanos el comprobante por WhatsApp con tu número de pedido.`;
+    const entrega: Record<string, string> = {
+      retiro: ' Te escribimos para coordinar la entrega en Tandil.',
+      coordinar: ' El costo del envío no está incluido: te escribimos para coordinarlo.',
+    };
+    return { asunto: `Recibimos tu pedido · ${n}`, titulo: '¡Gracias por tu pedido!', texto: `Te guardamos las piezas. ${pago}${entrega[ped.entrega] ?? ''}` };
+  }
   if (ped.estado === 'pagado') {
     const sigue: Record<string, string> = {
       retiro: 'Estamos preparando tu pedido. Te contactaremos para coordinar el retiro en un plazo máximo de un día hábil.',
@@ -839,9 +911,9 @@ function mandarAClienta(ped: any, env: Entorno) {
   }), env.EMAIL_AVISOS, env);
 }
 
-/** Pedido recién cobrado: confirmación a la clienta y aviso a Munay. Si un email falla, el pedido sigue igual. */
+/** Pedido recién cobrado (o a cobrar): confirmación a la clienta y aviso a Munay. Si un email falla, el pedido sigue igual. */
 async function avisarCompra(ped: any, env: Entorno, tipoRevisar = 'munay-revisar') {
-  if (!emailsListos(env) || !['pagado', 'revisar', 'devuelto'].includes(ped?.estado)) return;
+  if (!emailsListos(env) || !['pagado', 'a_cobrar', 'revisar', 'devuelto'].includes(ped?.estado)) return;
   const intentar = async (tipo: string, mandar: () => Promise<void>) => {
     try {
       await unaSolaVez(ped, tipo, env, mandar);
@@ -851,15 +923,18 @@ async function avisarCompra(ped: any, env: Entorno, tipoRevisar = 'munay-revisar
   };
   const [tipo, asunto, titulo] = ped.estado === 'revisar' ? [tipoRevisar, `⚠ Revisar el pedido #${ped.numero}`, 'Hay un pedido para revisar']
     : ped.estado === 'devuelto' ? ['munay-devuelto', `Devolución · Pedido #${ped.numero}`, 'Se devolvió un pago']
-      : ['munay', `Nueva venta · Pedido #${ped.numero} · ${pesos(ped.total)}`, 'Nueva venta online'];
+      : ped.estado === 'a_cobrar' ? ['munay-a-cobrar', `Pedido a cobrar #${ped.numero} · ${pesos(ped.total)} · ${ped.medio_pago}`, 'Nuevo pedido a cobrar']
+        : ['munay', `Nueva venta · Pedido #${ped.numero} · ${pesos(ped.total)}`, 'Nueva venta online'];
   await Promise.all([
-    ped.estado === 'pagado' ? intentar('pagado', () => mandarAClienta(ped, env)) : null,
+    ['pagado', 'a_cobrar'].includes(ped.estado) ? intentar(ped.estado, () => mandarAClienta(ped, env)) : null,
     env.EMAIL_AVISOS ? intentar(tipo, () => mandarEmail(
       env.EMAIL_AVISOS!,
       asunto,
       htmlEmail(ped, {
         titulo,
-        texto: ped.estado !== 'pagado' ? ped.motivo : 'El pago ya está acreditado en Mercado Pago.',
+        texto: ped.estado === 'pagado' ? 'El pago ya está acreditado en Mercado Pago.'
+          : ped.estado === 'a_cobrar' ? `Eligió pagar con ${ped.medio_pago.toLowerCase()}. Las piezas ya están apartadas. Cuando recibas la plata, tocá «Cobrar» en el pedido.`
+            : ped.motivo,
         extra: `<p style="margin:0 0 20px;font-size:14px">${[['Cliente', ped.nombre], ['Email', ped.email], ['Teléfono', ped.telefono], ['DNI', ped.documento], ['Aclaraciones', ped.nota]]
           .filter(([, v]) => v).map(([k, v]) => `<strong>${k}:</strong> ${escapar(v)}`).join('<br>')}</p>`,
         boton: 'Abrir en el panel', link: `${direccionWeb(env)}/admin.html#/pedidos`,
@@ -874,7 +949,7 @@ async function avisarCompra(ped: any, env: Entorno, tipoRevisar = 'munay-revisar
 async function arrepentimiento(cuerpo: any, env: Entorno) {
   const email = texto(cuerpo.email, 128).toLowerCase();
   const [encontrado] = Number.isSafeInteger(cuerpo.numero) && email
-    ? (await base(`pedidos?numero=eq.${cuerpo.numero}&email=eq.${encodeURIComponent(email)}&pagado_en=not.is.null&select=codigo`, env)) ?? [] : [];
+    ? (await base(`pedidos?numero=eq.${cuerpo.numero}&email=eq.${encodeURIComponent(email)}&or=(pagado_en.not.is.null,estado.eq.a_cobrar)&select=codigo`, env)) ?? [] : [];
   if (!encontrado) throw new ErrorVisible('No encontramos una compra con ese número y ese email. Revisalos o escribinos por WhatsApp.', 404);
   const ped = await rpc('pedido_completo', { p_codigo: encontrado.codigo }, env);
   const gestion = `ARR-${ped.numero}-${ped.codigo.slice(0, 6).toUpperCase()}`;

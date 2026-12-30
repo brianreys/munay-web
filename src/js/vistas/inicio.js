@@ -1,11 +1,10 @@
 /**
- * Página de inicio: carrusel, franja de envíos, productos, secciones inferiores,
+ * Página de inicio: carrusel, productos destacados, secciones inferiores,
  * "Sobre Munay" (se edita en el panel) y contacto.
  */
 
 import { SITIO } from '../../config.js';
 import { crearCarrusel } from '../componentes/carrusel.js';
-import { filtrosHtml } from '../componentes/filtros.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { seccionesHtml } from '../componentes/secciones.js';
@@ -41,27 +40,21 @@ export function vistaInicio({ contenedor, catalogo }) {
       <div class="carrusel" data-carrusel></div>
     </section>
 
-    <ul class="franja-envios" aria-label="Envíos">
-      <li>${ICONOS.camion}<span>Envíos a todo el país</span></li>
-      <li>${ICONOS.ubicacion}<span>Envíos gratis en Tandil</span></li>
-    </ul>
-
     <section class="seccion contenedor seccion--coleccion" aria-labelledby="titulo-piezas">
       <header class="seccion__encabezado">
         <h2 id="titulo-piezas" class="sobretitulo sobretitulo--grande">Productos destacados</h2>
       </header>
-      ${filtrosHtml(catalogo)}
       ${grillaHtml(tarjetasDeProductos(productos))}
       ${hayMas ? '<p class="seccion__accion"><a class="boton boton--contorno" href="#/productos">Ver más</a></p>' : ''}
     </section>
 
-    ${seccionesHtml(catalogo.secciones)}
+    ${seccionesHtml(catalogo.secciones, catalogo.estiloSecciones)}
 
     ${catalogo.sobre?.activa === false ? '' : sobreMunayHtml(catalogo.sobre)}
 
     <section id="contacto" class="contacto contenedor" aria-labelledby="titulo-contacto">
-      <h2 id="titulo-contacto" class="seccion__titulo">¿Te gustó alguna pieza?</h2>
-      <p>Escribinos y te ayudamos con tu pedido.</p>
+      <h2 id="titulo-contacto" class="seccion__titulo">¿Tenés alguna duda?</h2>
+      <p>¡Escribime para ayudarte a elegir!</p>
       <div class="contacto__botones">
         <a class="boton" href="${enlaceWhatsapp('¡Hola! Quería hacer una consulta.')}" target="_blank" rel="noopener">
           ${ICONOS.whatsapp}<span>WhatsApp</span>

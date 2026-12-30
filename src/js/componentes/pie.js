@@ -1,5 +1,5 @@
 /**
- * Pie de página: marca, navegación y contacto.
+ * Pie de página: marca, navegación, medios de pago, contacto y formas de envío.
  */
 
 import { SITIO } from '../../config.js';
@@ -31,6 +31,15 @@ export function renderPie(elemento, { conSobre = true } = {}) {
       </nav>
 
       <div>
+        <h2 class="pie__titulo">Medios de pago</h2>
+        <ul class="pie__lista">
+          <li class="pie__contacto">${ICONOS.mercadoPago}<span>Mercado Pago</span></li>
+          <li class="pie__contacto">${ICONOS.transferencia}<span>Transferencia</span></li>
+          <li class="pie__contacto">${ICONOS.billete}<span>Efectivo en Tandil</span></li>
+        </ul>
+      </div>
+
+      <div>
         <h2 class="pie__titulo">Contacto</h2>
         <ul class="pie__lista">
           <li>
@@ -43,6 +52,19 @@ export function renderPie(elemento, { conSobre = true } = {}) {
               ${ICONOS.whatsapp}<span>${SITIO.whatsapp.visible}</span>
             </a>
           </li>
+          <li>
+            <a href="mailto:${SITIO.titular.email}" class="pie__contacto">
+              ${ICONOS.email}<span>${SITIO.titular.email}</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div>
+        <h2 class="pie__titulo">Formas de envío</h2>
+        <ul class="pie__lista">
+          <li><img class="pie__correo" src="${import.meta.env.BASE_URL}logos/correo-argentino.svg" alt="Correo Argentino" width="122" height="48" loading="lazy" /></li>
+          <li class="pie__contacto">${ICONOS.ubicacion}<span>Retiros en Tandil</span></li>
         </ul>
       </div>
     </div>

@@ -72,6 +72,25 @@ export async function cotizarEnvio(piezas, destino) {
   return opciones;
 }
 
+const cuotasPedidas = new Map();
+/**
+ * Cuánto sale cada cuota de un importe, según Mercado Pago. Lista vacía = no se pudo saber.
+ * @returns {Promise<Array<{ cuotas: number, valor: number, total: number, cft: string, tea: string }>>}
+ */
+export function cotizarCuotas(monto) {
+  if (PAGOS_SIMULADOS) {
+    return Promise.resolve([[1, 1, '0,00%', '0,00%'], [3, 1.2, '150,00%', '110,00%'], [6, 1.4, '160,00%', '115,00%'], [12, 1.9, '170,00%', '120,00%']]
+      .map(([cuotas, recargo, cft, tea]) => ({ cuotas, valor: Math.round((monto * recargo) / cuotas), total: Math.round(monto * recargo), cft, tea, ejemplo: true })));
+  }
+  if (!cuotasPedidas.has(monto)) {
+    cuotasPedidas.set(monto, llamar('cuotas', { monto }).then((r) => r.cuotas ?? []).catch(() => {
+      cuotasPedidas.delete(monto);
+      return [];
+    }));
+  }
+  return cuotasPedidas.get(monto);
+}
+
 const itemsDe = (piezas) => piezas.map((p) => ({ variante: p.variante.id, cantidad: p.cantidad }));
 
 /**
@@ -79,17 +98,20 @@ const itemsDe = (piezas) => piezas.map((p) => ({ variante: p.variante.id, cantid
  * @param {Array<{ producto, variante, cantidad }>} piezas
  * @param {Object} datos  lo que se completó en el formulario
  * @param {Object|null} envio  opción elegida de `cotizarEnvio` (el servidor la vuelve a calcular)
- * @returns {Promise<string>} dirección a la que hay que ir para pagar
+ * @param {'mercadopago'|'transferencia'|'efectivo'} medio
+ * @returns {Promise<string>} a dónde ir: Mercado Pago o, con otro medio, la página del pedido
  */
-export async function iniciarPago(piezas, datos, envio = null) {
-  if (PAGOS_SIMULADOS) return iniciarPagoDemo(piezas, datos, envio);
+export async function iniciarPago(piezas, datos, envio = null, medio = 'mercadopago') {
+  if (PAGOS_SIMULADOS) return iniciarPagoDemo(piezas, datos, envio, medio);
   const { codigo, url } = await llamar('crear', {
     items: itemsDe(piezas),
     datos,
+    medio,
     envio: envio && { id: envio.id, precio: envio.precio },
     anterior: pedidoPendiente.leer(),
   });
   pedidoPendiente.guardar(codigo);
+  if (!url) return `#/pedido/${codigo}`;
   try { localStorage.setItem(CLAVE_LINK, JSON.stringify({ codigo, url })); } catch { /* sin almacenamiento */ }
   return url;
 }
@@ -121,7 +143,7 @@ export async function consultarPedido(codigo) {
 export async function pedirArrepentimiento(numero, email) {
   if (!PAGOS_SIMULADOS) return llamar('arrepentimiento', { numero, email });
   const pedidos = pedidosDemo();
-  const [codigo, pedido] = Object.entries(pedidos).find(([, p]) => p.numero === numero && p.pagado && p.cliente?.email.toLowerCase() === email.toLowerCase()) ?? [];
+  const [codigo, pedido] = Object.entries(pedidos).find(([, p]) => p.numero === numero && (p.pagado || p.estado === 'a_cobrar') && p.cliente?.email.toLowerCase() === email.toLowerCase()) ?? [];
   if (!pedido) throw new Error('No encontramos una compra con ese número y ese email.');
   pedidos[codigo] = { ...pedido, avisos: [...new Set([...(pedido.avisos ?? []), 'arrepentimiento'])] };
   localStorage.setItem(CLAVE_DEMO, JSON.stringify(pedidos));
@@ -156,7 +178,6 @@ function pedidosDemo() {
  * Olavarría el 28/12/2026. CP 9410 = no se pudo calcular.
  */
 function cotizarDemo({ codigoPostal }) {
-  if (codigoPostal === '7000') return [{ id: 'tandil', tipo: 'domicilio', nombre: 'Envío en Tandil', detalle: 'Gratis', precio: 0, llega: null }];
   if (codigoPostal === '9410') return [];
   const llega = (dias) => new Date(Date.now() + dias * 86400_000).toISOString();
   return [
@@ -165,7 +186,8 @@ function cotizarDemo({ codigoPostal }) {
   ];
 }
 
-function iniciarPagoDemo(piezas, datos, envio) {
+function iniciarPagoDemo(piezas, datos, envio, medio) {
+  const aCobrar = medio !== 'mercadopago';
   const pedidos = pedidosDemo();
   const codigo = `demo-${Date.now()}`;
   const sucursal = envio?.tipo === 'sucursal' ? envio.detalle.split(' · ').slice(1).join(' · ') : '';
@@ -176,10 +198,12 @@ function iniciarPagoDemo(piezas, datos, envio) {
     seguimiento: '',
     sucursal,
     numero: 1001 + Object.keys(pedidos).length,
-    estado: 'pendiente',
-    pago: 'sin_pagar',
+    estado: aCobrar ? 'a_cobrar' : 'pendiente',
+    aCobrar,
+    medioPago: { transferencia: 'Transferencia', efectivo: 'Efectivo' }[medio] ?? 'Mercado Pago',
+    pago: aCobrar ? '' : 'sin_pagar',
     pagado: false,
-    entrega: envio?.id === 'tandil' ? 'tandil' : datos.entrega === 'envio' && !envio ? 'coordinar' : datos.entrega,
+    entrega: datos.entrega === 'envio' && !envio ? 'coordinar' : datos.entrega,
     envio: envio?.precio ?? 0,
     envioNombre: envio?.precio ? `${envio.nombre} (${envio.detalle.split(' · ')[0]})` : '',
     total: (envio?.precio ?? 0) + piezas.reduce((suma, p) => suma + p.variante.precio * p.cantidad, 0),
@@ -191,6 +215,7 @@ function iniciarPagoDemo(piezas, datos, envio) {
     })),
   };
   localStorage.setItem(CLAVE_DEMO, JSON.stringify(pedidos));
+  if (aCobrar) pedidoPendiente.guardar(codigo);
   return `#/pedido/${codigo}`;
 }
 

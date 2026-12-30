@@ -22,6 +22,9 @@ export const SITIO = {
     visible: '+54 9 2266 52-5892',
   },
 
+  /** Alias para las transferencias. Está también en la función `pagos` (emails): cambiarlo en los dos. */
+  alias: 'Munay.piezas',
+
   /**
    * Quién vende: la ley pide mostrarlo antes de la compra (página "Términos de
    * compra"). Completar antes de encender la compra online.

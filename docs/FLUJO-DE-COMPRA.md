@@ -41,8 +41,10 @@ Sin cuenta ni contraseña. Si se recarga la página, lo escrito sigue ahí.
 |---|---|---|
 | Envío por correo, a domicilio | Lo cotiza Zipnova | DNI, localidad, calle y número |
 | Envío por correo, a una sucursal | Lo cotiza Zipnova | DNI, localidad y sucursal |
-| Envío en Tandil | Gratis, se coordina por email | Calle y número |
-| Retiro en Tandil | Gratis, se coordina por email | Nada |
+| Punto de retiro en Tandil | Gratis, se coordina después de la compra | Nada |
+
+El código postal o la ciudad se puede cargar en cualquier producto (desplegable Envíos), y queda recordado para
+los demás y para la compra. El retiro en Tandil aparece siempre; con el 7000 es la única opción.
 
 Se busca por código postal o por ciudad. Si Zipnova no responde, se puede comprar igual: el pedido queda
 "a coordinar" y el envío no se cobra.
@@ -57,7 +59,7 @@ Se busca por código postal o por ciudad. Si Zipnova no responde, se puede compr
 ### 4. Pago
 
 1. El servidor lee los precios de la base, crea el pedido y **aparta las piezas**: 15 minutos para pagar, 20 de reserva.
-2. La persona paga en la página de Mercado Pago. No se ofrece efectivo, porque se acredita tarde.
+2. La persona paga en la página de Mercado Pago. Ahí no se ofrece efectivo (Rapipago y similares), porque se acredita tarde.
 3. Mercado Pago avisa al servidor, que le consulta la orden. **Solo eso confirma el pago**, no volver a la web.
 
 | Resultado | Qué pasa |
@@ -70,6 +72,18 @@ Se busca por código postal o por ciudad. Si Zipnova no responde, se puede compr
 | Devolución total, sin despachar | "Devuelto": la venta se anula y las piezas vuelven al stock, todo solo |
 | Devolución total, ya despachado o entregado | "Devuelto": la venta se anula sola. Las piezas vuelven al stock al tocar "La pieza volvió" |
 | Devolución parcial, reclamo o contracargo | "Para revisar": hay que corregir la venta y el stock a mano |
+
+**Transferencia o efectivo** (migración 16). El efectivo solo se habilita con el retiro en Tandil.
+
+1. El pedido queda **"A cobrar"**: las piezas salen del stock y **no se liberan solas**.
+2. La venta se carga en Ventas como "Cobro pendiente", y salen los emails a quien compró y a Munay.
+3. En Pedidos, **Cobrar** le pone el medio real a la venta. **Cancelar el pedido** la anula y devuelve las piezas.
+4. Si después hay que devolver el dinero, se cierra con "Devolví el pago".
+
+Cada persona puede tener hasta 3 pedidos sin pagar.
+
+**Cuotas:** el producto muestra las de una Visa, con el total y el CFT que informa Mercado Pago. Si no responde, no
+se muestra nada.
 
 ### 5. Ventas y stock
 
@@ -94,6 +108,7 @@ Lo que **no** hace:
 |---|---|
 | Para revisar | Leer el motivo y resolverlo. Si se devolvió todo el pago: "Devolví el pago: cerrar el pedido" |
 | Devuelto, con piezas por volver | Al recibirlas, tocar "La pieza volvió" |
+| A cobrar | Al recibir la plata, tocar "Cobrar". Si no se concreta, "Cancelar el pedido" |
 | Para preparar | Revisar los datos y armar el paquete |
 | Preparado | Despacharlo, o avisar que se puede retirar |
 | En camino | Nada: lo entrega el correo, o Munay en Tandil |
@@ -111,6 +126,7 @@ Lo que **no** hace:
 
 | Momento | A quien compró | A Munay | Cómo sale |
 |---|---|---|---|
+| Pedido por transferencia o en efectivo | Recibimos tu pedido, con cómo pagar | Pedido a cobrar | Solo |
 | Pago aprobado | Recibimos tu compra | Nueva venta, con los datos | Solo |
 | Pago con un problema, devolución parcial o reclamo | – | Revisar el pedido | Solo |
 | Devolución total | – | Devolución | Solo |

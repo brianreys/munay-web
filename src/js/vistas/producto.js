@@ -31,9 +31,9 @@ import { categoriaDeProducto, fotosDeVariante, productosSimilares } from '../ser
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto, urlCompleta } from '../utilidades/enlaces.js';
 import { formatearPrecio } from '../utilidades/formato.js';
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
-import { textoEnriquecidoHtml, textoPlano } from '../utilidades/texto-enriquecido.js';
-import { APARTADOS_INFO_COMPRA } from '../servicios/info-compra.js';
+import { textoEnriquecidoHtml } from '../utilidades/texto-enriquecido.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
+import { crearInfoCompra } from './producto-compra.js';
 
 /** @type {import('../router.js').Vista} */
 export function vistaProducto(contexto) {
@@ -104,12 +104,16 @@ export function vistaProducto(contexto) {
     return (PAGOS_ACTIVOS && unidadesEnConsulta(producto, variante)) || 1;
   }
 
+  const infoCompra = crearInfoCompra({ producto, textos: catalogo.infoCompra, signal });
+
   function pintar() {
     cantidad = Math.min(cantidad, maximoUnidades(variante));
     fotos = fotosDeVariante(producto, variante);
     fotoActual = 0;
     galeria.innerHTML = galeriaHtml(fotos);
-    info.innerHTML = infoHtml(producto, variante, cantidad) + infoCompraHtml(catalogo.infoCompra);
+    info.innerHTML = infoHtml(producto, variante, cantidad);
+    info.append(infoCompra.elemento); // es siempre el mismo: conserva lo abierto y el código postal
+    infoCompra.cambiarVariante(variante, info.querySelector('[data-cuotas]'));
     barra.innerHTML = barraProductoHtml(producto, variante, cantidad);
     requestAnimationFrame(vigilarBotones);
     const principal = fotoPrincipalVisible(galeria);
@@ -213,6 +217,10 @@ export function vistaProducto(contexto) {
       cantidad = Math.min(Math.max(cantidad + Number(paso.dataset.cantidadPaso), 1), maximoUnidades(variante));
       if (PAGOS_ACTIVOS && estaEnConsulta(producto, variante)) cambiarUnidades(producto, variante, cantidad);
       actualizarCantidad();
+      return;
+    }
+    if (evento.target.closest('[data-ver-cuotas]')) {
+      infoCompra.verCuotas();
       return;
     }
     const compartir = evento.target.closest('[data-compartir]');
@@ -541,6 +549,7 @@ function infoHtml(producto, variante, cantidad = 1) {
         ${ICONOS.compartir}<span>Compartir</span>
       </button>
     </div>
+    ${PAGOS_ACTIVOS ? '<div data-cuotas></div>' : ''}
     ${variante.enStock
       ? '' // Disponible se sobreentiende: solo se avisa cuando no hay stock
       : '<p class="detalle__stock detalle__stock--agotado"><span class="etiqueta etiqueta--en-linea">Sin stock</span></p>'}
@@ -564,20 +573,6 @@ function infoHtml(producto, variante, cantidad = 1) {
     <div class="detalle__descripcion texto-enriquecido">${parrafos}</div>
 
   `;
-}
-
-/** Desplegables de información de compra (los mismos en todos los productos). */
-function infoCompraHtml(info = {}) {
-  const apartados = APARTADOS_INFO_COMPRA.filter(({ clave }) => textoPlano(info[clave] ?? '').trim());
-  if (!apartados.length) return '';
-  return `
-    <div class="info-compra">
-      ${apartados.map(({ clave, titulo }) => `
-        <details class="info-compra__apartado">
-          <summary>${esc(titulo)}</summary>
-          <div class="info-compra__texto texto-enriquecido">${textoEnriquecidoHtml(info[clave])}</div>
-        </details>`).join('')}
-    </div>`;
 }
 
 /**

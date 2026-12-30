@@ -1,8 +1,8 @@
 /**
- * Información de compra: los desplegables "Envíos", "Medios de pago" y
- * "Cambios" que se ven en TODOS los productos, debajo de la descripción. Ruta: #/compra
+ * Información de compra: textos opcionales para los desplegables "Envíos" y
+ * "Medios de pago" que se ven en TODOS los productos, debajo de la descripción. Ruta: #/compra
  *
- * Un apartado vacío no se muestra en la web. Nada se guarda hasta tocar "Guardar".
+ * Nada se guarda hasta tocar "Guardar".
  */
 
 import { mostrarAviso } from '../componentes/avisos.js';
@@ -32,7 +32,7 @@ export async function vistaInfoCompra({ contenedor, repositorio }) {
       </div>
       <p class="panel__ayuda portada-ayuda">
         Se ve en <strong>todos los productos</strong>, debajo de la descripción, en desplegables que se abren al tocarlos.
-        Responde las dudas de siempre antes de que escriban. Un apartado vacío no aparece en la web.
+        El costo del envío, los medios de pago y las cuotas ya aparecen solos. Acá podés agregar un texto debajo, si hace falta.
       </p>
 
       <div class="editor__errores" role="alert" tabindex="-1" hidden data-errores></div>

@@ -3,6 +3,7 @@
  * código privado (sin contraseña). Ruta: #/pedido/<código>
  */
 
+import { SITIO } from '../../config.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { vaciarConsulta } from '../servicios/consulta.js';
 import { borrador, consultarPedido, linkParaPagar, PAGOS_ACTIVOS, PAGOS_SIMULADOS, pasosDe, pedidoPendiente, resolverPagoDemo } from '../servicios/pagos.js';
@@ -12,6 +13,7 @@ import { esc } from '../utilidades/html.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
 
 const TEXTOS = {
+  a_cobrar: ['¡Gracias por tu pedido!', 'Te guardamos las piezas. Te mandamos el detalle por email, con el link a esta página.'],
   pagado: ['¡Gracias por tu compra!', 'Recibimos tu pago. Te mandamos la confirmación por email, con el link a esta página.'],
   preparado: ['Tu pedido está preparado', ''],
   enviado: ['Tu pedido está en camino', ''],
@@ -20,6 +22,12 @@ const TEXTOS = {
   cancelado: ['El pago no se realizó', 'No quedó registrado ningún cobro. Podés volver a intentarlo con otro medio de pago.'],
   devuelto: ['Devolvimos tu pago', 'El dinero vuelve por el mismo medio con el que pagaste. Según el banco o la tarjeta, puede tardar unos días en verse.'],
   revisar: ['Estamos revisando tu pedido', 'Escribinos por WhatsApp y lo resolvemos.'],
+};
+/** Lo que cambia si no se pagó por Mercado Pago. */
+const TEXTOS_OTRO_MEDIO = {
+  pagado: ['¡Gracias por tu compra!', 'Recibimos tu pago.'],
+  cancelado: ['Cancelamos tu pedido', 'No quedó registrado ningún cobro.'],
+  devuelto: ['Devolvimos tu pago', 'Si tenés alguna duda, escribinos por WhatsApp.'],
 };
 /** Un pedido pendiente, según cómo viene el pago. Con `boton`, se puede (volver a) pagar. */
 const PENDIENTE = {
@@ -42,8 +50,23 @@ function situacion({ estado, pago }, regreso) {
 
 const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
 
+/** Cómo se paga un pedido en efectivo o por transferencia. */
+function comoPagar({ estado, medioPago, total }) {
+  if (estado !== 'a_cobrar') return '';
+  if (medioPago === 'Efectivo') return `<p>Pagás <strong>${formatearPrecio(total)}</strong> en efectivo al retirarlo.</p>`;
+  return `
+    <p>Transferí <strong>${formatearPrecio(total)}</strong> al alias:</p>
+    <p class="compra__alias"><strong>${esc(SITIO.alias)}</strong>
+      <button type="button" class="boton-enlace" data-copiar-alias>Copiar</button></p>
+    <p>Después mandanos el comprobante por WhatsApp y confirmamos tu pedido.</p>`;
+}
+
 /** Qué va a pasar ahora, según el estado y la entrega. */
 function queSigue({ estado, entrega, sucursal }) {
+  if (estado === 'a_cobrar') {
+    if (entrega === 'retiro') return 'Te escribimos para coordinar la entrega en Tandil.';
+    return entrega === 'coordinar' ? 'El envío no está incluido en el total: te escribimos para coordinarlo.' : '';
+  }
   if (estado === 'pagado') {
     if (entrega === 'retiro') return 'Estamos preparando tu pedido. Te contactaremos para coordinar el retiro en un plazo máximo de un día hábil.';
     if (entrega === 'tandil') return 'Estamos preparando tu pedido. Te contactaremos para coordinar el envío en un plazo máximo de un día hábil.';
@@ -86,7 +109,7 @@ export function vistaPedido(contexto) {
       return;
     }
     if (control.signal.aborted) return;
-    if (pedido.pagado && pedidoPendienteEs(codigo)) {
+    if ((pedido.pagado || pedido.estado === 'a_cobrar') && pedidoPendienteEs(codigo)) {
       pedidoPendiente.borrar();
       vaciarConsulta();
       borrador.borrar();
@@ -112,10 +135,13 @@ export function vistaPedido(contexto) {
 
   function pintar(pedido, pago) {
     const pendiente = PENDIENTE[pago];
-    const [titulo, texto] = pendiente ? [pendiente.titulo, pendiente.texto] : TEXTOS[pedido.estado] ?? TEXTOS.revisar;
+    const conMercadoPago = (pedido.medioPago ?? 'Mercado Pago') === 'Mercado Pago';
+    const pagar = comoPagar(pedido);
+    const [titulo, texto] = pendiente ? [pendiente.titulo, pendiente.texto] : (conMercadoPago ? null : TEXTOS_OTRO_MEDIO[pedido.estado]) ?? TEXTOS[pedido.estado] ?? TEXTOS.revisar;
     const linkPago = pendiente?.boton ? linkParaPagar(codigo, pedido.pagar) || '#/carrito' : '';
     const sinPagar = ['vencido', 'cancelado'].includes(pedido.estado);
-    const mensaje = `¡Hola! Escribo por mi pedido #${pedido.numero}.`;
+    const conComprobante = pagar && pedido.medioPago === 'Transferencia';
+    const mensaje = conComprobante ? `¡Hola! Te mando el comprobante de la transferencia de mi pedido #${pedido.numero}.` : `¡Hola! Escribo por mi pedido #${pedido.numero}.`;
     const pasos = pasosDe(pedido.entrega);
     const paso = pasos.findIndex((p) => p.estado === pedido.estado);
     const sigue = queSigue(pedido);
@@ -131,8 +157,9 @@ export function vistaPedido(contexto) {
           <ol class="compra__recorrido" aria-label="Estado del pedido">
             ${pasos.map((p, i) => `<li ${i <= paso ? 'data-hecho' : ''} ${i === paso ? 'aria-current="step"' : ''}>${p.texto}</li>`).join('')}
           </ol>`}
-        ${sigue || seguimiento ? `
+        ${pagar || sigue || seguimiento ? `
           <div class="compra__sigue">
+            ${pagar}
             ${sigue ? `<p>${sigue}</p>` : ''}
             ${/^https:\/\//.test(seguimiento) ? `<a class="boton" href="${esc(seguimiento)}" target="_blank" rel="noopener">Seguir el envío</a>`
               : seguimiento ? `<p>Número de seguimiento: <strong>${esc(seguimiento)}</strong></p>` : ''}
@@ -149,7 +176,7 @@ export function vistaPedido(contexto) {
           ${linkPago ? `<a class="boton boton--ancho" href="${esc(linkPago)}">${pendiente.boton}</a>` : ''}
           ${sinPagar ? '<a class="boton boton--ancho" href="#/carrito">Volver al carrito</a>' : ''}
           <a class="boton boton--ancho${sinPagar || linkPago ? ' boton--contorno' : ''}" href="${enlaceWhatsapp(mensaje)}" target="_blank" rel="noopener">
-            ${ICONOS.whatsapp}<span>Escribir por este pedido</span>
+            ${ICONOS.whatsapp}<span>${conComprobante ? 'Mandar el comprobante' : 'Escribir por este pedido'}</span>
           </a>
           ${PAGOS_SIMULADOS && pedido.estado === 'pendiente' ? `
             <div class="compra__simulador">
@@ -165,6 +192,8 @@ export function vistaPedido(contexto) {
 
   contenedor.addEventListener('click', (evento) => {
     if (evento.target.closest('[data-actualizar]')) actualizar();
+    const copiar = evento.target.closest('[data-copiar-alias]');
+    if (copiar) navigator.clipboard?.writeText(SITIO.alias).then(() => { copiar.textContent = '¡Copiado!'; }, () => {});
     const simular = evento.target.closest('[data-simular]');
     if (!simular) return;
     resolverPagoDemo(codigo, simular.dataset.simular);

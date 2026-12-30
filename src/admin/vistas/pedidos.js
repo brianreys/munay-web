@@ -4,10 +4,12 @@
  * Cada pedido muestra qué preparar, a quién y a dónde va. El botón principal
  * lo pasa al estado siguiente y, si corresponde, le avisa por email a quien
  * compró. No toca el stock ni las ventas: eso ya pasó al acreditarse el pago.
- * Al devolver un pago, la venta se anula sola (ver la migración 15).
+ * Los de transferencia o efectivo se cobran desde acá (migración 16).
+ * Al devolver un pago de Mercado Pago, la venta se anula sola (ver la migración 15).
  * Los que van por correo se crean en Zipnova desde acá, y su estado avanza solo.
  */
 
+import { MEDIOS_DE_PAGO, PENDIENTE } from './ventas.js';
 import { mostrarAviso } from '../componentes/avisos.js';
 import { pasosDe } from '../../js/servicios/pagos.js';
 import { formatearPrecio } from '../../js/utilidades/formato.js';
@@ -15,14 +17,14 @@ import { esc } from '../../js/utilidades/html.js';
 import { errorDeCalle, errorDeDocumento, errorDeEmail, errorDeNombre, errorDeNumero, errorDeTelefono } from '../../js/utilidades/validaciones.js';
 
 const FILTROS = [
-  { id: 'activos', texto: 'En curso', estados: ['revisar', 'pagado', 'preparado', 'enviado'] },
+  { id: 'activos', texto: 'En curso', estados: ['revisar', 'a_cobrar', 'pagado', 'preparado', 'enviado'] },
   { id: 'entregados', texto: 'Entregados', estados: ['entregado'] },
   { id: 'devueltos', texto: 'Devueltos', estados: ['devuelto'] },
   { id: 'sin-pagar', texto: 'Sin pagar', estados: ['pendiente', 'vencido', 'cancelado'] },
 ];
 const ESTADOS = {
-  pendiente: 'Esperando el pago', pagado: 'Para preparar', preparado: 'Preparado', enviado: 'En camino', entregado: 'Entregado',
-  vencido: 'No pagó a tiempo', cancelado: 'Pago no realizado', revisar: 'Para revisar', devuelto: 'Devuelto',
+  pendiente: 'Esperando el pago', a_cobrar: 'A cobrar', pagado: 'Para preparar', preparado: 'Preparado', enviado: 'En camino', entregado: 'Entregado',
+  vencido: 'No pagó a tiempo', cancelado: 'Cancelado', revisar: 'Para revisar', devuelto: 'Devuelto',
 };
 const ENTREGAS = { tandil: 'Envío en Tandil', retiro: 'Retira en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
 const ACCIONES = { preparado: 'Marcar preparado', enviado: 'Marcar enviado', entregado: 'Marcar entregado' };
@@ -30,7 +32,7 @@ const formatoFecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: '
 
 /** Estados que tienen un email para quien compró (los textos están en la función `pagos`). */
 export const seAvisa = (estado, entrega) =>
-  ['pagado', 'enviado', 'entregado'].includes(estado) || (estado === 'preparado' && entrega === 'retiro');
+  ['a_cobrar', 'pagado', 'enviado', 'entregado'].includes(estado) || (estado === 'preparado' && entrega === 'retiro');
 
 /** Estado que sigue y el anterior, según el recorrido de la entrega (null = no hay). */
 export function vecinos({ estado, entrega }) {
@@ -77,7 +79,7 @@ export async function vistaPedidos({ contenedor, repositorio }) {
         <header class="ventas-cabecera">
           <div>
             <h1>Pedidos</h1>
-            <p class="ventas-cabecera__sub">Compras online pagadas con Mercado Pago</p>
+            <p class="ventas-cabecera__sub">Compras hechas en la web</p>
           </div>
           <div class="ventas-cabecera__acciones">
             <button type="button" class="boton boton--contorno boton--chico" data-orden title="Cambiar el orden">${nuevosPrimero ? 'Más nuevos primero ↓' : 'Más viejos primero ↑'}</button>
@@ -173,6 +175,13 @@ export async function vistaPedidos({ contenedor, repositorio }) {
         return `Pedido #${pedido.numero}: devuelto.`;
       });
     }
+    if ('cancelarPedido' in boton.dataset) {
+      if (!confirm(`¿Cancelar el pedido #${pedido.numero} sin cobrarlo? Se anula la venta y las piezas vuelven al stock. No se manda ningún email.`)) return;
+      hacer(async () => {
+        await repositorio.cancelarPedido(pedido.id);
+        return `Pedido #${pedido.numero}: cancelado.`;
+      });
+    }
     if ('volvio' in boton.dataset) {
       if (!confirm(`¿Ya tenés de vuelta las piezas del pedido #${pedido.numero}? Se suman al stock.`)) return;
       hacer(async () => {
@@ -207,6 +216,22 @@ export async function vistaPedidos({ contenedor, repositorio }) {
         await repositorio.editarPedido(editado, datos);
         const reenviar = dato === 'email' && editado.avisos.includes(editado.estado);
         return `${EDITABLES[dato].nombre} del pedido #${editado.numero}: guardado.${reenviar ? ' Reenviale el email: el anterior fue a la otra dirección.' : ''}`;
+      });
+      return;
+    }
+    if (evento.target.dataset.cobrar) {
+      const pedido = pedidos.find((p) => p.id === evento.target.dataset.cobrar);
+      const { medio, entregado, avisar: conAviso } = evento.target.elements;
+      const [elegido, yaEntregado, mandar] = [medio.value, Boolean(entregado?.checked), conAviso.checked];
+      hacer(async () => {
+        await repositorio.cobrarPedido(pedido.id, elegido, yaEntregado);
+        const cambio = `Pedido #${pedido.numero}: cobrado${yaEntregado ? ' y entregado' : ''}.`;
+        if (!mandar) return cambio;
+        try {
+          return `${cambio} ${await avisar(pedido, false)}`;
+        } catch (error) {
+          throw new Error(`${cambio} El email no salió: ${error.message}`);
+        }
       });
       return;
     }
@@ -262,6 +287,37 @@ function edicionHtml(p, dato) {
     </form>`;
 }
 
+function textoArrepentimiento(p) {
+  if (p.estado === 'a_cobrar') return 'Todavía no pagó: tocá «Cancelar el pedido».';
+  return p.porMercadoPago
+    ? 'Coordiná la devolución y devolvé el pago en Mercado Pago: la venta se anula sola.'
+    : 'Coordiná la devolución, devolvele el dinero y tocá «Devolví el pago».';
+}
+
+/** Lo que no se cobró por Mercado Pago no se entera solo de una devolución: se cierra a mano. */
+const seDevuelveAMano = (p) => p.estado === 'revisar' || (!p.porMercadoPago && ['pagado', 'preparado', 'enviado', 'entregado'].includes(p.estado));
+
+/** Cobrar un pedido en efectivo o por transferencia. */
+const cobrarHtml = (p) => `
+  <form class="pedido__avanzar" data-cobrar="${esc(p.id)}">
+    <label class="campo">
+      <span class="campo__etiqueta">Me pagó con</span>
+      <select class="campo__control" name="medio">
+        ${MEDIOS_DE_PAGO.filter((m) => m !== PENDIENTE).map((m) => `<option ${m === p.medioPago ? 'selected' : ''}>${m}</option>`).join('')}
+      </select>
+    </label>
+    ${p.entrega === 'retiro' ? `
+      <label class="interruptor">
+        <input type="checkbox" name="entregado" ${p.medioPago === 'Efectivo' ? 'checked' : ''} />
+        <span class="interruptor__texto">Ya le entregué el pedido</span>
+      </label>` : ''}
+    <label class="interruptor">
+      <input type="checkbox" name="avisar" checked />
+      <span class="interruptor__texto">Avisarle por email</span>
+    </label>
+    <button type="submit" class="boton boton--chico">Cobrar ${formatearPrecio(p.total)}</button>
+  </form>`;
+
 function pedidoHtml(p) {
   const { siguiente, anterior } = vecinos(p);
   const destino = p.sucursal || [p.direccion, p.localidad, p.provincia, p.codigoPostal && `CP ${p.codigoPostal}`].filter(Boolean).join(', ');
@@ -273,10 +329,11 @@ function pedidoHtml(p) {
     ['DNI', esc(p.documento), 'documento'],
     ['Email', `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`, 'email'],
     ['Teléfono', `<a href="tel:${esc(p.telefono.replace(/[^\d+]/g, ''))}">${esc(p.telefono)}</a>`, 'telefono'],
+    ['Pago', `${esc(p.medioPago)}${p.estado === 'a_cobrar' ? ' · sin cobrar' : ''}`],
     ['Aclaraciones', esc(p.nota)],
     ['Seguimiento', enlace ? `<a href="${esc(p.seguimiento)}" target="_blank" rel="noopener">Abrir el seguimiento</a>` : esc(p.seguimiento)],
     ['Zipnova', p.guia ? `Envío ${esc(p.guia.id)} · ${esc(p.guia.nombre)}${p.guia.costo ? ` · ${formatearPrecio(p.guia.costo)}` : ''}` : ''],
-    ['Emails', p.avisos.filter((a) => ESTADOS[a]).map((a) => ({ pagado: 'compra recibida', preparado: 'listo para retirar', enviado: 'en camino', entregado: 'entregado' })[a]).filter(Boolean).join(', ')],
+    ['Emails', p.avisos.filter((a) => ESTADOS[a]).map((a) => ({ a_cobrar: 'pedido recibido', pagado: 'compra recibida', preparado: 'listo para retirar', enviado: 'en camino', entregado: 'entregado' })[a]).filter(Boolean).join(', ')],
   ].filter(([, valor]) => valor);
 
   return `
@@ -287,7 +344,7 @@ function pedidoHtml(p) {
         <small>${formatoFecha.format(new Date(p.creadoEn))}</small>
       </header>
       ${p.motivo ? `<p class="pedido__motivo">${esc(p.motivo)}</p>` : ''}
-      ${p.avisos.includes('arrepentimiento') && p.estado !== 'devuelto' ? '<p class="pedido__motivo">Pidió cancelar la compra con el botón de arrepentimiento. Coordiná la devolución y devolvé el pago en Mercado Pago: la venta se anula sola.</p>' : ''}
+      ${p.avisos.includes('arrepentimiento') && !['devuelto', 'cancelado'].includes(p.estado) ? `<p class="pedido__motivo">Pidió cancelar la compra con el botón de arrepentimiento. ${textoArrepentimiento(p)}</p>` : ''}
       ${p.estado === 'devuelto' && guiaVigente(p) && p.guia.estado !== 'delivered' ? '<p class="pedido__motivo">El envío sigue creado en Zipnova. Si no lo despachaste, anulalo ahí y tocá «Actualizar envío».</p>' : ''}
       <ul class="pedido__items">
         ${p.items.map((i) => `<li><span><strong>${i.cantidad} ×</strong> ${esc(i.nombre)}${i.variante && i.variante !== 'Único' ? ` (${esc(i.variante)})` : ''}</span><span>${formatearPrecio(i.precio * i.cantidad)}</span></li>`).join('')}
@@ -308,6 +365,7 @@ function pedidoHtml(p) {
         <div class="pedido__envio">
           <button type="button" class="boton boton--chico" data-volvio>La pieza volvió</button>
         </div>` : ''}
+      ${p.estado === 'a_cobrar' ? cobrarHtml(p) : ''}
       ${siguiente ? `
         <form class="pedido__avanzar" data-avanzar="${esc(p.id)}" data-estado="${siguiente}">
           ${siguiente === 'enviado' ? `
@@ -323,7 +381,8 @@ function pedidoHtml(p) {
           <button type="submit" class="boton boton--chico">${siguiente === 'preparado' && p.entrega === 'retiro' ? 'Marcar listo para retirar' : ACCIONES[siguiente]}</button>
         </form>` : ''}
       <footer class="venta__acciones">
-        ${p.estado === 'revisar' ? '<button type="button" class="boton-texto" data-devuelto>Devolví el pago: cerrar el pedido</button>' : ''}
+        ${p.estado === 'a_cobrar' ? '<button type="button" class="boton-texto" data-cancelar-pedido>Cancelar el pedido</button>' : ''}
+        ${seDevuelveAMano(p) ? '<button type="button" class="boton-texto" data-devuelto>Devolví el pago: cerrar el pedido</button>' : ''}
         ${p.estado === 'revisar' ? '<button type="button" class="boton-texto" data-volver="pagado">Ya lo resolví: pasar a preparar</button>' : ''}
         ${seAvisa(p.estado, p.entrega) ? `<button type="button" class="boton-texto" data-reenviar>${p.avisos.includes(p.estado) ? 'Reenviar' : 'Mandar'} el email de este estado</button>` : ''}
         ${anterior ? `<button type="button" class="boton-texto" data-volver="${anterior}">Volver a «${ESTADOS[anterior]}»</button>` : ''}

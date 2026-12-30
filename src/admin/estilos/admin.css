@@ -1066,6 +1066,13 @@ details[open] > .categoria-admin__resumen::after {
   gap: 16px;
 }
 
+.secciones-estilo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+}
+
 .seccion-editor__previa {
   pointer-events: none; /* el enlace de la vista previa no navega */
 }
@@ -3241,7 +3248,7 @@ details[open] > .categoria-admin__resumen::after {
   color: var(--color-texto-suave);
 }
 
-.pedido__estado:not([data-estado='revisar'], [data-estado='pagado']) {
+.pedido__estado:not([data-estado='revisar'], [data-estado='a_cobrar'], [data-estado='pagado']) {
   border-color: var(--color-beige-oscuro);
   color: var(--color-texto-suave);
 }

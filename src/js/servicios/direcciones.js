@@ -7,7 +7,6 @@
  */
 
 const archivos = new Map();
-export const TANDIL = { nombre: 'Tandil', provincia: 'Buenos Aires', id: '06791050' };
 
 /**
  * Localidades de un código postal, las principales primero ([] = no existe).

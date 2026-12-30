@@ -39,7 +39,8 @@
  *                                           de esos productos y anota los viejos para que
  *                                           sigan funcionando (ver servicios/enlaces-anteriores.js)
  *   listarSecciones()                     → secciones inferiores { id, url, titulo, enlace, activa }
- *   guardarSecciones(lista)               → reemplaza todas (sube fotos nuevas: `archivo`)
+ *   obtenerEstiloSecciones()              → { vertical, horizontal, tamano, color } del texto, igual para todas
+ *   guardarSecciones(lista, estilo)       → reemplaza todas (sube fotos nuevas: `archivo`)
  *   obtenerSobre()                        → sección "Sobre Munay" { sobretitulo, titulo, texto, posicion,
  *                                           fotoPara, ruta, url, rutaMovil, urlMovil }
  *   guardarSobre({ sobretitulo, titulo, texto, posicion, alineacionTitulo, fotoPara, ruta, archivo,
@@ -55,6 +56,8 @@
  *   cambiarEstadoPedido(id, estado, seguimiento) → solo pedidos pagados; no toca stock ni ventas
  *   cerrarDevolucion(id)                  → de «Para revisar» a «Devuelto»: anula la venta (migración 15)
  *   recibirDevolucion(id)                 → suma al stock las piezas devueltas que estaban pendientes
+ *   cobrarPedido(id, medio, entregado)    → pedido a cobrar: le pone el medio real a la venta
+ *   cancelarPedido(id)                    → pedido a cobrar: anula la venta y devuelve las piezas
  *   avisarPedido(pedido, { repetir })     → email del estado actual a quien compró; false = ya
  *                                           había salido
  *   editarPedido(pedido, datos)           → solo lo que cambia: nombre, documento, email, telefono y

@@ -11,7 +11,7 @@ import { mostrarAviso } from '../componentes/avisos.js';
 import { recortarImagen } from '../componentes/recortador.js';
 import { destinosDeEnlace, opcionesDestinoHtml } from '../utilidades/destinos.js';
 import { seccionTileHtml } from '../../js/componentes/secciones.js';
-import { FORMATO_SECCION } from '../../js/servicios/secciones.js';
+import { ESTILO_SECCIONES, FORMATO_SECCION } from '../../js/servicios/secciones.js';
 import { esc } from '../../js/utilidades/html.js';
 
 /** @param {{ contenedor: HTMLElement, repositorio: Object }} contexto */
@@ -19,15 +19,17 @@ export async function vistaSecciones({ contenedor, repositorio }) {
   contenedor.innerHTML = '<p class="cargando" role="status">Cargando…</p>';
 
   let original;
+  let estiloOriginal;
   let categorias;
   try {
-    [original, categorias] = await Promise.all([repositorio.listarSecciones(), repositorio.listarCategorias()]);
+    [original, categorias, estiloOriginal] = await Promise.all([repositorio.listarSecciones(), repositorio.listarCategorias(), repositorio.obtenerEstiloSecciones()]);
   } catch (error) {
     contenedor.innerHTML = `<p class="vacio">No se pudieron cargar las secciones: ${esc(error.message)}</p>`;
     return {};
   }
 
   let borrador = structuredClone(original);
+  let estilo = { ...estiloOriginal };
   const destinos = destinosDeEnlace(categorias, 'Sin enlace');
   const urlsTemporales = [];
   let modificado = false;
@@ -39,11 +41,17 @@ export async function vistaSecciones({ contenedor, repositorio }) {
         <h1>Secciones</h1>
       </div>
       <p class="panel__ayuda portada-ayuda">
-        Mosaicos con foto que aparecen abajo de los productos en la página de inicio, por ejemplo
+        Mosaicos con foto que aparecen en la página de inicio, a continuación de los productos destacados, por ejemplo
         "Ver collares". Se muestran de a tres por fila en computadora y de a uno en celular.
       </p>
 
       <div class="editor__errores" role="alert" tabindex="-1" hidden data-errores></div>
+
+      <section class="panel" aria-labelledby="titulo-estilo-secciones">
+        <h2 class="panel__titulo" id="titulo-estilo-secciones">Texto sobre las fotos</h2>
+        <p class="panel__ayuda">Se ve igual en todas las secciones.</p>
+        <div class="secciones-estilo" data-estilo></div>
+      </section>
 
       <ul class="diapositivas-editor" data-secciones></ul>
 
@@ -64,16 +72,32 @@ export async function vistaSecciones({ contenedor, repositorio }) {
   const cajaErrores = formulario.querySelector('[data-errores]');
   const botonGuardar = formulario.querySelector('[type="submit"]');
 
+  function pintarEstilo() {
+    const selector = (clave, etiqueta) => `
+      <label class="campo">
+        <span class="campo__etiqueta">${etiqueta}</span>
+        <select class="campo__control" data-e="${clave}">
+          ${Object.entries(ESTILO_SECCIONES[clave]).map(([valor, texto]) => `<option value="${valor}" ${estilo[clave] === valor ? 'selected' : ''}>${texto}</option>`).join('')}
+        </select>
+      </label>`;
+    formulario.querySelector('[data-estilo]').innerHTML = `
+      ${selector('vertical', 'Altura')}${selector('horizontal', 'Lado')}${selector('tamano', 'Tamaño')}
+      <label class="campo">
+        <span class="campo__etiqueta">Color</span>
+        <input type="color" class="color-campo__selector" data-e="color" value="${esc(estilo.color)}" />
+      </label>`;
+  }
+
   function pintar() {
     lista.innerHTML = borrador.length
-      ? borrador.map((s, i) => seccionHtml(s, i, borrador.length, destinos)).join('')
+      ? borrador.map((s, i) => seccionHtml(s, i, borrador.length, destinos, estilo)).join('')
       : '<li class="fotos-editor__vacio">Todavía no hay secciones. Agregá la primera con el botón de abajo.</li>';
   }
 
   /** Actualiza solo la vista previa de una sección (sin tocar los campos). */
   function pintarPrevia(indice) {
     const previa = lista.querySelector(`[data-indice="${indice}"] [data-previa]`);
-    previa.innerHTML = seccionTileHtml(borrador[indice]);
+    previa.innerHTML = seccionTileHtml(borrador[indice], estilo);
   }
 
   function marcarModificado() {
@@ -136,8 +160,10 @@ export async function vistaSecciones({ contenedor, repositorio }) {
     descartar() {
       if (!modificado || !confirm('¿Descartar los cambios sin guardar?')) return false;
       borrador = structuredClone(original);
+      estilo = { ...estiloOriginal };
       modificado = false;
       mostrarErrores([]);
+      pintarEstilo();
       pintar();
       return false;
     },
@@ -159,7 +185,8 @@ export async function vistaSecciones({ contenedor, repositorio }) {
     botonGuardar.disabled = true;
     botonGuardar.textContent = 'Guardando…';
     try {
-      await repositorio.guardarSecciones(borrador.map((s) => ({ ...s, titulo: s.titulo.trim() })));
+      await repositorio.guardarSecciones(borrador.map((s) => ({ ...s, titulo: s.titulo.trim() })), estilo);
+      estiloOriginal = { ...estilo };
       original = await repositorio.listarSecciones();
       borrador = structuredClone(original);
       modificado = false;
@@ -183,6 +210,12 @@ export async function vistaSecciones({ contenedor, repositorio }) {
   const indiceDe = (elemento) => Number(elemento.closest('[data-indice]')?.dataset.indice);
 
   const actualizar = (e) => {
+    if (e.target.dataset.e) {
+      estilo[e.target.dataset.e] = e.target.value;
+      marcarModificado();
+      borrador.forEach((_, i) => pintarPrevia(i));
+      return;
+    }
     const campo = e.target.dataset.s;
     const indice = indiceDe(e.target);
     const seccion = borrador[indice];
@@ -226,6 +259,7 @@ export async function vistaSecciones({ contenedor, repositorio }) {
     if (modificado) e.preventDefault();
   }, { signal });
 
+  pintarEstilo();
   pintar();
 
   return {
@@ -241,7 +275,7 @@ export async function vistaSecciones({ contenedor, repositorio }) {
 /* HTML                                                                       */
 /* -------------------------------------------------------------------------- */
 
-function seccionHtml(s, indice, total, destinos) {
+function seccionHtml(s, indice, total, destinos, estilo) {
   return `
     <li class="diapositiva-editor${s.activa ? '' : ' diapositiva-editor--inactiva'}" data-indice="${indice}">
       <div class="diapositiva-editor__encabezado">
@@ -249,7 +283,7 @@ function seccionHtml(s, indice, total, destinos) {
       </div>
 
       <div class="seccion-editor">
-        <div class="seccion-editor__previa" data-previa>${seccionTileHtml(s)}</div>
+        <div class="seccion-editor__previa" data-previa>${seccionTileHtml(s, estilo)}</div>
 
         <div>
           <label class="campo">

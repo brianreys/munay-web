@@ -7,7 +7,7 @@
  */
 
 import { coloresDesdeFilas } from '../apariencia.js';
-import { seccionesDesdeFilas } from '../secciones.js';
+import { estiloSeccionesDesdeFilas, seccionesDesdeFilas } from '../secciones.js';
 import { ordenDesdeFilas } from '../orden-productos.js';
 import { sobreDesdeFilas } from '../sobre-munay.js';
 import { infoCompraDesdeFilas } from '../info-compra.js';
@@ -52,6 +52,7 @@ export async function cargarCatalogo() {
     infoCompra: infoCompraDesdeFilas(ajustes.data ?? []),
     ordenManual: ordenDesdeFilas(ajustes.data ?? []),
     enlacesAnteriores: enlacesDesdeFilas(ajustes.data ?? []),
+    estiloSecciones: estiloSeccionesDesdeFilas(ajustes.data ?? []),
     secciones: seccionesDesdeFilas(ajustes.data ?? []).map((s) => ({
       ...s,
       url: urlPublica(BUCKETS.portada, s.ruta),

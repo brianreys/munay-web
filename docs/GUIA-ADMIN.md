@@ -109,12 +109,13 @@ Pestaña **Portada**. Son las fotos grandes que pasan solas al entrar a la web. 
 
 ## Secciones
 
-Pestaña **Secciones**. Son los mosaicos con foto que aparecen abajo de los productos en la página de inicio, por ejemplo "Ver collares".
+Pestaña **Secciones**. Son los mosaicos con foto que aparecen en la página de inicio, a continuación de los productos destacados, por ejemplo "Ver collares".
 
 1. **+ Agregar sección** y elegí una foto: se recorta en formato horizontal.
 2. Escribí el **texto** (ej: "Ver collares") y elegí **a dónde lleva**.
 3. **← →** cambian el orden, **Cambiar foto** la reemplaza y **Activa** la muestra u oculta.
-4. **Guardar**.
+4. En **Texto sobre las fotos** elegí la altura, el lado, el tamaño y el color. Es igual para todas.
+5. **Guardar**.
 
 ## Colores
 

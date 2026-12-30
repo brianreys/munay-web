@@ -35,11 +35,11 @@ export function vistaTerminos(contexto) {
 
       <h2>Precios y pago</h2>
       <p>Los precios están en pesos argentinos e incluyen impuestos. Antes de pagar ves el total, con el costo del envío por separado.</p>
-      <p>El pago se hace en Mercado Pago. Si pagás en cuotas, ahí ves el valor de cada una y el costo financiero total. Munay no recibe los datos de tu tarjeta.</p>
-      <p>Al ir a pagar te apartamos las piezas por 15 minutos. La compra queda confirmada cuando Mercado Pago acredita el pago.</p>
+      <p>Podés pagar con Mercado Pago, por transferencia o, si retirás en Tandil, en efectivo. Si pagás en cuotas, en Mercado Pago ves el valor de cada una y el costo financiero total. Munay no recibe los datos de tu tarjeta.</p>
+      <p>Al ir a pagar con Mercado Pago te apartamos las piezas por 15 minutos, y la compra queda confirmada cuando se acredita el pago. Por transferencia, queda confirmada cuando recibimos el dinero.</p>
 
       <h2>Envíos</h2>
-      <p>En Tandil, el envío y el retiro son gratis: te contactaremos para coordinar el envío o el retiro en un plazo máximo de un día hábil. Al resto del país enviamos por correo, a domicilio o a una sucursal. El costo y la fecha estimada se calculan según tu código postal.</p>
+      <p>El retiro en Tandil es gratis: te escribimos para coordinar la entrega. Al resto del país enviamos por correo, a domicilio o a una sucursal. El costo y la fecha estimada se calculan según tu código postal.</p>
       <p>La fecha es una estimación del correo. Cuando despachamos el pedido te mandamos un email con el seguimiento.</p>
 
       <h2>Arrepentimiento</h2>

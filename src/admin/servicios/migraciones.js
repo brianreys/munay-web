@@ -20,6 +20,7 @@ export const MIGRACIONES = [
   { numero: 13, archivo: '13-pedidos-online.sql' },
   { numero: 14, archivo: '14-seguimiento-de-pedidos.sql' },
   { numero: 15, archivo: '15-devoluciones.sql' },
+  { numero: 16, archivo: '16-pedidos-a-cobrar.sql' },
 ];
 
 /**

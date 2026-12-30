@@ -23,7 +23,7 @@ import {
   CLAVE_ORDEN_PRODUCTOS,
   ordenDesdeFilas,
 } from '../../js/servicios/orden-productos.js';
-import { CLAVE_SECCIONES, seccionesDesdeFilas } from '../../js/servicios/secciones.js';
+import { CLAVE_ESTILO_SECCIONES, CLAVE_SECCIONES, estiloSeccionesDesdeFilas, seccionesDesdeFilas } from '../../js/servicios/secciones.js';
 import { CLAVE_SOBRE, sobreDesdeFilas } from '../../js/servicios/sobre-munay.js';
 import { APARTADOS_INFO_COMPRA, CLAVE_INFO_COMPRA, infoCompraDesdeFilas } from '../../js/servicios/info-compra.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
@@ -485,11 +485,18 @@ export async function listarSecciones() {
   }));
 }
 
+/** Ubicación, tamaño y color del texto, iguales para todas las secciones. */
+export async function obtenerEstiloSecciones() {
+  const { data, error } = await supabase.from('ajustes').select('clave, valor').eq('clave', CLAVE_ESTILO_SECCIONES);
+  if (error) throw traducirError(error);
+  return estiloSeccionesDesdeFilas(data);
+}
+
 /**
- * Reemplaza la lista completa: sube las fotos nuevas, guarda la lista y
+ * Reemplaza la lista completa: sube las fotos nuevas, guarda la lista (y el estilo) y
  * borra los archivos que ya nadie usa.
  */
-export async function guardarSecciones(secciones) {
+export async function guardarSecciones(secciones, estilo) {
   const previas = await listarSecciones();
 
   const lista = [];
@@ -507,11 +514,10 @@ export async function guardarSecciones(secciones) {
   }
 
   await ejecutar(
-    supabase.from('ajustes').upsert({
-      clave: CLAVE_SECCIONES,
-      valor: lista,
-      actualizado_en: new Date().toISOString(),
-    }),
+    supabase.from('ajustes').upsert([
+      { clave: CLAVE_SECCIONES, valor: lista, actualizado_en: new Date().toISOString() },
+      { clave: CLAVE_ESTILO_SECCIONES, valor: estilo, actualizado_en: new Date().toISOString() },
+    ]),
   );
 
   const enUso = new Set(lista.map((s) => s.ruta));
@@ -805,6 +811,8 @@ export async function listarPedidos() {
       guia: p.envio_opcion?.guia ?? null,
       domicilio: p.envio_opcion?.domicilio ?? null, // calle, número y piso por separado
       total: Number(p.total),
+      medioPago: p.medio_pago ?? 'Mercado Pago', // migración 16
+      porMercadoPago: Boolean(p.mp_orden),
       porVolver: Boolean(p.por_volver),
       creadoEn: p.creado_en,
       avisos: p.pedido_avisos.map((a) => a.tipo),
@@ -817,6 +825,15 @@ export async function listarPedidos() {
 
 export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   await ejecutar(supabase.rpc('cambiar_estado_pedido', { p_pedido: id, p_estado: estado, p_seguimiento: seguimiento }));
+}
+
+/** Se recibió la plata de un pedido a cobrar. `entregado`: además ya se entregó. */
+export async function cobrarPedido(id, medio, entregado = false) {
+  await ejecutar(supabase.rpc('cobrar_pedido', { p_pedido: id, p_medio: medio, p_entregado: entregado }));
+}
+
+export async function cancelarPedido(id) {
+  await ejecutar(supabase.rpc('cancelar_pedido', { p_pedido: id }));
 }
 
 export async function cerrarDevolucion(id) {
