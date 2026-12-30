@@ -107,7 +107,7 @@ Lo que **no** hace:
 | Momento | A quien compró | A Munay | Cómo sale |
 |---|---|---|---|
 | Pago aprobado | Recibimos tu compra | Nueva venta, con los datos | Solo |
-| Pago con un problema | – | Revisar el pedido | Solo |
+| Pago con un problema, devolución o reclamo | – | Revisar el pedido | Solo |
 | Preparado | Listo para retirar (solo retiro en Tandil) | – | Al marcarlo en el panel |
 | En camino | En camino, con el seguimiento | – | Solo con Zipnova, o al marcarlo |
 | Entregado | Entregado | – | Solo con Zipnova, o al marcarlo |
@@ -164,9 +164,9 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Corregir datos con el lápiz | Probado en modo demo; falta con la función publicada |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
 | Pago rechazado y nuevo intento con otra tarjeta, en el mismo pedido | Probado |
-| Devolución | Falta probar |
-| Botón de arrepentimiento: código, aviso y email a quien compra | Probado |
-| Botón de arrepentimiento: email a Munay | No llegó en la primera prueba; en revisión |
+| Devolución: el pedido pasa a "Para revisar" | Probado |
+| Devolución: email a Munay | Corregido; falta probar con la función publicada |
+| Botón de arrepentimiento: código, aviso en el panel y los dos emails | Probado |
 
 ## Qué falta para vender
 

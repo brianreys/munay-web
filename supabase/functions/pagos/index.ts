@@ -840,7 +840,7 @@ function mandarAClienta(ped: any, env: Entorno) {
 }
 
 /** Pedido recién cobrado: confirmación a la clienta y aviso a Munay. Si un email falla, el pedido sigue igual. */
-async function avisarCompra(ped: any, env: Entorno) {
+async function avisarCompra(ped: any, env: Entorno, tipoRevisar = 'munay-revisar') {
   if (!emailsListos(env) || !['pagado', 'revisar'].includes(ped?.estado)) return;
   const intentar = async (tipo: string, mandar: () => Promise<void>) => {
     try {
@@ -852,7 +852,7 @@ async function avisarCompra(ped: any, env: Entorno) {
   const revisar = ped.estado === 'revisar';
   await Promise.all([
     revisar ? null : intentar('pagado', () => mandarAClienta(ped, env)),
-    env.EMAIL_AVISOS ? intentar(revisar ? 'munay-revisar' : 'munay', () => mandarEmail(
+    env.EMAIL_AVISOS ? intentar(revisar ? tipoRevisar : 'munay', () => mandarEmail(
       env.EMAIL_AVISOS!,
       revisar ? `⚠ Revisar el pedido #${ped.numero}` : `Nueva venta · Pedido #${ped.numero} · ${pesos(ped.total)}`,
       htmlEmail(ped, {
@@ -955,6 +955,8 @@ async function aplicar(orden: any, ped: any, env: Entorno) {
         motivo: 'Mercado Pago informa una devolución o un reclamo. Revisá la venta y el stock.',
       }),
     });
+    // Con su propio tipo: el pedido puede haber tenido antes otro aviso para revisar
+    await avisarCompra(await rpc('pedido_completo', { p_codigo: ped.codigo }, env), env, 'munay-devolucion');
   } else if (TERMINADAS.includes(status)) {
     await rpc('liberar_pedido', {
       p_pedido: ped.id,

@@ -313,6 +313,16 @@ describe('emails', () => {
     expect(munay).not.toContain('wa.me');
   });
 
+  it('una devolución avisa solo a Munay, una vez, aunque ya hubiera otro aviso para revisar', async () => {
+    cobrar();
+    avisos.push('pagado', 'munay', 'munay-revisar');
+    orden.status = orden.status_detail = 'refunded';
+    await avisar('ORD1', 'secreto', CON_EMAIL);
+    await avisar('ORD1', 'secreto', CON_EMAIL);
+    expect(pedido.estado).toBe('revisar');
+    expect(mandados()).toEqual([['munay@munay.test', '⚠ Revisar el pedido #1001']]);
+  });
+
   it('sin configurar no manda nada, y si falla el pedido sigue y se puede reintentar', async () => {
     cobrar();
     expect((await avisar()).status).toBe(200);

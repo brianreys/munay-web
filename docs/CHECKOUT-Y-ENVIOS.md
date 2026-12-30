@@ -165,7 +165,7 @@ Medidas del paquete cerrado, según las piezas del pedido (`paqueteDe`, en la fu
 excluidos `ticket` y `atm` y `localhost` como regreso; el aviso llega y confirma el pedido; en cuotas,
 el interés se suma a lo pagado y no cambia el valor del pedido.
 Con una tarjeta rechazada la orden sigue abierta y se puede pagar con otra.
-**Falta probar:** una devolución.
+Al devolver el pago, el aviso llega y el pedido pasa a revisar.
 
 ### Etapas
 
