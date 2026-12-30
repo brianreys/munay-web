@@ -1,9 +1,10 @@
 /**
- * Página de inicio: carrusel, productos destacados, secciones inferiores,
+ * Página de inicio: barra de avisos, carrusel, productos destacados, secciones inferiores,
  * "Sobre Munay" (se edita en el panel) y contacto.
  */
 
 import { SITIO } from '../../config.js';
+import { activarBarraAvisos, barraAvisosHtml } from '../componentes/barra-avisos.js';
 import { crearCarrusel } from '../componentes/carrusel.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
@@ -36,6 +37,7 @@ export function vistaInicio({ contenedor, catalogo }) {
   const hayMas = catalogo.productos.length > productos.length;
 
   contenedor.innerHTML = `
+    ${barraAvisosHtml()}
     <section class="portada" aria-label="Novedades">
       <div class="carrusel" data-carrusel></div>
     </section>
@@ -70,6 +72,7 @@ export function vistaInicio({ contenedor, catalogo }) {
     contenedor.querySelector('[data-carrusel]'),
     catalogo.portada,
   );
+  const detenerBarra = activarBarraAvisos(contenedor);
   const detenerRotacion = activarRotacionDeFotos(contenedor);
 
   return {
@@ -78,6 +81,7 @@ export function vistaInicio({ contenedor, catalogo }) {
     limpiar: () => {
       detenerCarrusel();
       detenerRotacion();
+      detenerBarra();
     },
   };
 }

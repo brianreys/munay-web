@@ -43,7 +43,7 @@ Sin cuenta ni contraseña. Si se recarga la página, lo escrito sigue ahí.
 | Envío por correo, a una sucursal | Lo cotiza Zipnova | DNI, localidad y sucursal |
 | Punto de retiro en Tandil | Gratis, se coordina después de la compra | Nada |
 
-El código postal o la ciudad se puede cargar en cualquier producto (desplegable Envíos), y queda recordado para
+El código postal o la ciudad se puede cargar en cualquier producto (debajo de la descripción), y queda recordado para
 los demás y para la compra. El retiro en Tandil aparece siempre; con el 7000 es la única opción.
 
 Se busca por código postal o por ciudad. Si Zipnova no responde, se puede comprar igual: el pedido queda
@@ -82,8 +82,8 @@ Se busca por código postal o por ciudad. Si Zipnova no responde, se puede compr
 
 Cada persona puede tener hasta 3 pedidos sin pagar.
 
-**Cuotas:** el producto muestra las de una Visa, con el total y el CFT que informa Mercado Pago. Si no responde, no
-se muestra nada.
+**Cuotas:** el producto muestra el valor de cada cuota para una Visa. El total y el CFT se ven en Mercado Pago. Si no
+responde, no se muestra nada.
 
 ### 5. Ventas y stock
 
@@ -217,7 +217,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 - [x] Ejecutar las migraciones 13, 14 y 15 en el proyecto real.
 - [ ] Crear ahí la función `pagos` y cargar los secretos, con las claves reales de Mercado Pago.
 - [ ] Configurar los avisos de Mercado Pago y de Zipnova con la dirección del proyecto real.
-- [ ] Publicar la web con la compra encendida (`VITE_PAGOS_ONLINE=si`) y la Info de compra.
+- [ ] Publicar la web con la compra encendida (`VITE_PAGOS_ONLINE=si`).
 - [ ] Hacer una compra real chica y su devolución.
 
 **Más adelante:** recibir emails en el dominio (Cloudflare Email Routing), Andreani con precios automáticos,

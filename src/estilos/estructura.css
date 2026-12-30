@@ -22,8 +22,8 @@
 .barra-avisos {
   display: grid;
   padding: 7px var(--margen-lateral);
-  background: var(--color-encabezado-texto);
-  color: var(--color-encabezado);
+  background: var(--color-encabezado);
+  color: var(--color-encabezado-texto);
   font-size: 0.8rem;
   line-height: 1.4;
   text-align: center;
@@ -34,13 +34,13 @@
   align-self: center;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.5s var(--curva), visibility 0s 0.5s;
+  transition: opacity 0.4s var(--curva), visibility 0s 0.4s;
 }
 
 .barra-avisos [data-visible] {
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.5s var(--curva), visibility 0s;
+  transition: opacity 0.4s var(--curva) 0.4s, visibility 0s 0.4s; /* entra cuando el otro ya salió */
 }
 
 .encabezado .logo {
@@ -550,7 +550,7 @@
 .sobretitulo--grande {
   margin-bottom: 0;
   font-size: 1.1rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
 }
 
@@ -834,10 +834,10 @@
   height: 20px;
 }
 
-.pie__correo {
-  width: 122px;
-  height: auto;
-  border-radius: var(--radio);
+/* Es apaisado: más ancho para que pese igual que los demás */
+.pie__contacto .icono-correo {
+  width: 28px;
+  margin-inline: -4px;
 }
 
 @media (min-width: 761px) and (max-width: 1080px) {

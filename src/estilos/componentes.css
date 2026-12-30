@@ -810,128 +810,53 @@
   transform: translateY(-1px);
 }
 
-/* Información de compra: desplegables al pie de cada producto */
-.info-compra {
-  margin-top: 28px;
-  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.info-compra__apartado {
-  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-}
-
-.info-compra__apartado summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 0;
-  font-size: 0.75rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  list-style: none;
-  cursor: pointer;
-}
-
-.info-compra__apartado summary::-webkit-details-marker {
-  display: none;
-}
-
-.info-compra__apartado summary::after {
-  content: '+';
-  font-size: 1.1rem;
-  line-height: 1;
-}
-
-.info-compra__apartado[open] summary::after {
-  content: '−';
-}
-
-.info-compra__texto {
-  padding-bottom: 16px;
-  font-size: 0.9rem;
-}
-
-/* ----- Cuotas ----- */
-.cuotas-resumen {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 10px;
+/* ----- Cuotas, debajo del precio ----- */
+.cuotas {
   margin-top: 6px;
   font-size: 0.9rem;
 }
 
-.cuotas-resumen strong {
-  font-weight: 500;
+.cuotas summary {
+  list-style: none;
+  cursor: pointer;
 }
 
-.cuotas-resumen small {
-  color: var(--color-texto-suave);
+.cuotas summary::-webkit-details-marker {
+  display: none;
 }
 
-.cuotas {
-  width: 100%;
-  margin-top: 16px;
-  border-collapse: collapse;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
+.cuotas summary span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.cuotas caption {
-  padding-bottom: 6px;
-  font-weight: 500;
-  text-align: left;
-}
-
-.cuotas th,
-.cuotas td {
-  padding: 8px 8px 8px 0;
-  border-bottom: 1px solid var(--color-beige-oscuro);
-  font-weight: 400;
-  text-align: left;
-  vertical-align: top;
-}
-
-.cuotas thead th,
-.cuotas small,
-.cuotas__nota {
-  color: var(--color-texto-suave);
-}
-
-.cuotas small {
-  display: block;
-}
-
-.cuotas__nota {
-  margin-top: 8px;
-  font-size: 0.8rem;
-}
-
-/* ----- Medios de pago, en el producto ----- */
-.medios {
+.cuotas ul {
   display: grid;
-  gap: 12px;
+  gap: 4px;
+  margin-top: 8px;
 }
 
-.medios li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+/* ----- Costo de envío, en el producto ----- */
+.envio-producto {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-beige-oscuro);
+  font-size: 0.9rem;
 }
 
-.medios svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
+.envio-producto .compra__campo input,
+.envio-producto .compra__campo select {
+  min-height: 42px;
+  padding: 6px 12px;
+  border-color: var(--color-beige-oscuro);
+  background: transparent;
 }
 
-.medios strong {
-  font-weight: 500;
-}
-
-.medios small {
-  display: block;
-  color: var(--color-texto-suave);
+.envio-producto__opciones {
+  display: grid;
+  gap: 10px;
 }
 
 /* ----- Destino y opciones de entrega (producto y compra) ----- */
@@ -955,12 +880,6 @@
 
 .destino__elegido strong {
   font-weight: 500;
-}
-
-.info-compra [data-opciones] {
-  display: grid;
-  gap: 12px;
-  margin-top: 16px;
 }
 
 .entregas {

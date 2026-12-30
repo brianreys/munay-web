@@ -16,7 +16,6 @@ import {
 import { normalizarColores } from '../../js/servicios/apariencia.js';
 import { SOBRE_PREDETERMINADO } from '../../js/servicios/sobre-munay.js';
 import { normalizarEstiloSecciones } from '../../js/servicios/secciones.js';
-import { APARTADOS_INFO_COMPRA, INFO_COMPRA_PREDETERMINADA } from '../../js/servicios/info-compra.js';
 import { CLAVE_DEMO } from '../../js/servicios/pagos.js';
 import { limpiarHtml } from '../../js/utilidades/texto-enriquecido.js';
 import { blobADataUrl } from '../utilidades/imagenes.js';
@@ -376,15 +375,6 @@ export async function guardarSecciones(secciones, estilo) {
     })),
   );
   persistir(conHistorial({ ...datos, secciones: lista, estiloSecciones: normalizarEstiloSecciones(estilo) }, [entrada('ajustes', 'cambio', 'Secciones')]));
-}
-
-export async function obtenerInfoCompra() {
-  return structuredClone(datos.infoCompra ?? { ...INFO_COMPRA_PREDETERMINADA });
-}
-
-export async function guardarInfoCompra(info) {
-  const infoCompra = Object.fromEntries(APARTADOS_INFO_COMPRA.map(({ clave }) => [clave, limpiarHtml(info[clave] ?? '')]));
-  persistir(conHistorial({ ...datos, infoCompra }, [entrada('ajustes', 'cambio', 'info_compra')]));
 }
 
 export async function obtenerSobre() {

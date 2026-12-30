@@ -8,7 +8,6 @@ import './estilos/estructura.css';
 import './estilos/componentes.css';
 
 import { iniciarAvisoConsulta } from './js/componentes/aviso-consulta.js';
-import { renderBarraAvisos } from './js/componentes/barra-avisos.js';
 import { renderEncabezado } from './js/componentes/encabezado.js';
 import { renderPie } from './js/componentes/pie.js';
 import { iniciarRouter } from './js/router.js';
@@ -63,7 +62,6 @@ async function cargar() {
     aplicarColores(catalogo.ajustes);
     recordarColores(catalogo.ajustes);
     renderEncabezado(document.getElementById('encabezado'), catalogo);
-    renderBarraAvisos(document.getElementById('encabezado'));
     iniciarAvisoConsulta();
     // Entrada escalonada de las tarjetas, solo al abrir la web (ver base.css).
     document.documentElement.classList.add('entrada-inicial');

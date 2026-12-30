@@ -21,7 +21,7 @@ const memoria = {
   },
 };
 
-const destinoHtml = () => `
+const destinoHtml = (etiqueta, ejemplo) => `
   <p class="destino__elegido" data-elegido hidden>
     <span>Entregas para <strong data-lugar></strong></span>
     <button type="button" class="boton-enlace" data-cambiar>Cambiar</button>
@@ -30,9 +30,9 @@ const destinoHtml = () => `
   <div class="compra__fila">
     <div>
       <div class="compra__campo">
-        <label for="destino-cp">Código postal o ciudad</label>
+        <label for="destino-cp">${esc(etiqueta)}</label>
         <input id="destino-cp" name="codigoPostal" maxlength="60" autocomplete="postal-code" spellcheck="false"
-               placeholder="Ej: 7400 u Olavarría" aria-describedby="destino-error" />
+               placeholder="${esc(ejemplo)}" aria-describedby="destino-error" />
         <p class="compra__error" id="destino-error" data-error-cp role="alert" hidden></p>
         <p class="compra__aviso" data-aviso-cp hidden></p>
       </div>
@@ -57,8 +57,8 @@ const destinoHtml = () => `
  *   `alCambiar` recibe { codigoPostal, localidad, provincia, id } o null (falta completar)
  * @returns {{ revisar: () => boolean, enfocar: () => void }}  revisar: muestra qué falta; true = está completo
  */
-export function crearDestino(caja, { signal, alCambiar }) {
-  caja.innerHTML = destinoHtml();
+export function crearDestino(caja, { signal, alCambiar, etiqueta = 'Código postal o ciudad', ejemplo = 'Ej: 7400 u Olavarría' }) {
+  caja.innerHTML = destinoHtml(etiqueta, ejemplo);
   const $ = (selector) => caja.querySelector(selector);
   const campoCp = $('[name="codigoPostal"]');
   const campoLocalidad = $('[name="localidad"]');

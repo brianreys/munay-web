@@ -20,12 +20,13 @@
  * Debajo, "Productos similares": otros de la misma categoría.
  */
 
+import { cuotasHtml } from '../componentes/cuotas.js';
 import { ICONOS } from '../componentes/iconos.js';
 import { activarRotacionDeFotos } from '../componentes/rotacion-fotos.js';
 import { tarjetaHtml } from '../componentes/tarjeta.js';
 import { abrirVisorDeFotos } from '../componentes/visor-fotos.js';
 import { agregarAConsulta, cambiarUnidades, cantidadEnConsulta, estaEnConsulta, unidadesEnConsulta } from '../servicios/consulta.js';
-import { PAGOS_ACTIVOS, RUTA_LISTA } from '../servicios/pagos.js';
+import { cotizarCuotas, PAGOS_ACTIVOS, RUTA_LISTA } from '../servicios/pagos.js';
 import { medirAgregadoAConsulta, medirCompartido, medirProductoVisto } from '../servicios/medicion.js';
 import { categoriaDeProducto, fotosDeVariante, productosSimilares } from '../servicios/catalogo.js';
 import { enlaceWhatsapp, mensajeConsulta, rutaCategoria, rutaProducto, urlCompleta } from '../utilidades/enlaces.js';
@@ -33,7 +34,7 @@ import { formatearPrecio } from '../utilidades/formato.js';
 import { esc, prefiereMenosMovimiento } from '../utilidades/html.js';
 import { textoEnriquecidoHtml } from '../utilidades/texto-enriquecido.js';
 import { vistaNoEncontrado } from './no-encontrado.js';
-import { crearInfoCompra } from './producto-compra.js';
+import { crearEnvioProducto } from './producto-envio.js';
 
 /** @type {import('../router.js').Vista} */
 export function vistaProducto(contexto) {
@@ -104,7 +105,15 @@ export function vistaProducto(contexto) {
     return (PAGOS_ACTIVOS && unidadesEnConsulta(producto, variante)) || 1;
   }
 
-  const infoCompra = crearInfoCompra({ producto, textos: catalogo.infoCompra, signal });
+  const envio = PAGOS_ACTIVOS ? crearEnvioProducto({ producto, signal }) : null;
+
+  async function mostrarCuotas() {
+    const { id, precio, enStock } = variante;
+    const caja = info.querySelector('[data-cuotas]');
+    if (!caja || !enStock) return;
+    const cuotas = await cotizarCuotas(precio);
+    if (!signal.aborted && variante.id === id) caja.innerHTML = cuotasHtml(cuotas);
+  }
 
   function pintar() {
     cantidad = Math.min(cantidad, maximoUnidades(variante));
@@ -112,8 +121,11 @@ export function vistaProducto(contexto) {
     fotoActual = 0;
     galeria.innerHTML = galeriaHtml(fotos);
     info.innerHTML = infoHtml(producto, variante, cantidad);
-    info.append(infoCompra.elemento); // es siempre el mismo: conserva lo abierto y el código postal
-    infoCompra.cambiarVariante(variante, info.querySelector('[data-cuotas]'));
+    if (envio) {
+      info.append(envio.elemento); // es siempre el mismo: conserva el código postal
+      envio.cambiarVariante(variante);
+    }
+    mostrarCuotas();
     barra.innerHTML = barraProductoHtml(producto, variante, cantidad);
     requestAnimationFrame(vigilarBotones);
     const principal = fotoPrincipalVisible(galeria);
@@ -217,10 +229,6 @@ export function vistaProducto(contexto) {
       cantidad = Math.min(Math.max(cantidad + Number(paso.dataset.cantidadPaso), 1), maximoUnidades(variante));
       if (PAGOS_ACTIVOS && estaEnConsulta(producto, variante)) cambiarUnidades(producto, variante, cantidad);
       actualizarCantidad();
-      return;
-    }
-    if (evento.target.closest('[data-ver-cuotas]')) {
-      infoCompra.verCuotas();
       return;
     }
     const compartir = evento.target.closest('[data-compartir]');

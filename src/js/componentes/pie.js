@@ -63,7 +63,7 @@ export function renderPie(elemento, { conSobre = true } = {}) {
       <div>
         <h2 class="pie__titulo">Formas de envío</h2>
         <ul class="pie__lista">
-          <li><img class="pie__correo" src="${import.meta.env.BASE_URL}logos/correo-argentino.svg" alt="Correo Argentino" width="122" height="48" loading="lazy" /></li>
+          <li class="pie__contacto">${ICONOS.correoArgentino}<span>Correo Argentino</span></li>
           <li class="pie__contacto">${ICONOS.ubicacion}<span>Retiros en Tandil</span></li>
         </ul>
       </div>

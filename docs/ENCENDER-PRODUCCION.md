@@ -46,7 +46,7 @@ En las dos direcciones, `<proyecto>` es el del proyecto real.
 
 ## 5. Publicar la web
 
-- [ ] Llevar `tanda-2` a `main`, con la compra online y la Info de compra.
+- [ ] Llevar `tanda-2` a `main`, con la compra online.
 - [x] `VITE_PAGOS_ONLINE=si` en `.env.production` (ya está en `tanda-2`: se enciende al llevarla a `main`).
 
 ## 6. Comprobar con una compra real

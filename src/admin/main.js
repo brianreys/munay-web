@@ -125,7 +125,6 @@ async function arrancarPanel(usuario) {
       <a href="#/portada" data-seccion="portada">Portada</a>
       <a href="#/secciones" data-seccion="secciones">Secciones</a>
       <a href="#/sobre" data-seccion="sobre">Sobre Munay</a>
-      <a href="#/compra" data-seccion="compra">Info de compra</a>
       <a href="#/colores" data-seccion="colores">Colores</a>
       <a href="#/historial" data-seccion="historial">Historial</a>
     </nav>

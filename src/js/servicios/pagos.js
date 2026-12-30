@@ -80,7 +80,7 @@ const cuotasPedidas = new Map();
 export function cotizarCuotas(monto) {
   if (PAGOS_SIMULADOS) {
     return Promise.resolve([[1, 1, '0,00%', '0,00%'], [3, 1.2, '150,00%', '110,00%'], [6, 1.4, '160,00%', '115,00%'], [12, 1.9, '170,00%', '120,00%']]
-      .map(([cuotas, recargo, cft, tea]) => ({ cuotas, valor: Math.round((monto * recargo) / cuotas), total: Math.round(monto * recargo), cft, tea, ejemplo: true })));
+      .map(([cuotas, recargo, cft, tea]) => ({ cuotas, valor: Math.round((monto * recargo) / cuotas), total: Math.round(monto * recargo), cft, tea })));
   }
   if (!cuotasPedidas.has(monto)) {
     cuotasPedidas.set(monto, llamar('cuotas', { monto }).then((r) => r.cuotas ?? []).catch(() => {
