@@ -830,7 +830,7 @@
 
 /* ----- Ventana "Medios de pago" ----- */
 .medios-pago {
-  width: min(560px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
   max-width: none;
   max-height: none;
   margin: auto;
@@ -877,58 +877,51 @@ html:has(.medios-pago[open]) {
 }
 
 .medios-pago__cabecera h2 {
-  font-size: 1.4rem;
+  font-size: 1.1rem;
 }
 
 .medios-pago__cuerpo {
   display: grid;
-  gap: 12px;
+  gap: 6px;
   padding: 4px clamp(16px, 4vw, 28px) 24px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
 }
 
-.medios-pago__cuerpo h3 {
-  margin-top: 6px;
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
-.medios-pago strong {
-  font-weight: 500;
-}
-
-.medios-pago__recuadro {
-  display: grid;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--color-beige-oscuro);
-}
-
-.medios-pago__un-pago {
+.medios-pago__lista li:not(.medios-pago__credito) {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 16px;
+  padding-block: 7px;
 }
 
-.medios-pago__un-pago strong {
-  font-size: 1.15rem;
+.medios-pago__lista li > span:last-child:not(:first-child) {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.medios-pago__cuotas li {
-  padding: 8px 10px;
+.medios-pago__lista > li {
+  border-bottom: 1px solid var(--color-beige-oscuro);
 }
 
-.medios-pago__cuotas li:nth-child(odd) {
-  background: color-mix(in srgb, var(--color-texto) 6%, transparent);
+.medios-pago__credito {
+  padding-block: 7px;
+}
+
+.medios-pago__credito ul {
+  margin-top: 4px;
+  padding-left: 45%;
+}
+
+.medios-pago__credito li:not(.medios-pago__credito) {
+  padding-block: 4px;
 }
 
 .medios-pago__nota {
   color: var(--color-texto-suave);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
 }
 
 /* ----- Costo de envío, en el producto ----- */

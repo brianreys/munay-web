@@ -1,6 +1,6 @@
 /**
  * Cuotas de Mercado Pago, debajo del precio: "3 cuotas de $X" y "Ver más
- * opciones", que abre una ventana con el total en un pago y todas las cuotas.
+ * opciones", que abre una ventana con el precio en cada medio de pago y todas las cuotas.
  */
 
 import { formatearPrecio } from '../utilidades/formato.js';
@@ -22,8 +22,7 @@ export function cuotasHtml(cuotas) {
     </p>`;
 }
 
-const filaCuotas = (c) => `
-  <li><strong>${c.cuotas}</strong> cuotas de <strong>${formatearPrecio(c.valor)}</strong></li>`;
+const fila = (nombre, precio) => `<li><span>${nombre}</span><span>${formatearPrecio(precio)}</span></li>`;
 
 /**
  * Ventana "Medios de pago", en el centro de la pantalla.
@@ -40,16 +39,18 @@ export function abrirMediosDePago({ precio, cuotas, signal }) {
         <button type="button" class="medios-pago__cerrar" data-cerrar aria-label="Cerrar">${ICONOS.cruz}</button>
       </header>
       <div class="medios-pago__cuerpo" tabindex="0" role="group" aria-labelledby="medios-pago-titulo">
-        <h3>Total en un pago</h3>
-        <p class="medios-pago__recuadro medios-pago__un-pago">
-          <span>Efectivo (sólo para retiro en Tandil), Transferencia, Débito o Crédito en una cuota:</span>
-          <strong>${formatearPrecio(precio)}</strong>
-        </p>
-        <h3>Cuotas</h3>
-        <div class="medios-pago__recuadro">
-          <ul class="medios-pago__cuotas">${cuotas.filter((c) => c.cuotas > 1).map(filaCuotas).join('')}</ul>
-          <p class="medios-pago__nota">A través de Mercado Pago. Valores de referencia con Visa: pueden cambiar según tu tarjeta.</p>
-        </div>
+        <ul class="medios-pago__lista">
+          ${fila('Efectivo (sólo para retiro en Tandil)', precio)}
+          ${fila('Transferencia o tarjetas de débito', precio)}
+          <li class="medios-pago__credito">
+            <span>Tarjetas de crédito</span>
+            <ul>
+              ${fila('1 cuota de', precio)}
+              ${cuotas.filter((c) => c.cuotas > 1).map((c) => fila(`${c.cuotas} cuotas de`, c.valor)).join('')}
+            </ul>
+          </li>
+        </ul>
+        <p class="medios-pago__nota">Valores de referencia con Visa: pueden cambiar según tu tarjeta.</p>
         <p class="medios-pago__nota">Los importes no incluyen el envío.</p>
       </div>
     </div>`;
