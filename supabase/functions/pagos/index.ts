@@ -742,9 +742,9 @@ export function textoAviso(ped: any): { asunto: string; titulo: string; texto: s
   const sucursal = sucursalDe(ped);
   if (ped.estado === 'pagado') {
     const sigue: Record<string, string> = {
-      retiro: 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el lugar de retiro.',
-      tandil: 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el horario de entrega.',
-      coordinar: 'Estamos preparando tu pedido. El costo del envío no está incluido: te escribimos por email para coordinarlo.',
+      retiro: 'Estamos preparando tu pedido. Te contactaremos para coordinar el retiro en un plazo máximo de un día hábil.',
+      tandil: 'Estamos preparando tu pedido. Te contactaremos para coordinar el envío en un plazo máximo de un día hábil.',
+      coordinar: 'Estamos preparando tu pedido. El costo del envío no está incluido: te contactaremos para coordinarlo en un plazo máximo de un día hábil.',
     };
     return { asunto: `Recibimos tu compra · ${n}`, titulo: '¡Gracias por tu compra!',
       texto: `Recibimos tu pago. ${sigue[ped.entrega] ?? 'Estamos preparando tu pedido. Te avisamos por email cuando lo despachemos.'}` };

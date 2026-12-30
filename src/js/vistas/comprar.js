@@ -20,8 +20,8 @@ import { vistaNoEncontrado } from './no-encontrado.js';
 
 const ENTREGAS = [
   { valor: 'envio', titulo: 'Envío a todo el país', detalle: 'Por Correo Argentino, a tu casa o a una sucursal' },
-  { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis, a tu casa. Te contactaremos a la brevedad para coordinar el envío' },
-  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Gratis. Te contactaremos a la brevedad para coordinar el retiro' },
+  { valor: 'tandil', titulo: 'Envío en Tandil', detalle: 'Gratis, a tu casa. Te contactaremos para coordinar el envío en un plazo máximo de un día hábil' },
+  { valor: 'retiro', titulo: 'Retiro en Tandil', detalle: 'Gratis. Te contactaremos para coordinar el retiro en un plazo máximo de un día hábil' },
 ];
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -315,7 +315,7 @@ export function vistaComprar(contexto) {
         o.precio ? formatearPrecio(o.precio) : 'Gratis',
         o === elegida,
       )).join('')}</div>`
-      : '<p class="compra__aviso">No pudimos calcular el costo para ese destino. Podés comprar igual: <strong>el envío no está incluido en el total</strong> y lo coordinamos por email.</p>';
+      : '<p class="compra__aviso">No pudimos calcular el costo para ese destino. Podés comprar igual: <strong>el envío no está incluido en el total</strong> y te contactaremos para coordinarlo en un plazo máximo de un día hábil.</p>';
   }
 
   /** Muestra solo lo que hace falta según la entrega, y actualiza el total. */

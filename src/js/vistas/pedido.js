@@ -45,13 +45,13 @@ const ENTREGAS = { tandil: 'Envío en Tandil, gratis', retiro: 'Retiro en Tandil
 /** Qué va a pasar ahora, según el estado y la entrega. */
 function queSigue({ estado, entrega, sucursal }) {
   if (estado === 'pagado') {
-    if (entrega === 'retiro') return 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el lugar de retiro.';
-    if (entrega === 'tandil') return 'Estamos preparando tu pedido. Te escribimos por email para coordinar el día y el horario de entrega.';
-    if (entrega === 'coordinar') return 'Estamos preparando tu pedido. El envío no está incluido en el total: te escribimos por email para coordinarlo.';
+    if (entrega === 'retiro') return 'Estamos preparando tu pedido. Te contactaremos para coordinar el retiro en un plazo máximo de un día hábil.';
+    if (entrega === 'tandil') return 'Estamos preparando tu pedido. Te contactaremos para coordinar el envío en un plazo máximo de un día hábil.';
+    if (entrega === 'coordinar') return 'Estamos preparando tu pedido. El envío no está incluido en el total: te contactaremos para coordinarlo en un plazo máximo de un día hábil.';
     return 'Estamos preparando tu pedido. Te avisamos por email cuando lo despachemos.';
   }
   if (estado === 'preparado') {
-    if (entrega === 'tandil') return 'Te escribimos por email para coordinar el día y el horario de entrega.';
+    if (entrega === 'tandil') return 'Te contactaremos para coordinar el envío.';
     return entrega === 'retiro' ? 'Ya podés retirarlo. Escribinos y coordinamos el día y el lugar.' : 'Te avisamos por email cuando lo despachemos.';
   }
   if (estado === 'enviado') {
