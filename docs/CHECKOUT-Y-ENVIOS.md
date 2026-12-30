@@ -165,7 +165,7 @@ Medidas del paquete cerrado, según las piezas del pedido (`paqueteDe`, en la fu
 excluidos `ticket` y `atm` y `localhost` como regreso; el aviso llega y confirma el pedido; en cuotas,
 el interés se suma a lo pagado y no cambia el valor del pedido.
 Con una tarjeta rechazada la orden sigue abierta y se puede pagar con otra.
-Al devolver el pago, el aviso llega y el pedido pasa a revisar.
+Al devolver el pago, el aviso llega, el pedido pasa a "Devuelto" y se anula la venta (migración 15).
 
 ### Etapas
 
@@ -253,7 +253,7 @@ no permite cambiar los datos, hay que anular el envío, corregir y crear otro.
 
 ### Puesta en marcha
 
-1. Supabase → SQL Editor: ejecutar `13-pedidos-online.sql` y `14-seguimiento-de-pedidos.sql`.
+1. Supabase → SQL Editor: ejecutar `13-pedidos-online.sql`, `14-seguimiento-de-pedidos.sql` y `15-devoluciones.sql`.
 2. Supabase → Edge Functions: crear la función `pagos` con el contenido de
    `supabase/functions/pagos/index.ts` y **desactivar "Verify JWT"**.
 3. Edge Functions → Secrets: `MP_ACCESS_TOKEN`, `MP_FIRMA_SECRETA`, `ORIGENES`

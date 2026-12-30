@@ -18,6 +18,7 @@ const TEXTOS = {
   entregado: ['Pedido entregado', '¡Que lo disfrutes!'],
   vencido: ['El pago no se completó', 'Pasó el tiempo para pagar y las piezas volvieron a estar disponibles. No quedó registrado ningún cobro.'],
   cancelado: ['El pago no se realizó', 'No quedó registrado ningún cobro. Podés volver a intentarlo con otro medio de pago.'],
+  devuelto: ['Devolvimos tu pago', 'El dinero vuelve por el mismo medio con el que pagaste. Según el banco o la tarjeta, puede tardar unos días en verse.'],
   revisar: ['Estamos revisando tu pedido', 'Escribinos por WhatsApp y lo resolvemos.'],
 };
 /** Un pedido pendiente, según cómo viene el pago. Con `boton`, se puede (volver a) pagar. */

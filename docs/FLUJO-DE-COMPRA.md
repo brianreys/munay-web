@@ -67,7 +67,9 @@ Se busca por código postal o por ciudad. Si Zipnova no responde, se puede compr
 | Vencido | Las piezas vuelven al stock |
 | En revisión de Mercado Pago | Sigue esperando y la pieza queda apartada hasta 48 horas |
 | Se cobró menos, o se pagó tarde y ya no hay stock | "Para revisar": se resuelve a mano |
-| Devolución o reclamo posterior | "Para revisar": hay que corregir la venta y el stock a mano |
+| Devolución total, sin despachar | "Devuelto": la venta se anula y las piezas vuelven al stock, todo solo |
+| Devolución total, ya despachado o entregado | "Devuelto": la venta se anula sola. Las piezas vuelven al stock al tocar "La pieza volvió" |
+| Devolución parcial, reclamo o contracargo | "Para revisar": hay que corregir la venta y el stock a mano |
 
 ### 5. Ventas y stock
 
@@ -82,13 +84,16 @@ Lo que **no** hace:
 - No descuenta la comisión de Mercado Pago ni lo que cobra Zipnova: Ventas muestra lo que pagó la persona.
 - Un pedido "Para revisar" no se registra. Si al final se entrega, hay que cargar la venta.
 - Cambiar el estado o los datos de un pedido no modifica la venta.
-- Anular la venta no devuelve la plata ni cancela el pedido. La devolución se hace en Mercado Pago.
+- Anular la venta no devuelve la plata ni cancela el pedido. La devolución se hace en Mercado Pago, y la venta se anula sola.
+- Si la venta ya se había anulado a mano, la devolución no vuelve a sumar las piezas.
+- La devolución no anula el envío en Zipnova: el panel avisa si sigue creado.
 
 ### 6. Pedidos en el panel
 
 | Estado | Qué se hace |
 |---|---|
-| Para revisar | Leer el motivo y resolverlo |
+| Para revisar | Leer el motivo y resolverlo. Si se devolvió todo el pago: "Devolví el pago: cerrar el pedido" |
+| Devuelto, con piezas por volver | Al recibirlas, tocar "La pieza volvió" |
 | Para preparar | Revisar los datos y armar el paquete |
 | Preparado | Despacharlo, o avisar que se puede retirar |
 | En camino | Nada: lo entrega el correo, o Munay en Tandil |
@@ -107,7 +112,8 @@ Lo que **no** hace:
 | Momento | A quien compró | A Munay | Cómo sale |
 |---|---|---|---|
 | Pago aprobado | Recibimos tu compra | Nueva venta, con los datos | Solo |
-| Pago con un problema, devolución o reclamo | – | Revisar el pedido | Solo |
+| Pago con un problema, devolución parcial o reclamo | – | Revisar el pedido | Solo |
+| Devolución total | – | Devolución | Solo |
 | Preparado | Listo para retirar (solo retiro en Tandil) | – | Al marcarlo en el panel |
 | En camino | En camino, con el seguimiento | – | Solo con Zipnova, o al marcarlo |
 | Entregado | Entregado | – | Solo con Zipnova, o al marcarlo |
@@ -128,7 +134,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 - El pie de la web tiene el **Botón de arrepentimiento** y los **Términos de compra**. Aparecen solo con la compra encendida.
 - Se pide el número de pedido y el email, sin registrarse. Da un código de gestión (ARR-…) en el momento y por email.
 - El pedido queda señalado en el panel. **No devuelve la plata solo:** hay que coordinar la devolución, devolver
-  el pago en Mercado Pago y anular la venta.
+  el pago en Mercado Pago (la venta se anula sola).
 - La ley da 10 días corridos desde que se recibe la pieza, y el envío de vuelta lo paga Munay. El sistema no
   controla el plazo: lo revisa Munay.
 - Normas: [Disposición 954/2025](https://www.boletinoficial.gob.ar/detalleAviso/primera/330827/20250904) (reemplazó
@@ -164,7 +170,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 | Corregir datos con el lápiz | Probado en modo demo; falta con la función publicada |
 | Crear envío, etiqueta y avance automático con Zipnova | Falta probar: solo con respuestas simuladas |
 | Pago rechazado y nuevo intento con otra tarjeta, en el mismo pedido | Probado |
-| Devolución: el pedido pasa a "Para revisar" | Probado |
+| Devolución: venta y stock solos | Probado en una base local; falta con la migración 15 y la función publicada |
 | Devolución: email a Munay | Corregido; falta probar con la función publicada |
 | Botón de arrepentimiento: código, aviso en el panel y los dos emails | Probado |
 
@@ -189,7 +195,7 @@ intermedios del correo, como "llegó a la sucursal", se ven en el seguimiento de
 
 **4. Encender en producción:** paso a paso en [ENCENDER-PRODUCCION.md](ENCENDER-PRODUCCION.md).
 
-- [ ] Ejecutar las migraciones 13 y 14 en el proyecto real.
+- [ ] Ejecutar las migraciones 13, 14 y 15 en el proyecto real.
 - [ ] Crear ahí la función `pagos` y cargar los secretos, con las claves reales de Mercado Pago.
 - [ ] Configurar los avisos de Mercado Pago y de Zipnova con la dirección del proyecto real.
 - [ ] Publicar la web con la compra encendida (`VITE_PAGOS_ONLINE=si`). La Info de compra sigue sin publicarse.

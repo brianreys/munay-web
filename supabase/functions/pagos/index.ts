@@ -841,7 +841,7 @@ function mandarAClienta(ped: any, env: Entorno) {
 
 /** Pedido recién cobrado: confirmación a la clienta y aviso a Munay. Si un email falla, el pedido sigue igual. */
 async function avisarCompra(ped: any, env: Entorno, tipoRevisar = 'munay-revisar') {
-  if (!emailsListos(env) || !['pagado', 'revisar'].includes(ped?.estado)) return;
+  if (!emailsListos(env) || !['pagado', 'revisar', 'devuelto'].includes(ped?.estado)) return;
   const intentar = async (tipo: string, mandar: () => Promise<void>) => {
     try {
       await unaSolaVez(ped, tipo, env, mandar);
@@ -849,15 +849,17 @@ async function avisarCompra(ped: any, env: Entorno, tipoRevisar = 'munay-revisar
       console.error(`email ${tipo}:`, error);
     }
   };
-  const revisar = ped.estado === 'revisar';
+  const [tipo, asunto, titulo] = ped.estado === 'revisar' ? [tipoRevisar, `⚠ Revisar el pedido #${ped.numero}`, 'Hay un pedido para revisar']
+    : ped.estado === 'devuelto' ? ['munay-devuelto', `Devolución · Pedido #${ped.numero}`, 'Se devolvió un pago']
+      : ['munay', `Nueva venta · Pedido #${ped.numero} · ${pesos(ped.total)}`, 'Nueva venta online'];
   await Promise.all([
-    revisar ? null : intentar('pagado', () => mandarAClienta(ped, env)),
-    env.EMAIL_AVISOS ? intentar(revisar ? tipoRevisar : 'munay', () => mandarEmail(
+    ped.estado === 'pagado' ? intentar('pagado', () => mandarAClienta(ped, env)) : null,
+    env.EMAIL_AVISOS ? intentar(tipo, () => mandarEmail(
       env.EMAIL_AVISOS!,
-      revisar ? `⚠ Revisar el pedido #${ped.numero}` : `Nueva venta · Pedido #${ped.numero} · ${pesos(ped.total)}`,
+      asunto,
       htmlEmail(ped, {
-        titulo: revisar ? 'Hay un pedido para revisar' : 'Nueva venta online',
-        texto: revisar ? ped.motivo : 'El pago ya está acreditado en Mercado Pago.',
+        titulo,
+        texto: ped.estado !== 'pagado' ? ped.motivo : 'El pago ya está acreditado en Mercado Pago.',
         extra: `<p style="margin:0 0 20px;font-size:14px">${[['Cliente', ped.nombre], ['Email', ped.email], ['Teléfono', ped.telefono], ['DNI', ped.documento], ['Aclaraciones', ped.nota]]
           .filter(([, v]) => v).map(([k, v]) => `<strong>${k}:</strong> ${escapar(v)}`).join('<br>')}</p>`,
         boton: 'Abrir en el panel', link: `${direccionWeb(env)}/admin.html#/pedidos`,
@@ -947,12 +949,17 @@ async function aplicar(orden: any, ped: any, env: Entorno) {
       p_codigo: ped.codigo, p_orden: orden.id, p_monto: pagado > valor ? valor : pagado,
     }, env);
     await avisarCompra(await rpc('pedido_completo', { p_codigo: ped.codigo }, env), env);
-  } else if (['refunded', 'charged_back'].includes(status) || detalle === 'partially_refunded') {
-    await base(`pedidos?id=eq.${ped.id}`, env, {
+  } else if (status === 'refunded') {
+    // Se devolvió todo: se anula la venta, y las piezas vuelven al stock si no se habían despachado
+    const guia = ped.envio_opcion?.guia?.estado;
+    await rpc('devolver_pedido', { p_pedido: ped.id, p_despachado: EN_CAMINO.includes(guia) || ENTREGADOS.includes(guia) }, env);
+    await avisarCompra(await rpc('pedido_completo', { p_codigo: ped.codigo }, env), env);
+  } else if (status === 'charged_back' || detalle === 'partially_refunded') {
+    await base(`pedidos?id=eq.${ped.id}&estado=neq.devuelto`, env, {
       method: 'PATCH',
       body: JSON.stringify({
         estado: 'revisar',
-        motivo: 'Mercado Pago informa una devolución o un reclamo. Revisá la venta y el stock.',
+        motivo: 'Mercado Pago informa una devolución parcial o un reclamo. Revisá la venta y el stock.',
       }),
     });
     // Con su propio tipo: el pedido puede haber tenido antes otro aviso para revisar

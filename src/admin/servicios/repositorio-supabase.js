@@ -805,6 +805,7 @@ export async function listarPedidos() {
       guia: p.envio_opcion?.guia ?? null,
       domicilio: p.envio_opcion?.domicilio ?? null, // calle, número y piso por separado
       total: Number(p.total),
+      porVolver: Boolean(p.por_volver),
       creadoEn: p.creado_en,
       avisos: p.pedido_avisos.map((a) => a.tipo),
       items: p.pedido_items.map((i) => ({
@@ -816,6 +817,14 @@ export async function listarPedidos() {
 
 export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   await ejecutar(supabase.rpc('cambiar_estado_pedido', { p_pedido: id, p_estado: estado, p_seguimiento: seguimiento }));
+}
+
+export async function cerrarDevolucion(id) {
+  await ejecutar(supabase.rpc('cerrar_devolucion', { p_pedido: id }));
+}
+
+export async function recibirDevolucion(id) {
+  await ejecutar(supabase.rpc('recibir_devolucion', { p_pedido: id }));
 }
 
 /** Lo manda la función `pagos`, que comprueba la sesión del panel. */

@@ -693,6 +693,19 @@ export async function cambiarEstadoPedido(id, estado, seguimiento = null) {
   cambiarPedido(id, { estado, ...(seguimiento === null || seguimiento === undefined ? {} : { seguimiento }) });
 }
 
+/** En el modo demo los pedidos no están unidos a las ventas ni al stock: solo cambia el pedido. */
+export async function cerrarDevolucion(id) {
+  const porVolver = Boolean(leerPedidos()[id]?.guia);
+  cambiarPedido(id, {
+    estado: 'devuelto', porVolver,
+    motivo: porVolver ? 'Se devolvió el pago y se anuló la venta. Cuando tengas la pieza de vuelta, tocá «La pieza volvió» para sumarla al stock.' : 'Se devolvió el pago, se anuló la venta y las piezas volvieron al stock.',
+  });
+}
+
+export async function recibirDevolucion(id) {
+  cambiarPedido(id, { porVolver: false, motivo: 'Se devolvió el pago, se anuló la venta y las piezas volvieron al stock.' });
+}
+
 export async function editarPedido(pedido, datos) {
   cambiarPedido(pedido.id, { cliente: { ...leerPedidos()[pedido.id].cliente, ...datos } });
 }

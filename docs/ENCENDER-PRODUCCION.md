@@ -17,7 +17,7 @@ El funcionamiento completo está en [FLUJO-DE-COMPRA.md](FLUJO-DE-COMPRA.md).
 ## 2. Base de datos (proyecto real de Supabase)
 
 - [ ] Hacer una copia de seguridad.
-- [ ] SQL Editor: ejecutar `13-pedidos-online.sql` y después `14-seguimiento-de-pedidos.sql`.
+- [ ] SQL Editor: ejecutar en orden `13-pedidos-online.sql`, `14-seguimiento-de-pedidos.sql` y `15-devoluciones.sql`.
 
 ## 3. Función `pagos` (proyecto real)
 
@@ -53,7 +53,7 @@ En las dos direcciones, `<proyecto>` es el del proyecto real.
 
 - [ ] Comprar una pieza barata, con retiro en Tandil y una cuenta de Mercado Pago distinta de la de Munay.
 - [ ] Revisar: los dos emails, el pedido en el panel, la venta y el stock.
-- [ ] Usar el botón de arrepentimiento, devolver el pago en Mercado Pago y anular la venta.
+- [ ] Usar el botón de arrepentimiento, devolver el pago en Mercado Pago y ver que la venta se anule sola.
 
 ## Si algo sale mal
 

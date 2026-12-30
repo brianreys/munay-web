@@ -67,6 +67,7 @@ beforeEach(() => {
       return dar([cuerpo ?? {}]);
     }
     if (url.includes('/variantes?')) return dar([{ id: VARIANTE, precio: '1250.00' }]);
+    if (url.includes('/rpc/devolver_pedido')) return dar(Object.assign(pedido, { estado: 'devuelto', motivo: 'Se devolvió el pago.' }) && null);
     if (url.includes('/rpc/crear_pedido') || url.includes('/rpc/pedido_completo')) return dar(pedido);
     if (url.includes('/rest/v1/pedidos?mp_orden=')) return dar(url.includes('ORD1&') ? [pedido] : []);
     if (url.includes('/pedidos?numero=')) return dar(url.includes(`=eq.${pedido.numero}&email=eq.${encodeURIComponent(pedido.email)}&`) && pedido.pagado_en ? [{ codigo: CODIGO }] : []);
@@ -313,10 +314,21 @@ describe('emails', () => {
     expect(munay).not.toContain('wa.me');
   });
 
-  it('una devolución avisa solo a Munay, una vez, aunque ya hubiera otro aviso para revisar', async () => {
+  it('una devolución total cierra el pedido y avisa solo a Munay, una vez', async () => {
+    cobrar();
+    avisos.push('pagado', 'munay');
+    pedido.envio_opcion = { nombre: 'Envío', detalle: 'Correo X', guia: { estado: 'in_transit' } };
+    orden.status = orden.status_detail = 'refunded';
+    await avisar('ORD1', 'secreto', CON_EMAIL);
+    await avisar('ORD1', 'secreto', CON_EMAIL);
+    expect(llamo('devolver_pedido')[0].cuerpo).toMatchObject({ p_despachado: true });
+    expect(mandados()).toEqual([['munay@munay.test', 'Devolución · Pedido #1001']]);
+  });
+
+  it('una devolución parcial queda para revisar, aunque ya hubiera otro aviso', async () => {
     cobrar();
     avisos.push('pagado', 'munay', 'munay-revisar');
-    orden.status = orden.status_detail = 'refunded';
+    orden.status_detail = 'partially_refunded';
     await avisar('ORD1', 'secreto', CON_EMAIL);
     await avisar('ORD1', 'secreto', CON_EMAIL);
     expect(pedido.estado).toBe('revisar');

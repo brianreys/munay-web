@@ -4,6 +4,7 @@
  * Cada pedido muestra qué preparar, a quién y a dónde va. El botón principal
  * lo pasa al estado siguiente y, si corresponde, le avisa por email a quien
  * compró. No toca el stock ni las ventas: eso ya pasó al acreditarse el pago.
+ * Al devolver un pago, la venta se anula sola (ver la migración 15).
  * Los que van por correo se crean en Zipnova desde acá, y su estado avanza solo.
  */
 
@@ -16,11 +17,12 @@ import { errorDeCalle, errorDeDocumento, errorDeEmail, errorDeNombre, errorDeNum
 const FILTROS = [
   { id: 'activos', texto: 'En curso', estados: ['revisar', 'pagado', 'preparado', 'enviado'] },
   { id: 'entregados', texto: 'Entregados', estados: ['entregado'] },
+  { id: 'devueltos', texto: 'Devueltos', estados: ['devuelto'] },
   { id: 'sin-pagar', texto: 'Sin pagar', estados: ['pendiente', 'vencido', 'cancelado'] },
 ];
 const ESTADOS = {
   pendiente: 'Esperando el pago', pagado: 'Para preparar', preparado: 'Preparado', enviado: 'En camino', entregado: 'Entregado',
-  vencido: 'No pagó a tiempo', cancelado: 'Pago no realizado', revisar: 'Para revisar',
+  vencido: 'No pagó a tiempo', cancelado: 'Pago no realizado', revisar: 'Para revisar', devuelto: 'Devuelto',
 };
 const ENTREGAS = { tandil: 'Envío en Tandil', retiro: 'Retira en Tandil', envio: 'Envío', coordinar: 'Envío a coordinar' };
 const ACCIONES = { preparado: 'Marcar preparado', enviado: 'Marcar enviado', entregado: 'Marcar entregado' };
@@ -65,7 +67,8 @@ export async function vistaPedidos({ contenedor, repositorio }) {
   }
 
   function pintar() {
-    const de = (f) => pedidos.filter((p) => f.estados.includes(p.estado));
+    // Un devuelto con piezas por volver sigue en curso, hasta que se reciban
+    const de = (f) => pedidos.filter((p) => (p.porVolver ? f === FILTROS[0] : f.estados.includes(p.estado)));
     // Lo que hay que resolver primero, arriba; dentro de cada estado, el más nuevo
     const lista = de(filtro).sort((a, b) =>
       filtro.estados.indexOf(a.estado) - filtro.estados.indexOf(b.estado) || (a.creadoEn < b.creadoEn ? 1 : -1));
@@ -152,6 +155,20 @@ export async function vistaPedidos({ contenedor, repositorio }) {
       hacer(async () => {
         await repositorio.cambiarEstadoPedido(pedido.id, boton.dataset.volver);
         return `Pedido #${pedido.numero}: ${ESTADOS[boton.dataset.volver].toLowerCase()}.`;
+      });
+    }
+    if ('devuelto' in boton.dataset) {
+      if (!confirm(`¿Cerrar el pedido #${pedido.numero} como devuelto? Hacelo solo si ya devolviste todo el pago. Se anula la venta, si no la anulaste antes.`)) return;
+      hacer(async () => {
+        await repositorio.cerrarDevolucion(pedido.id);
+        return `Pedido #${pedido.numero}: devuelto.`;
+      });
+    }
+    if ('volvio' in boton.dataset) {
+      if (!confirm(`¿Ya tenés de vuelta las piezas del pedido #${pedido.numero}? Se suman al stock.`)) return;
+      hacer(async () => {
+        await repositorio.recibirDevolucion(pedido.id);
+        return `Pedido #${pedido.numero}: las piezas volvieron al stock.`;
       });
     }
     if (boton.dataset.envio) {
@@ -261,7 +278,8 @@ function pedidoHtml(p) {
         <small>${formatoFecha.format(new Date(p.creadoEn))}</small>
       </header>
       ${p.motivo ? `<p class="pedido__motivo">${esc(p.motivo)}</p>` : ''}
-      ${p.avisos.includes('arrepentimiento') ? '<p class="pedido__motivo">Pidió cancelar la compra con el botón de arrepentimiento. Coordiná la devolución, devolvé el pago en Mercado Pago y anulá la venta.</p>' : ''}
+      ${p.avisos.includes('arrepentimiento') && p.estado !== 'devuelto' ? '<p class="pedido__motivo">Pidió cancelar la compra con el botón de arrepentimiento. Coordiná la devolución y devolvé el pago en Mercado Pago: la venta se anula sola.</p>' : ''}
+      ${p.estado === 'devuelto' && guiaVigente(p) && p.guia.estado !== 'delivered' ? '<p class="pedido__motivo">El envío sigue creado en Zipnova. Si no lo despachaste, anulalo ahí y tocá «Actualizar envío».</p>' : ''}
       <ul class="pedido__items">
         ${p.items.map((i) => `<li><span><strong>${i.cantidad} ×</strong> ${esc(i.nombre)}${i.variante && i.variante !== 'Único' ? ` (${esc(i.variante)})` : ''}</span><span>${formatearPrecio(i.precio * i.cantidad)}</span></li>`).join('')}
         ${p.envio ? `<li><span>Envío</span><span>${formatearPrecio(p.envio)}</span></li>` : ''}
@@ -269,13 +287,17 @@ function pedidoHtml(p) {
       </ul>
       <dl class="pedido__datos">${datos.map(([k, v, dato]) => `<div><dt>${k}</dt><dd>${v}${dato && sePuedeEditar(p, dato)
     ? ` <button type="button" class="pedido__lapiz" data-lapiz="${dato}" aria-label="Editar ${k.toLowerCase()}" title="Editar">${LAPIZ}</button>` : ''}</dd></div>`).join('')}</dl>
-      ${p.estado !== 'enviado' && guiaVigente(p) ? '<p class="campo__ayuda">El envío ya está en Zipnova con estos datos. Para corregirlos, anulalo ahí y tocá «Actualizar envío».</p>' : ''}
-      ${p.porZipnova && (['pagado', 'preparado'].includes(p.estado) || (p.estado === 'enviado' && guiaVigente(p))) ? `
+      ${!['enviado', 'devuelto'].includes(p.estado) && guiaVigente(p) ? '<p class="campo__ayuda">El envío ya está en Zipnova con estos datos. Para corregirlos, anulalo ahí y tocá «Actualizar envío».</p>' : ''}
+      ${p.porZipnova && (['pagado', 'preparado'].includes(p.estado) || (['enviado', 'devuelto'].includes(p.estado) && guiaVigente(p))) ? `
         <div class="pedido__envio">
           ${guiaVigente(p) ? `
-            <button type="button" class="boton boton--chico" data-envio="etiqueta">Descargar etiqueta</button>
+            ${p.estado === 'devuelto' ? '' : '<button type="button" class="boton boton--chico" data-envio="etiqueta">Descargar etiqueta</button>'}
             <button type="button" class="boton boton--contorno boton--chico" data-envio="actualizar">Actualizar envío</button>`
             : '<button type="button" class="boton boton--chico" data-envio="crear">Crear envío en Zipnova</button>'}
+        </div>` : ''}
+      ${p.porVolver ? `
+        <div class="pedido__envio">
+          <button type="button" class="boton boton--chico" data-volvio>La pieza volvió</button>
         </div>` : ''}
       ${siguiente ? `
         <form class="pedido__avanzar" data-avanzar="${esc(p.id)}" data-estado="${siguiente}">
@@ -292,6 +314,7 @@ function pedidoHtml(p) {
           <button type="submit" class="boton boton--chico">${siguiente === 'preparado' && p.entrega === 'retiro' ? 'Marcar listo para retirar' : ACCIONES[siguiente]}</button>
         </form>` : ''}
       <footer class="venta__acciones">
+        ${p.estado === 'revisar' ? '<button type="button" class="boton-texto" data-devuelto>Devolví el pago: cerrar el pedido</button>' : ''}
         ${p.estado === 'revisar' ? '<button type="button" class="boton-texto" data-volver="pagado">Ya lo resolví: pasar a preparar</button>' : ''}
         ${seAvisa(p.estado, p.entrega) ? `<button type="button" class="boton-texto" data-reenviar>${p.avisos.includes(p.estado) ? 'Reenviar' : 'Mandar'} el email de este estado</button>` : ''}
         ${anterior ? `<button type="button" class="boton-texto" data-volver="${anterior}">Volver a «${ESTADOS[anterior]}»</button>` : ''}

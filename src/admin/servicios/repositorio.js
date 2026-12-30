@@ -53,6 +53,8 @@
  *   listarPedidos()                       → Pedido[] online, los más nuevos primero (con `avisos`:
  *                                           los emails que ya salieron)
  *   cambiarEstadoPedido(id, estado, seguimiento) → solo pedidos pagados; no toca stock ni ventas
+ *   cerrarDevolucion(id)                  → de «Para revisar» a «Devuelto»: anula la venta (migración 15)
+ *   recibirDevolucion(id)                 → suma al stock las piezas devueltas que estaban pendientes
  *   avisarPedido(pedido, { repetir })     → email del estado actual a quien compró; false = ya
  *                                           había salido
  *   editarPedido(pedido, datos)           → solo lo que cambia: nombre, documento, email, telefono y
