@@ -23,7 +23,7 @@ const TEXTOS = {
 };
 /** Un pedido pendiente, según cómo viene el pago. Con `boton`, se puede (volver a) pagar. */
 const PENDIENTE = {
-  sin_pagar: { titulo: 'Tu pedido está sin pagar', texto: 'Te guardamos las piezas por 30 minutos desde que lo empezaste.', boton: 'Ir a pagar' },
+  sin_pagar: { titulo: 'Tu pedido está sin pagar', texto: 'Te guardamos las piezas por 15 minutos desde que lo empezaste.', boton: 'Ir a pagar' },
   rechazado: { titulo: 'Tu pago fue rechazado', texto: 'No se hizo ningún cobro. Podés intentar de nuevo con otro medio de pago.', boton: 'Intentar de nuevo' },
   en_revision: { titulo: 'Mercado Pago está revisando tu pago', texto: 'Puede tardar hasta dos días. No hace falta que pagues de nuevo: te avisamos por email cuando se apruebe.' },
   confirmando: { titulo: 'Estamos confirmando tu pago', texto: 'Puede tardar unos minutos. Esta página se actualiza sola.' },

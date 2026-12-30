@@ -35,9 +35,9 @@
  */
 
 const MP = 'https://api.mercadopago.com/v1/orders';
-const MINUTOS_PARA_PAGAR = 30;
+const MINUTOS_PARA_PAGAR = 15;
 /** La reserva dura un poco más que la orden: un pago de último momento no se queda sin pieza. */
-const MINUTOS_DE_RESERVA = 40;
+const MINUTOS_DE_RESERVA = 25;
 
 export type Entorno = Record<string, string | undefined>;
 

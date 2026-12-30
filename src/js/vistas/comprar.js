@@ -59,7 +59,7 @@ export function vistaComprar(contexto) {
             ${campo('email', 'Email', 'type="email" maxlength="128" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"', 'Acá te mandamos la confirmación y las novedades del pedido.')}
             <div class="compra__fila">
               ${campo('nombre', 'Nombre y apellido', 'maxlength="100" autocomplete="name"')}
-              ${campo('telefono', 'Teléfono', 'type="tel" maxlength="30" autocomplete="tel" placeholder="249 4123456"')}
+              ${campo('telefono', 'Teléfono', 'type="tel" maxlength="30" autocomplete="tel"')}
             </div>
           </fieldset>
 
@@ -110,7 +110,7 @@ export function vistaComprar(contexto) {
           </ul>
           <p class="compra__error" data-error role="alert" hidden></p>
           <button type="submit" class="boton boton--ancho" data-pagar>${PAGOS_SIMULADOS ? 'Ir a pagar (simulado)' : 'Ir a pagar con Mercado Pago'}</button>
-          <p class="compra__ayuda">El pago se hace en Mercado Pago: Munay no ve los datos de tu tarjeta. Te apartamos las piezas por 30 minutos.</p>
+          <p class="compra__ayuda">El pago se hace en Mercado Pago: Munay no ve los datos de tu tarjeta. Te apartamos las piezas por 15 minutos.</p>
           <p class="compra__ayuda">Tenés 10 días desde que lo recibís para arrepentirte. Al pagar aceptás los <a href="#/terminos">términos de compra</a>.</p>
           <a class="boton-enlace" href="#/carrito">← Volver al carrito</a>
         </aside>

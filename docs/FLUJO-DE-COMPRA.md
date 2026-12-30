@@ -56,7 +56,7 @@ Se busca por código postal o por ciudad. Si Zipnova no responde, se puede compr
 
 ### 4. Pago
 
-1. El servidor lee los precios de la base, crea el pedido y **aparta las piezas**: 30 minutos para pagar, 40 de reserva.
+1. El servidor lee los precios de la base, crea el pedido y **aparta las piezas**: 15 minutos para pagar, 25 de reserva.
 2. La persona paga en la página de Mercado Pago. No se ofrece efectivo, porque se acredita tarde.
 3. Mercado Pago avisa al servidor, que le consulta la orden. **Solo eso confirma el pago**, no volver a la web.
 

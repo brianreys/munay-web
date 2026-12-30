@@ -13,7 +13,7 @@ Detalle técnico de la compra online. **El recorrido completo, qué está probad
 | Agregador de envíos | Zipnova: cotiza con precios reales en el proyecto de pruebas | Integrado para cotizar |
 | Correos que se ofrecen | Solo Correo Argentino, con precios reales de Zipnova. Andreani apagado | Decidido |
 | Envíos fuera de Tandil | Sin costo de integración ni abono mensual | Requisito |
-| Reserva de la pieza al pagar | 30 minutos para pagar, 40 de reserva | Programado |
+| Reserva de la pieza al pagar | 15 minutos para pagar, 25 de reserva | Decidido |
 | Pago en efectivo (Rapipago, Pago Fácil) | No ofrecerlo al principio: se acredita tarde y la reserva vence antes | Propuesta |
 
 ## 2. Envíos
