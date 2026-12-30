@@ -40,10 +40,10 @@ export function abrirMediosDePago({ precio, cuotas, signal }) {
       </header>
       <div class="medios-pago__cuerpo" tabindex="0" role="group" aria-labelledby="medios-pago-titulo">
         <ul class="medios-pago__lista">
-          ${fila('Efectivo (sólo para retiro en Tandil)', precio)}
-          ${fila('Transferencia o tarjetas de débito', precio)}
+          ${fila('<strong>Efectivo</strong> (sólo para retiro en Tandil)', precio)}
+          ${fila('<strong>Transferencia o tarjetas de débito</strong>', precio)}
           <li class="medios-pago__credito">
-            <span>Tarjetas de crédito</span>
+            <strong>Tarjetas de crédito</strong>
             <ul>
               ${fila('1 cuota de', precio)}
               ${cuotas.filter((c) => c.cuotas > 1).map((c) => fila(`${c.cuotas} cuotas de`, c.valor)).join('')}

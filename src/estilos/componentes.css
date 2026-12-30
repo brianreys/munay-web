@@ -910,6 +910,10 @@ html:has(.medios-pago[open]) {
   padding-block: 7px;
 }
 
+.medios-pago__lista strong {
+  font-weight: 500;
+}
+
 .medios-pago__credito ul {
   margin-top: 4px;
   padding-left: 45%;
